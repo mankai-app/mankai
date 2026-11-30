@@ -14,11 +14,14 @@ private func formattedCacheSize(for directoryName: String) -> String? {
 
     let directory = cacheDirectory.appendingPathComponent(directoryName)
     let size = (try? fileManager.allocatedSizeOfDirectory(at: directory)) ?? 0
+    return formattedCacheSize(Int64(size))
+}
 
+private func formattedCacheSize(_ size: Int64) -> String {
     let formatter = ByteCountFormatter()
     formatter.allowedUnits = [.useAll]
     formatter.countStyle = .file
-    return formatter.string(fromByteCount: Int64(size))
+    return formatter.string(fromByteCount: size)
 }
 
 private func clearCacheContents(in directoryName: String) {
@@ -204,14 +207,8 @@ struct GeneralSettingsScreen: View {
 
     private func updateCacheSize() {
         Task { @MainActor in
-            let formattedSize =
-                await Task.detached(priority: .userInitiated) {
-                    formattedCacheSize(for: CacheDirectory.regular)
-                }
-                .value
-            guard let formattedSize else { return }
-
-            cacheSize = formattedSize
+            let size = await ImageCacheManager.shared.totalCacheSize()
+            cacheSize = formattedCacheSize(size)
         }
     }
 
@@ -230,11 +227,7 @@ struct GeneralSettingsScreen: View {
 
     private func clearCache() {
         Task { @MainActor in
-            await Task.detached(priority: .userInitiated) {
-                clearCacheContents(in: CacheDirectory.regular)
-            }
-            .value
-
+            await ImageCacheManager.shared.clear()
             updateCacheSize()
         }
     }

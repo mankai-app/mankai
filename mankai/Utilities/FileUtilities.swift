@@ -26,10 +26,14 @@ enum FileUtilities {
     }
 
     static func cacheURL(for key: String, in directory: URL) -> URL {
-        let hash = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        let hash = sha256(of: key)
         let extensionName = (key as NSString).pathExtension
         let fileName = extensionName.isEmpty ? hash : "\(hash).\(extensionName)"
         return directory.appendingPathComponent(fileName, isDirectory: false)
+    }
+
+    static func sha256(of value: String) -> String {
+        SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     static func sha256(of fileURL: URL) async throws -> String {

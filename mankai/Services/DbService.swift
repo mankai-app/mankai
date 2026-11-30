@@ -41,6 +41,7 @@ import GRDB
                 try LibraryModel.createTable(db)
                 try ProgressModel.createTable(db)
                 try SyncQueueModel.createTable(db)
+                try ImageCacheModel.createTable(db)
 
                 let hasImageProcessorTable = try db.tableExists(
                     ImageProcessorModel.databaseTableName)

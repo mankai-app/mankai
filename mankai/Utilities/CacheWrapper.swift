@@ -20,7 +20,6 @@ private enum CacheMethod: String {
     case getList
     case getDetailedManga
     case getChapter
-    case getImage
 }
 
 class CacheWrapper: Plugin {
@@ -272,10 +271,9 @@ class CacheWrapper: Plugin {
     }
 
     override func getImage(_ url: String) async throws -> Data {
-        let cacheKey = getCacheKey(for: .getImage, with: [url])
         Logger.cacheWrapper.debug("Checking disk cache for image: \(url)")
 
-        return try await ImageCacheManager.shared.image(for: cacheKey, pluginID: id) {
+        return try await ImageCacheManager.shared.image(for: url, pluginID: id) {
             try await self.plugin.getImage(url)
         }
     }
