@@ -89,6 +89,17 @@ struct MangaDetailsScreen: View {
         return displayedManga(manga)
     }
 
+    private var mangaShareURL: URL? {
+        var components = URLComponents()
+        components.scheme = "mankai"
+        components.host = "open-manga"
+        components.queryItems = [
+            URLQueryItem(name: "pluginId", value: plugin.id),
+            URLQueryItem(name: "mangaId", value: manga.id)
+        ]
+        return components.url
+    }
+
     private func chapterGroupIndices(in manga: DetailedManga) -> [Int] {
         if showsAllChapterGroups { return Array(manga.chapters.indices) }
         var indicesByLanguage: [String: [Int]] = [:]
@@ -767,6 +778,13 @@ struct MangaDetailsScreen: View {
                         Label("export", systemImage: "square.and.arrow.up")
                     }
                     .disabled(mangaData == nil)
+                }
+
+                if let mangaShareURL {
+                    ShareLink(
+                        item: mangaShareURL,
+                        subject: Text(mangaData?.title ?? localizedManga.title ?? manga.id)
+                    ) { Label("share", systemImage: "link") }
                 }
 
                 if let externalLink = mangaData?.externalLink,

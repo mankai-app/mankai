@@ -29,6 +29,16 @@ private struct HomeLibraryState {
     var filteredOrders: [String] = []
 }
 
+struct MangaDetailsRoute: Hashable {
+    let id = UUID()
+    let plugin: Plugin
+    let manga: Manga
+
+    static func == (lhs: MangaDetailsRoute, rhs: MangaDetailsRoute) -> Bool { lhs.id == rhs.id }
+
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
 struct HomeTab: View {
     private let pluginService = PluginService.shared
     private let browseService = BrowseService.shared
@@ -37,6 +47,7 @@ struct HomeTab: View {
     @ObservedObject private var syncService = SyncService.shared
     @ObservedObject private var updateService = UpdateService.shared
 
+    @Binding private var mangaDetailsRoute: MangaDetailsRoute?
     @State private var library = HomeLibraryState()
 
     // Filter & Search
@@ -55,12 +66,9 @@ struct HomeTab: View {
 
     /// First initialization and connectivity check
     @State private var showNoInternetAlert = false
-
-    // Navigation from download modal
-    @State private var navigateToManga: Manga? = nil
-    @State private var navigateToPlugin: Plugin? = nil
-    @State private var navigateToDetails: Bool = false
     @State private var readerRoute: ReaderRoute?
+
+    init(mangaDetailsRoute: Binding<MangaDetailsRoute?>) { _mangaDetailsRoute = mangaDetailsRoute }
 
     private var hasActiveFilters: Bool {
         if dataSource == .downloads { return false }
@@ -224,11 +232,8 @@ struct HomeTab: View {
                 }
             ) {
                 DownloadModal { plugin, manga in
-                    navigateToDetails = true
-                    navigateToPlugin = plugin
-                    navigateToManga = manga
-
                     showingDownloads = false
+                    mangaDetailsRoute = MangaDetailsRoute(plugin: plugin, manga: manga)
                 }
                 .environment(\.openFilesDestination) { destination in
                     filesDestinationAfterDownloadsDismiss = destination
@@ -242,10 +247,8 @@ struct HomeTab: View {
                     chapterGroupIndex: route.chapterGroupIndex, chapter: route.chapter,
                     initialPage: route.initialPage)
             }
-            .navigationDestination(isPresented: $navigateToDetails) {
-                if let plugin = navigateToPlugin, let manga = navigateToManga {
-                    MangaDetailsScreen(plugin: plugin, manga: manga)
-                }
+            .navigationDestination(item: $mangaDetailsRoute) { route in
+                MangaDetailsScreen(plugin: route.plugin, manga: route.manga).id(route.id)
             }
             .alert("noInternetConnection", isPresented: $showNoInternetAlert) {
                 Button("switch") { dataSource = .downloads }

@@ -33,6 +33,7 @@ struct MainScreen: View {
     private enum Tab: Hashable { case home, library, files, settings }
 
     @State private var selectedTab: Tab = .home
+    @State private var mangaDetailsRoute: MangaDetailsRoute?
     @State private var tabBarHideRequests: Set<UUID> = []
     @State private var showingFileImporter = false
     @State private var filesDestination: FilesTab.Destination?
@@ -47,7 +48,8 @@ struct MainScreen: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             Group {
-                HomeTab().tag(Tab.home).tabItem { Label("home", systemImage: "house") }
+                HomeTab(mangaDetailsRoute: $mangaDetailsRoute).tag(Tab.home)
+                    .tabItem { Label("home", systemImage: "house") }
                 LibraryTab().tag(Tab.library)
                     .tabItem { Label("library", systemImage: "books.vertical.fill") }
                 FilesTab(requestedDestination: $filesDestination) { showingFileImporter = true }
@@ -77,7 +79,7 @@ struct MainScreen: View {
                 return
             }
 
-            if url.scheme?.lowercased() == "mankai" { handleMankaiURLs([url]) }
+            handleMankaiURLs([url])
         }
         .onChange(of: scenePhase, initial: true) { _, newPhase in
             guard newPhase == .active else { return }
@@ -153,19 +155,66 @@ struct MainScreen: View {
             "\(String(localized: "failedToImport")): \(error.localizedDescription)")
     }
 
+    private func openManga(from url: URL) {
+        let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+
+        func identifier(named name: String) -> String? {
+            let matches = queryItems.filter { $0.name == name }
+            guard matches.count == 1, let value = matches.first?.value,
+                !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            else { return nil }
+            return value
+        }
+
+        guard let pluginId = identifier(named: "pluginId"),
+            let mangaId = identifier(named: "mangaId")
+        else {
+            Logger.ui.warning("Manga link must contain one pluginId and one mangaId")
+            NotificationService.shared.showError(String(localized: "failedToLoadMangaDetails"))
+            return
+        }
+
+        guard
+            let plugin = PluginService.shared.getPlugin(pluginId)
+                ?? BrowseService.shared.getPlugin(pluginId)
+        else {
+            NotificationService.shared.showError(String(localized: "sourceNotFound"))
+            return
+        }
+        guard plugin.supports(.mangaDetails) else {
+            NotificationService.shared.showError(String(localized: "failedToLoadMangaDetails"))
+            return
+        }
+
+        let manga =
+            MangaSnapshotService.shared.get(mangaId: mangaId, pluginId: pluginId)
+            ?? Manga(
+                id: mangaId, title: nil, cover: nil, status: nil, latestChapter: nil, updates: nil,
+                meta: nil)
+        selectedTab = .home
+        mangaDetailsRoute = MangaDetailsRoute(plugin: plugin, manga: manga)
+    }
+
     private func handleMankaiURLs(_ urls: [URL]) {
         var sourceURLs: [URL] = []
 
         for url in urls {
-            guard let host = url.host?.lowercased() else { continue }
+            guard url.scheme?.lowercased() == "mankai", let host = url.host?.lowercased() else {
+                continue
+            }
 
-            switch host { case "add-plugins": sourceURLs.append(url) default:
-                Logger.ui.warning("Unsupported host: \(host)")
+            switch host { case "add-plugins": sourceURLs.append(url) case "open-manga":
+                openManga(from: url)
+                default: Logger.ui.warning("Unsupported host: \(host)")
             }
         }
 
-        guard !sourceURLs.isEmpty else { return }
-        guard let request = SourceImportRequest(urls: sourceURLs) else {
+        handleAddPluginsURLs(sourceURLs)
+    }
+
+    private func handleAddPluginsURLs(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        guard let request = SourceImportRequest(urls: urls) else {
             Logger.ui.warning("No source import URLs found")
             return
         }
