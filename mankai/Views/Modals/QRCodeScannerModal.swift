@@ -1,5 +1,5 @@
 //
-//  SourceQRCodeScannerModal.swift
+//  QRCodeScannerModal.swift
 //  mankai
 //
 //  Created by Travis XU on 9/10/2026.
@@ -10,10 +10,10 @@ import PhotosUI
 import SwiftUI
 import Vision
 
-struct SourceQRCodeScannerModal: View {
+struct QRCodeScannerModal: View {
     @Environment(\.scenePhase) private var scenePhase
 
-    let onAdded: () -> Void
+    let onOpenLinks: ([URL]) -> Void
 
     @State private var cameraAuthorized = false
     @State private var cameraAccessDenied = false
@@ -21,12 +21,11 @@ struct SourceQRCodeScannerModal: View {
     @State private var didScanCode = false
     @State private var isPreparingCamera = false
     @State private var errorMessage: String?
-    @State private var sourceImportRequest: SourceImportRequest?
     @State private var showInvalidLink = false
     @State private var scannerSessionID = UUID()
     @State private var isVisible = false
     @State private var useManualInput = false
-    @State private var importLink = ""
+    @State private var linkInput = ""
     @State private var isTorchOn = false
     @State private var isTorchActive = false
     @State private var isTorchAvailable = false
@@ -44,14 +43,12 @@ struct SourceQRCodeScannerModal: View {
             if useManualInput {
                 Form {
                     Section {
-                        TextField("sourceImportLinkPlaceholder", text: $importLink, axis: .vertical)
+                        TextField("mankaiLinkPlaceholder", text: $linkInput, axis: .vertical)
                             .lineLimit(3...8).keyboardType(.URL).textInputAutocapitalization(.never)
                             .autocorrectionDisabled().focused($isInputFocused)
-                            .submitLabel(.continue).onSubmit { importSources(from: importLink) }
-                    } header: {
-                        Text("importLink")
+                            .submitLabel(.continue).onSubmit { openLinks([linkInput]) }
                     } footer: {
-                        Text("sourceImportLinkHint")
+                        Text("mankaiLinkHint")
                     }
                 }
             } else if let errorMessage {
@@ -69,9 +66,7 @@ struct SourceQRCodeScannerModal: View {
                         guard isVisible, isScanning, !useManualInput, !didScanCode,
                             !showPhotoPicker, !isReadingPhoto, scannerSessionID == scanSessionID
                         else { return }
-                        didScanCode = true
-                        isScanning = false
-                        importSources(from: code)
+                        openLinks([code])
                     },
                     onFailure: {
                         guard isVisible, isScanning, !useManualInput, !didScanCode,
@@ -103,7 +98,7 @@ struct SourceQRCodeScannerModal: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottom) { scannerOverlay }
-        .navigationTitle(useManualInput ? Text("importLink") : Text("scanQRCode"))
+        .navigationTitle(useManualInput ? Text("openLink") : Text("scanQRCode"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -116,14 +111,10 @@ struct SourceQRCodeScannerModal: View {
 
             if useManualInput {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button("continue") { importSources(from: importLink) }
-                        .disabled(
-                            importLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("continue") { openLinks([linkInput]) }
+                        .disabled(linkInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
-        }
-        .navigationDestination(item: $sourceImportRequest) { request in
-            AddSourcesView(sources: request.sources, onAdded: onAdded)
         }
         .alert("invalidUrl", isPresented: $showInvalidLink) {
             if useManualInput {
@@ -136,7 +127,7 @@ struct SourceQRCodeScannerModal: View {
                 }
             }
         } message: {
-            Text("invalidSourceImportLink")
+            Text("invalidMankaiLink")
         }
         .alert(
             "failedToScanQRCode",
@@ -158,8 +149,8 @@ struct SourceQRCodeScannerModal: View {
             if !showPhotoPicker, let selectedPhoto { await importPhoto(selectedPhoto) }
         }
         .onAppear { isVisible = true }
-        .task(id: isVisible && sourceImportRequest == nil) {
-            guard isVisible, sourceImportRequest == nil else { return }
+        .task(id: isVisible) {
+            guard isVisible else { return }
             didScanCode = false
             if useManualInput { isInputFocused = true } else { await prepareCamera() }
         }
@@ -183,7 +174,7 @@ struct SourceQRCodeScannerModal: View {
         if !useManualInput {
             VStack(spacing: 20) {
                 if cameraAuthorized, errorMessage == nil {
-                    Text("sourceQRCodeHint").font(.callout).multilineTextAlignment(.center)
+                    Text("mankaiQRCodeHint").font(.callout).multilineTextAlignment(.center)
                         .padding().adaptiveGlassBackground(in: RoundedRectangle(cornerRadius: 12))
                 }
 
@@ -242,16 +233,26 @@ struct SourceQRCodeScannerModal: View {
         }
     }
 
-    private func importSources(from link: String) {
-        guard let request = SourceImportRequest(link: link) else {
+    private func openLinks(_ links: [String]) {
+        guard !didScanCode else { return }
+        isScanning = false
+        isTorchOn = false
+
+        let urls = links.compactMap { link -> URL? in
+            let address = link.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let url = URL(string: address), url.scheme?.lowercased() == "mankai",
+                url.host?.isEmpty == false
+            else { return nil }
+            return url
+        }
+        guard !urls.isEmpty else {
             showInvalidLink = true
             return
         }
 
-        isScanning = false
-        isTorchOn = false
+        didScanCode = true
         isInputFocused = false
-        sourceImportRequest = request
+        onOpenLinks(urls)
     }
 
     private func importPhoto(_ photo: PhotosPickerItem) async {
@@ -300,17 +301,7 @@ struct SourceQRCodeScannerModal: View {
                 return
             }
 
-            let urls = links.compactMap {
-                URL(string: $0.trimmingCharacters(in: .whitespacesAndNewlines))
-            }
-
-            guard let request = SourceImportRequest(urls: urls) else {
-                showInvalidLink = true
-                return
-            }
-
-            didScanCode = true
-            sourceImportRequest = request
+            openLinks(links)
         } catch {
             guard !Task.isCancelled, isVisible, photoImportID == importID else { return }
             photoErrorMessage = String(localized: "failedToScanQRCode")
@@ -319,8 +310,7 @@ struct SourceQRCodeScannerModal: View {
 
     private func prepareCamera() async {
         guard isVisible, !useManualInput, !didScanCode, !isPreparingCamera, !showPhotoPicker,
-            selectedPhoto == nil, !isReadingPhoto, photoErrorMessage == nil, !showInvalidLink,
-            sourceImportRequest == nil
+            selectedPhoto == nil, !isReadingPhoto, photoErrorMessage == nil, !showInvalidLink
         else { return }
         isPreparingCamera = true
         defer { isPreparingCamera = false }

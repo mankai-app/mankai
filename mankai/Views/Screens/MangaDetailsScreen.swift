@@ -93,10 +93,7 @@ struct MangaDetailsScreen: View {
         var components = URLComponents()
         components.scheme = "mankai"
         components.host = "open-manga"
-        components.queryItems = [
-            URLQueryItem(name: "pluginId", value: plugin.id),
-            URLQueryItem(name: "mangaId", value: manga.id)
-        ]
+        components.queryItems = [URLQueryItem(name: plugin.id, value: manga.id)]
         return components.url
     }
 

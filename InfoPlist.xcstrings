@@ -146,25 +146,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mankai uses the camera to scan QR codes containing source import links."
+            "value" : "Mankai uses the camera to scan QR codes containing Mankai links."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mankaiは、ソースのインポートリンクを含むQRコードをスキャンするためにカメラを使用します。"
+            "value" : "Mankaiは、Mankaiリンクを含むQRコードをスキャンするためにカメラを使用します。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mankai 使用相机扫描包含来源导入链接的二维码。"
+            "value" : "Mankai 使用相机扫描包含 Mankai 链接的二维码。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mankai 使用相機掃描包含來源匯入連結的 QR 碼。"
+            "value" : "Mankai 使用相機掃描包含 Mankai 連結的 QR 碼。"
           }
         }
       }

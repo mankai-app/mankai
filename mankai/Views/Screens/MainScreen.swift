@@ -13,6 +13,10 @@ private struct OpenFilesDestinationKey: EnvironmentKey {
     static let defaultValue: @MainActor (FilesTab.Destination) -> Void = { _ in }
 }
 
+private struct OpenMankaiLinksKey: EnvironmentKey {
+    static let defaultValue: @MainActor ([URL]) -> Void = { _ in }
+}
+
 private struct SetTabBarHiddenKey: EnvironmentKey {
     static let defaultValue: @MainActor (Bool, UUID) -> Void = { _, _ in }
 }
@@ -27,6 +31,11 @@ extension EnvironmentValues {
         get { self[OpenFilesDestinationKey.self] }
         set { self[OpenFilesDestinationKey.self] = newValue }
     }
+
+    var openMankaiLinks: @MainActor ([URL]) -> Void {
+        get { self[OpenMankaiLinksKey.self] }
+        set { self[OpenMankaiLinksKey.self] = newValue }
+    }
 }
 
 struct MainScreen: View {
@@ -38,6 +47,9 @@ struct MainScreen: View {
     @State private var showingFileImporter = false
     @State private var filesDestination: FilesTab.Destination?
     @State private var sourceImportRequest: SourceImportRequest?
+    @State private var syncSetupRequest: SyncSetupRequest?
+    @State private var isApplyingSyncSetup = false
+    @State private var settingsDestination: SettingsTab.Destination?
     @State private var lastCheckedPasteboardChangeCount: Int?
 
     @AppStorage(SettingsKey.checkClipboard.rawValue) private var checkClipboard: Bool =
@@ -46,6 +58,11 @@ struct MainScreen: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        let replacesExistingSettings =
+            syncSetupRequest != nil && SyncService.shared.hasExistingSettings
+        let syncSetupTitle: LocalizedStringKey =
+            replacesExistingSettings ? "replaceSyncSettings" : "applySyncSettings"
+
         TabView(selection: $selectedTab) {
             Group {
                 HomeTab(mangaDetailsRoute: $mangaDetailsRoute).tag(Tab.home)
@@ -54,12 +71,13 @@ struct MainScreen: View {
                     .tabItem { Label("library", systemImage: "books.vertical.fill") }
                 FilesTab(requestedDestination: $filesDestination) { showingFileImporter = true }
                     .tag(Tab.files).tabItem { Label("files", systemImage: "folder.fill") }
-                SettingsTab().tag(Tab.settings)
+                SettingsTab(requestedDestination: $settingsDestination).tag(Tab.settings)
                     .tabItem { Label("settings", systemImage: "gearshape") }
             }
             .toolbar(tabBarHideRequests.isEmpty ? .automatic : .hidden, for: .tabBar)
         }
         .environment(\.openFilesDestination, openFilesDestination)
+        .environment(\.openMankaiLinks, handleMankaiURLs)
         .environment(\.setTabBarHidden, setTabBarHidden)
         .overlay(alignment: .bottom) { NotificationContainerView() }
         .fileImporter(
@@ -71,8 +89,23 @@ struct MainScreen: View {
             }
         }
         .sheet(item: $sourceImportRequest) { request in AddSourcesModal(sources: request.sources) }
+        .alert(
+            syncSetupTitle,
+            isPresented: Binding(
+                get: { syncSetupRequest != nil }, set: { if !$0 { syncSetupRequest = nil } }),
+            presenting: syncSetupRequest
+        ) { request in
+            if replacesExistingSettings {
+                Button("replace", role: .destructive) { applySyncSetup(request) }
+            } else {
+                Button("saveConfigs") { applySyncSetup(request) }
+            }
+            Button("cancel", role: .cancel) {}
+        } message: { request in
+            Text(verbatim: "\(request.engine.name)\n\(request.serverURL.absoluteString)")
+        }
         .onOpenURL { url in
-            Logger.ui.info("Received URL: \(url)")
+            Logger.ui.info("Received \(url.scheme ?? "unknown") URL")
 
             if url.isFileURL {
                 importFiles([url])
@@ -156,23 +189,16 @@ struct MainScreen: View {
     }
 
     private func openManga(from url: URL) {
-        let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-
-        func identifier(named name: String) -> String? {
-            let matches = queryItems.filter { $0.name == name }
-            guard matches.count == 1, let value = matches.first?.value,
-                !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            else { return nil }
-            return value
-        }
-
-        guard let pluginId = identifier(named: "pluginId"),
-            let mangaId = identifier(named: "mangaId")
+        guard let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+            queryItems.count == 1, let item = queryItems.first, let mangaId = item.value,
+            !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            !mangaId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else {
-            Logger.ui.warning("Manga link must contain one pluginId and one mangaId")
+            Logger.ui.warning("Manga link must map one plugin ID to one manga ID")
             NotificationService.shared.showError(String(localized: "failedToLoadMangaDetails"))
             return
         }
+        let pluginId = item.name
 
         guard
             let plugin = PluginService.shared.getPlugin(pluginId)
@@ -205,6 +231,7 @@ struct MainScreen: View {
 
             switch host { case "add-plugins": sourceURLs.append(url) case "open-manga":
                 openManga(from: url)
+                case "setup-sync": confirmSyncSetup(from: url)
                 default: Logger.ui.warning("Unsupported host: \(host)")
             }
         }
@@ -212,10 +239,32 @@ struct MainScreen: View {
         handleAddPluginsURLs(sourceURLs)
     }
 
+    private func confirmSyncSetup(from url: URL) {
+        guard syncSetupRequest == nil, !isApplyingSyncSetup else { return }
+        guard let request = SyncSetupRequest(url: url) else {
+            NotificationService.shared.showError(String(localized: "invalidSyncSetupLink"))
+            return
+        }
+        syncSetupRequest = request
+    }
+
+    private func applySyncSetup(_ request: SyncSetupRequest) {
+        isApplyingSyncSetup = true
+        Task {
+            defer { isApplyingSyncSetup = false }
+            do { try await SyncService.shared.applySetup(request) } catch {
+                NotificationService.shared.showError(error.localizedDescription)
+            }
+            settingsDestination = .sync(UUID())
+            selectedTab = .settings
+        }
+    }
+
     private func handleAddPluginsURLs(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
         guard let request = SourceImportRequest(urls: urls) else {
             Logger.ui.warning("No source import URLs found")
+            NotificationService.shared.showError(String(localized: "invalidSourceImportLink"))
             return
         }
         sourceImportRequest = request

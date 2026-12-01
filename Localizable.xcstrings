@@ -957,6 +957,34 @@
         }
       }
     },
+    "applySyncSettings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply Sync Settings?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期設定を適用しますか？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用同步设置？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "套用同步設定？"
+          }
+        }
+      }
+    },
     "appName" : {
       "localizations" : {
         "en" : {
@@ -1430,25 +1458,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allow camera access in Settings to scan source QR codes."
+            "value" : "Allow camera access in Settings to scan QR codes."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ソースのQRコードをスキャンするには、設定でカメラへのアクセスを許可してください。"
+            "value" : "QRコードをスキャンするには、設定でカメラへのアクセスを許可してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在设置中允许相机访问，以扫描来源二维码。"
+            "value" : "请在设置中允许相机访问，以扫描二维码。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請在設定中允許相機取用，以掃描來源 QR 碼。"
+            "value" : "請在設定中允許相機取用，以掃描 QR 碼。"
           }
         }
       }
@@ -1458,25 +1486,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No camera is available. Enter the import link manually."
+            "value" : "No camera is available. Enter the Mankai link manually."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カメラを利用できません。インポートリンクを手動で入力してください。"
+            "value" : "カメラを利用できません。Mankaiリンクを手動で入力してください。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "相机不可用。请手动输入导入链接。"
+            "value" : "相机不可用。请手动输入 Mankai 链接。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "相機無法使用。請手動輸入匯入連結。"
+            "value" : "相機無法使用。請手動輸入 Mankai 連結。"
           }
         }
       }
@@ -8352,34 +8380,6 @@
         }
       }
     },
-    "importLink" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Import Link"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インポートリンク"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯入連結"
-          }
-        }
-      }
-    },
     "imports" : {
       "localizations" : {
         "en" : {
@@ -8912,6 +8912,34 @@
         }
       }
     },
+    "invalidMankaiLink" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan or enter a valid Mankai link."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有効なMankaiリンクをスキャンするか入力してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请扫描或输入有效的 Mankai 链接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請掃描或輸入有效的 Mankai 連結。"
+          }
+        }
+      }
+    },
     "invalidNfsConnectionConfiguration" : {
       "localizations" : {
         "en" : {
@@ -9412,6 +9440,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請輸入有效的 mankai://add-plugins 匯入連結。"
+          }
+        }
+      }
+    },
+    "invalidSyncSetupLink" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sync setup link is invalid."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期設定リンクが無効です。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步设置链接无效。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步設定連結無效。"
           }
         }
       }
@@ -11254,6 +11310,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mankai 相容伺服器設定"
+          }
+        }
+      }
+    },
+    "mankaiLinkHint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a link that starts with mankai://."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mankai:// で始まるリンクを使用してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请使用以 mankai:// 开头的链接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請使用以 mankai:// 開頭的連結。"
+          }
+        }
+      }
+    },
+    "mankaiLinkPlaceholder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste or enter a Mankai link"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mankaiリンクを貼り付けるか入力"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴或输入 Mankai 链接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上或輸入 Mankai 連結"
+          }
+        }
+      }
+    },
+    "mankaiQRCodeHint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan a QR code containing a Mankai link."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mankaiリンクを含むQRコードをスキャンしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请扫描包含 Mankai 链接的二维码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請掃描包含 Mankai 連結的 QR 碼。"
           }
         }
       }
@@ -13366,6 +13506,34 @@
         }
       }
     },
+    "openLink" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Link"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンクを開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开链接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟連結"
+          }
+        }
+      }
+    },
     "option" : {
       "localizations" : {
         "en" : {
@@ -14989,6 +15157,62 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你確定要移除所選來源嗎？"
+          }
+        }
+      }
+    },
+    "replace" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "置き換え"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取代"
+          }
+        }
+      }
+    },
+    "replaceSyncSettings" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace Existing Sync Settings?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既存の同期設定を置き換えますか？"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换现有的同步设置？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取代現有的同步設定？"
           }
         }
       }
@@ -17315,62 +17539,6 @@
         }
       }
     },
-    "sourceImportLinkHint" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use a source import link to preview and choose the sources you want to add."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ソースのインポートリンクでプレビューを開き、追加するソースを選択できます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用来源导入链接预览并选择要添加的来源。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用來源匯入連結預覽並選擇要加入的來源。"
-          }
-        }
-      }
-    },
-    "sourceImportLinkPlaceholder" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paste or enter an import link"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "インポートリンクを貼り付けるか入力"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "粘贴或输入导入链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "貼上或輸入匯入連結"
-          }
-        }
-      }
-    },
     "sourceNotFound" : {
       "localizations" : {
         "en" : {
@@ -17395,34 +17563,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到來源"
-          }
-        }
-      }
-    },
-    "sourceQRCodeHint" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scan a QR code containing a source import link."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ソースのインポートリンクを含むQRコードをスキャンしてください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请扫描包含来源导入链接的二维码。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請掃描包含來源匯入連結的 QR 碼。"
           }
         }
       }

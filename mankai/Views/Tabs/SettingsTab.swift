@@ -8,13 +8,19 @@
 import SwiftUI
 
 struct SettingsTab: View {
+    enum Destination: Hashable { case sync(UUID? = nil) }
+
+    @Binding var requestedDestination: Destination?
+    @Environment(\.openMankaiLinks) private var openMankaiLinks
     @AppStorage(SettingsKey.showDebugScreen.rawValue) private var showDebugScreen: Bool =
         SettingsDefaults.showDebugScreen
 
+    @State private var path: [Destination] = []
     @State private var showQRCodeScanner = false
+    @State private var scannedLinks: [URL] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     NavigationLink(destination: GeneralSettingsScreen()) {
@@ -52,7 +58,7 @@ struct SettingsTab: View {
                             .labelStyle(ColorfulIconLabelStyle(color: .blue))
                     }
 
-                    NavigationLink(destination: SyncSettingsScreen()) {
+                    NavigationLink(value: Destination.sync()) {
                         Label("sync", systemImage: "arrow.triangle.2.circlepath")
                             .labelStyle(ColorfulIconLabelStyle(color: .blue))
                     }
@@ -75,6 +81,10 @@ struct SettingsTab: View {
                 }
             }
             .navigationTitle("settings")
+            .navigationDestination(for: Destination.self) { destination in
+                switch destination { case .sync(let requestID): SyncSettingsScreen().id(requestID)
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -85,15 +95,30 @@ struct SettingsTab: View {
                 }
             }
         }
-        .sheet(isPresented: $showQRCodeScanner) {
+        .onChange(of: requestedDestination, initial: true) { _, destination in
+            guard let destination else { return }
+            path = [destination]
+            requestedDestination = nil
+        }
+        .sheet(isPresented: $showQRCodeScanner, onDismiss: openScannedLinks) {
             NavigationStack {
-                SourceQRCodeScannerModal { showQRCodeScanner = false }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("close") { showQRCodeScanner = false }
-                        }
+                QRCodeScannerModal { urls in
+                    scannedLinks = urls
+                    showQRCodeScanner = false
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("close") { showQRCodeScanner = false }
                     }
+                }
             }
         }
+    }
+
+    private func openScannedLinks() {
+        guard !scannedLinks.isEmpty else { return }
+        let urls = scannedLinks
+        scannedLinks = []
+        openMankaiLinks(urls)
     }
 }

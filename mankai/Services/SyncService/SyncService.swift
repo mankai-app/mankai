@@ -62,6 +62,37 @@ import GRDB
         }
     }
 
+    var hasExistingSettings: Bool {
+        engine != nil || HttpEngine.shared.serverUrl?.isEmpty == false
+            || SupabaseEngine.shared.isConfigured
+    }
+
+    func applySetup(_ request: SyncSetupRequest) async throws {
+        switch request { case .http(let url, let credentials):
+            cancelSync()
+            if let current = syncTask { _ = await current.result }
+
+            let httpEngine = HttpEngine.shared
+            httpEngine.serverUrl = url.absoluteString
+            if credentials != nil, httpEngine.username != nil { httpEngine.logout() }
+            engine = httpEngine
+
+            if let credentials {
+                do {
+                    try await httpEngine.login(
+                        username: credentials.username, password: credentials.password)
+                } catch {
+                    httpEngine.logout()
+                    throw error
+                }
+            }
+            case .supabase(let url, let key):
+                let supabaseEngine = SupabaseEngine.shared
+                try supabaseEngine.configClient(url: url.absoluteString, key: key)
+                engine = supabaseEngine
+        }
+    }
+
     /// The timestamp of the last successful synchronization.
     var lastSyncTime: Date? {
         let defaults = UserDefaults.standard

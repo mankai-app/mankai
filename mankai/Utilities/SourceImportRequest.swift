@@ -17,12 +17,6 @@ struct SourceImportRequest: Identifiable, Hashable {
     let id = UUID()
     let sources: [SourceImportItem]
 
-    init?(link: String) {
-        let link = link.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: link) else { return nil }
-        self.init(urls: [url])
-    }
-
     init?(urls: [URL]) {
         let sources = urls.flatMap { url -> [SourceImportItem] in
             guard url.scheme?.lowercased() == "mankai", url.host?.lowercased() == "add-plugins",

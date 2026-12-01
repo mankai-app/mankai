@@ -100,13 +100,6 @@ struct AddSourceModal: View {
             .navigationBarTitleDisplayMode(.inline).navigationTitle("addSource")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("cancel") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        SourceQRCodeScannerModal { dismiss() }
-                    } label: {
-                        Image(systemName: "qrcode.viewfinder")
-                    }
-                }
             }
         }
         .alert("failedToAddSource", isPresented: $showError) {
