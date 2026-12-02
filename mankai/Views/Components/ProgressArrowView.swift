@@ -50,8 +50,6 @@ struct ProgressArrowView: View {
         StrokeStyle(lineWidth: lineWidth, lineCap: .round)
     }
 
-    private var hapticProgressStep: Int { Int(normalizedProgress * 10) }
-
     var body: some View {
         ZStack {
             Circle().fill(completedColor).opacity(isComplete ? 1 : 0)
@@ -69,11 +67,8 @@ struct ProgressArrowView: View {
         }
         .frame(width: size, height: size).scaleEffect(isComplete ? completionScale : 1)
         .animation(.bouncy(duration: 0.5, extraBounce: 0.3), value: isComplete)
-        .sensoryFeedback(.increase, trigger: hapticProgressStep) { oldStep, newStep in
-            newStep > oldStep
-        }
-        .sensoryFeedback(.success, trigger: isComplete) { oldValue, newValue in
-            !oldValue && newValue
+        .sensoryFeedback(.impact(weight: .medium, intensity: 1.0), trigger: isComplete) {
+            oldValue, newValue in !oldValue && newValue
         }
     }
 }
