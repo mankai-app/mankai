@@ -43,15 +43,16 @@ final class KomgaPlugin: Plugin, Configurable {
 
     init(
         id: String? = nil, baseUrl: String, name: String = "", username: String = "",
-        password: String = "", apiKey: String = ""
+        password: String = "", apiKey: String = "", authMode: PluginAPIKeyAuthMode
     ) throws {
         let configuration = try KomgaConnectionConfiguration(
-            baseUrl: baseUrl, username: username, password: password, apiKey: apiKey)
+            baseUrl: baseUrl, username: username, password: password, apiKey: apiKey,
+            authMode: authMode)
 
         model = KomgaPluginModel(
             id: id ?? configuration.baseURL.stablePluginID(prefix: "komga"),
             baseUrl: configuration.baseURL.absoluteString, name: name, username: username,
-            password: password, apiKey: apiKey)
+            password: password, apiKey: apiKey, authMode: authMode.rawValue)
         session = KomgaSession(configuration: configuration)
 
         super.init()
@@ -59,89 +60,115 @@ final class KomgaPlugin: Plugin, Configurable {
 
     // MARK: - Configuration
 
-    var configs: [Config] {
-        [
-            Config(key: "name", name: "name", type: .text, defaultValue: ""),
-            Config(key: "username", name: "username", type: .text, defaultValue: ""),
-            Config(key: "password", name: "password", type: .password, defaultValue: ""),
-            Config(
-                key: "apiKey", name: "apiKey",
-                description: String(localized: "komgaAuthenticationHint"), type: .password,
-                defaultValue: "")
-        ]
-    }
+    var configs: [Config] { [Config(key: "name", name: "name", type: .text, defaultValue: "")] }
 
-    var configValues: [ConfigValue] {
-        [
-            ConfigValue(key: "name", value: model.name),
-            ConfigValue(key: "username", value: model.username),
-            ConfigValue(key: "password", value: model.password),
-            ConfigValue(key: "apiKey", value: model.apiKey)
-        ]
-    }
+    var configValues: [ConfigValue] { [ConfigValue(key: "name", value: model.name)] }
 
     func getConfig(_ key: String) -> Any { configValues.first { $0.key == key }?.value ?? NSNull() }
 
     func setConfig(key: String, value: Any) throws {
-        guard let value = value as? String, getConfig(key) as? String != value else { return }
-
-        var updatedModel = model
-
-        switch key { case "name": updatedModel.name = value
-
-            case "username": updatedModel.username = value
-
-            case "password": updatedModel.password = value
-
-            case "apiKey": updatedModel.apiKey = value
-
-            default: return
-        }
-
-        try updateConfiguration(updatedModel)
-    }
-
-    func resetConfigs() throws {
-        var updatedModel = model
-        updatedModel.name = ""
-        updatedModel.username = ""
-        updatedModel.password = ""
-        updatedModel.apiKey = ""
-
-        try updateConfiguration(updatedModel)
-    }
-
-    private func updateConfiguration(_ updatedModel: KomgaPluginModel) throws {
-        let configuration = try KomgaConnectionConfiguration(
-            baseUrl: updatedModel.baseUrl, username: updatedModel.username,
-            password: updatedModel.password, apiKey: updatedModel.apiKey)
-
-        model = updatedModel
-
-        session = KomgaSession(configuration: configuration)
-        (PluginService.shared.getPlugin(id) as? CacheWrapper)?.clearAllCache()
+        guard key == "name", let value = value as? String, model.name != value else { return }
+        model.name = value
         objectWillChange.send()
+    }
+
+    func resetConfigs() throws { try setConfig(key: "name", value: "") }
+
+    // MARK: - Authentication
+
+    override class func addSourceView(onAdd: @escaping @MainActor (Plugin) -> Void) -> AnyView {
+        AnyView(
+            PluginAuthenticationForm(
+                credentials: PluginAPIKeyCredentials(),
+                setup: .init(
+                    title: "komgaServer", serverSection: "komgaServerSettings",
+                    serverHint: "komgaServerIdSyncHint"),
+                submit: { baseURL, name, credentials in
+                    let credentials = credentials.selectedCredentials
+                    let plugin = try KomgaPlugin(
+                        baseUrl: baseURL, name: name, username: credentials.username,
+                        password: credentials.password, apiKey: credentials.apiKey,
+                        authMode: credentials.authMode)
+                    try await plugin.validateConnection()
+                    try Task.checkCancellation()
+                    onAdd(plugin)
+                }
+            ) { PluginAPIKeyFields(credentials: $0) })
+    }
+
+    override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
+        AnyView(
+            PluginAuthenticationForm(
+                credentials: PluginAPIKeyCredentials(
+                    authMode: session.configuration.authMode, username: model.username,
+                    password: model.password, apiKey: model.apiKey),
+                submit: { _, _, credentials in
+                    try await self.updateAuthentication(credentials, save: save)
+                }
+            ) { PluginAPIKeyFields(credentials: $0) })
+    }
+
+    private func updateAuthentication(
+        _ credentials: PluginAPIKeyCredentials, save: @MainActor () throws -> Void
+    ) async throws {
+        let credentials = credentials.selectedCredentials
+        let configuration = try KomgaConnectionConfiguration(
+            baseUrl: model.baseUrl, username: credentials.username, password: credentials.password,
+            apiKey: credentials.apiKey, authMode: credentials.authMode)
+        let candidate = KomgaSession(configuration: configuration)
+        try await candidate.validateConnection()
+        try Task.checkCancellation()
+
+        let previousModel = model
+        model.username = credentials.username
+        model.password = credentials.password
+        model.apiKey = credentials.apiKey
+        model.authMode = credentials.authMode.rawValue
+        do { try save() } catch {
+            model = previousModel
+            throw error
+        }
+        session = candidate
     }
 
     // MARK: - Persistence and Sync
 
-    override func encodeURL() -> String { configuredURL(model.baseUrl, values: configValues)! }
+    private var authenticationURLValues: [ConfigValue] {
+        [
+            ConfigValue(key: "username", value: model.username),
+            ConfigValue(key: "password", value: model.password),
+            ConfigValue(key: "apiKey", value: model.apiKey),
+            ConfigValue(key: "authMode", value: model.authMode)
+        ]
+    }
+
+    override func encodeURL() -> String {
+        configuredURL(model.baseUrl, values: configValues + authenticationURLValues)!
+    }
 
     override class func decodeURL(_ url: String, sourceId: String? = nil) async -> Plugin? {
         guard let configuration = PluginURLConfiguration(url) else { return nil }
 
         let values = configuration.configValues
+        let apiKey = values["apiKey"] ?? ""
+        let authMode =
+            values["authMode"].flatMap(PluginAPIKeyAuthMode.init(rawValue:))
+            ?? .init(apiKey: apiKey)
 
         return try? KomgaPlugin(
             id: sourceId, baseUrl: configuration.baseURL.absoluteString, name: values["name"] ?? "",
-            username: values["username"] ?? "", password: values["password"] ?? "",
-            apiKey: values["apiKey"] ?? "")
+            username: values["username"] ?? "", password: values["password"] ?? "", apiKey: apiKey,
+            authMode: authMode)
     }
 
     private static func fromDataModel(_ model: KomgaPluginModel) throws -> KomgaPlugin {
-        try KomgaPlugin(
+        guard let authMode = PluginAPIKeyAuthMode(rawValue: model.authMode) else {
+            throw MankaiErrorCode.pluginKomgaInvalidCredentials.makeError()
+        }
+
+        return try KomgaPlugin(
             id: model.id, baseUrl: model.baseUrl, name: model.name, username: model.username,
-            password: model.password, apiKey: model.apiKey)
+            password: model.password, apiKey: model.apiKey, authMode: authMode)
     }
 
     override class func loadPlugins() -> [Plugin] {

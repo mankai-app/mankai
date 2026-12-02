@@ -1,0 +1,87 @@
+//
+//  PluginSetupForm.swift
+//  mankai
+//
+//  Created by Travis XU on 2/12/2026.
+//
+
+import SwiftUI
+
+struct PluginSetupForm<Fields: View>: View {
+    private let title: LocalizedStringKey
+    private let actionTitle: LocalizedStringKey
+    private let errorTitle: LocalizedStringKey
+    private let canSubmit: Bool
+    private let isInline: Bool
+    private let footer: LocalizedStringKey?
+    private let submit: @MainActor () async throws -> Void
+    private let fields: Fields
+
+    @State private var submission: Task<Void, Never>?
+    @State private var errorMessage: String?
+
+    init(
+        title: LocalizedStringKey, actionTitle: LocalizedStringKey = "add",
+        errorTitle: LocalizedStringKey = "failedToAddSource", canSubmit: Bool,
+        isInline: Bool = false, footer: LocalizedStringKey? = nil,
+        submit: @escaping @MainActor () async throws -> Void, @ViewBuilder fields: () -> Fields
+    ) {
+        self.title = title
+        self.actionTitle = actionTitle
+        self.errorTitle = errorTitle
+        self.canSubmit = canSubmit
+        self.isInline = isInline
+        self.footer = footer
+        self.submit = submit
+        self.fields = fields()
+    }
+
+    var body: some View {
+        Group {
+            if isInline {
+                Section {
+                    fields.disabled(submission != nil)
+                    submitButton
+                } header: {
+                    Text(title)
+                } footer: {
+                    if let footer { Text(footer) }
+                }
+            } else {
+                Form { fields }.disabled(submission != nil).navigationTitle(title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { submitButton } }
+                    .onDisappear { submission?.cancel() }
+            }
+        }
+        .alert(
+            errorTitle,
+            isPresented: Binding(
+                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+        ) {
+            Button("ok", role: .cancel) {}
+        } message: {
+            if let errorMessage { Text(errorMessage) }
+        }
+    }
+
+    private var submitButton: some View {
+        Button(action: submitForm) {
+            if submission != nil { ProgressView() } else { Text(actionTitle) }
+        }
+        .disabled(!canSubmit || submission != nil)
+    }
+
+    private func submitForm() {
+        guard canSubmit, submission == nil else { return }
+
+        submission = Task {
+            defer { submission = nil }
+
+            do {
+                try Task.checkCancellation()
+                try await submit()
+            } catch { if !Task.isCancelled { errorMessage = error.localizedDescription } }
+        }
+    }
+}

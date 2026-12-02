@@ -18,6 +18,10 @@ class HttpPlugin: Plugin, Configurable {
 
     override class var defaultColor: Color { .clear }
 
+    override class func addSourceView(onAdd: @escaping @MainActor (Plugin) -> Void) -> AnyView {
+        AnyView(HttpPluginSetupView(onAdd: onAdd))
+    }
+
     override class var typeCapabilities: [PluginTypeCapability] {
         [.urlDecoding, .cache, .download]
     }
@@ -525,5 +529,47 @@ class HttpPlugin: Plugin, Configurable {
         } else {
             Logger.httpPlugin.info("Plugin is up to date: \(id)")
         }
+    }
+}
+
+private struct HttpPluginSetupView: View {
+    let onAdd: @MainActor (Plugin) -> Void
+
+    @State private var urlInput = ""
+    @State private var username = ""
+    @State private var password = ""
+
+    var body: some View {
+        PluginSetupForm(
+            title: "mankaiCompatible", canSubmit: PluginURLConfiguration(urlInput) != nil,
+            submit: addPlugin
+        ) {
+            Section("mankaiCompatibleServerSettings") {
+                TextField("serverUrl", text: $urlInput).keyboardType(.URL)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+            }
+
+            Section("credentials") {
+                PluginPasswordFields(username: $username, password: $password)
+            }
+        }
+        .onChange(of: urlInput) {
+            guard let configuration = PluginURLConfiguration(urlInput) else { return }
+            if let username = configuration.configValues["username"] { self.username = username }
+            if let password = configuration.configValues["password"] { self.password = password }
+        }
+    }
+
+    private func addPlugin() async throws {
+        let credentials = ["username": username, "password": password]
+        guard let url = PluginURLConfiguration(urlInput)?.url(overriding: credentials),
+            let plugin = await HttpPlugin.decodeURL(url.absoluteString)
+        else {
+            throw MankaiErrorCode.browseInvalidPlugin.makeError(
+                messageOverride: String(localized: "failedToParseSource"))
+        }
+
+        try Task.checkCancellation()
+        onAdd(plugin)
     }
 }

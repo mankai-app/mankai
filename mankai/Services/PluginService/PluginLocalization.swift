@@ -2,7 +2,7 @@
 //  PluginLocalization.swift
 //  mankai
 //
-// Created by Travis XU on 1/11/2026.
+//  Created by Travis XU on 1/11/2026.
 //
 
 import Foundation

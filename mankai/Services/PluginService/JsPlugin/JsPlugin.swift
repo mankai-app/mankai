@@ -32,6 +32,10 @@ final class JsPlugin: Plugin, Configurable {
         Color(.sRGB, red: 0xEF / 255.0, green: 0xD8 / 255.0, blue: 0x1C / 255.0)
     }
 
+    override class func addSourceView(onAdd: @escaping @MainActor (Plugin) -> Void) -> AnyView {
+        AnyView(JsPluginSetupView(onAdd: onAdd))
+    }
+
     override class var typeCapabilities: [PluginTypeCapability] {
         [.urlDecoding, .cache, .download]
     }
@@ -600,5 +604,49 @@ final class JsPlugin: Plugin, Configurable {
         } else {
             Logger.jsPlugin.info("Plugin is up to date: \(id)")
         }
+    }
+}
+
+private struct JsPluginSetupView: View {
+    let onAdd: @MainActor (Plugin) -> Void
+
+    @State private var useJson = false
+    @State private var jsonInput = ""
+    @State private var urlInput = ""
+
+    var body: some View {
+        PluginSetupForm(
+            title: "js", canSubmit: useJson ? !jsonInput.isEmpty : !urlInput.isEmpty,
+            submit: addPlugin
+        ) {
+            Section("jsPluginSettings") {
+                Toggle("useJson", isOn: $useJson)
+                if useJson {
+                    TextField("json", text: $jsonInput).textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } else {
+                    TextField("pluginLink", text: $urlInput).keyboardType(.URL)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                }
+            }
+        }
+    }
+
+    private func addPlugin() async throws {
+        let plugin: Plugin?
+        if useJson {
+            plugin = jsonInput.data(using: .utf8)
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                .flatMap { JsPlugin.fromJson($0) }
+        } else {
+            plugin = await JsPlugin.decodeURL(urlInput)
+        }
+
+        try Task.checkCancellation()
+        guard let plugin else {
+            throw MankaiErrorCode.browseInvalidPlugin.makeError(
+                messageOverride: String(localized: "failedToParseSource"))
+        }
+        onAdd(plugin)
     }
 }

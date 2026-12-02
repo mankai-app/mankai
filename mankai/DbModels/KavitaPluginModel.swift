@@ -14,6 +14,7 @@ struct KavitaPluginModel {
     var username: String
     var password: String
     var apiKey: String
+    var authMode: String
 
     static func createTable(_ db: Database) throws {
         try db.create(table: databaseTableName, ifNotExists: true) {
@@ -23,6 +24,7 @@ struct KavitaPluginModel {
             $0.column("username", .text).notNull()
             $0.column("password", .text).notNull()
             $0.column("apiKey", .text).notNull()
+            $0.column("authMode", .text).notNull()
         }
     }
 }

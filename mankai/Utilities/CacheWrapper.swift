@@ -120,6 +120,13 @@ class CacheWrapper: Plugin {
 
     override func encodeURL() -> String { plugin.encodeURL() }
 
+    override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
+        plugin.authenticationView {
+            try save()
+            self.cache.removeAllObjects()
+        }
+    }
+
     // MARK: - Configs Delegation
 
     var configValues: [ConfigValue] { configurablePlugin.configValues }

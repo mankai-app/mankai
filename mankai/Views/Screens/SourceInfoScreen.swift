@@ -125,6 +125,10 @@ struct SourceInfoScreen: View {
                     Section { Toggle("hideBuiltInSources", isOn: $hideBuiltInPlugins) }
                 }
 
+                if let authenticationView = plugin.authenticationView(save: saveAuthentication) {
+                    authenticationView
+                }
+
                 if let configurable = plugin as? any Configurable & ObservableObject,
                     !configurable.configs.isEmpty
                 {
@@ -192,6 +196,15 @@ struct SourceInfoScreen: View {
         } message: {
             Text(errorMessage)
         }
+    }
+
+    private func saveAuthentication() throws {
+        guard PluginService.shared.getPlugin(plugin.id) === plugin else {
+            throw MankaiErrorCode.browseInvalidPlugin.makeError()
+        }
+
+        try PluginService.shared.savePlugin(plugin)
+        hasConfigChanges = false
     }
 
     private func savePluginIfNeeded() {

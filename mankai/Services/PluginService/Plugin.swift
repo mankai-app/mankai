@@ -282,6 +282,15 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
     /// Required by `PluginTypeCapability.urlDecoding`.
     class func decodeURL(_ url: String, sourceId: String? = nil) async -> Plugin? { nil }
 
+    /// Plugin-owned setup for sources that can be added manually.
+    class func addSourceView(onAdd: @escaping @MainActor (Plugin) -> Void) -> AnyView {
+        AnyView(EmptyView())
+    }
+
+    /// Optional credentials section for Source Info.
+    /// Call save after validating and staging the change.
+    func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? { nil }
+
     // MARK: - Metadata
 
     /// The unique identifier of the plugin.

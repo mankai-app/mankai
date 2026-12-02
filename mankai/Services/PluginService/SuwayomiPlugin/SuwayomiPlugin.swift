@@ -59,74 +59,131 @@ final class SuwayomiPlugin: Plugin, Configurable {
 
     // MARK: - Configuration
 
-    var configs: [Config] {
-        [
-            Config(key: "name", name: "name", type: .text, defaultValue: ""),
-            Config(key: "username", name: "username", type: .text, defaultValue: ""),
-            Config(key: "password", name: "password", type: .password, defaultValue: ""),
-            Config(
-                key: "authMode", name: "suwayomiAuthMode",
-                description: String(localized: "suwayomiAuthenticationHint"), type: .select,
-                defaultValue: "none",
-                options: SuwayomiConnectionConfiguration.AuthMode.allCases.map(\.rawValue))
-        ]
+    var configs: [Config] { [Config(key: "name", name: "name", type: .text, defaultValue: "")] }
+
+    var configValues: [ConfigValue] { [ConfigValue(key: "name", value: model.name)] }
+
+    func getConfig(_ key: String) -> Any { configValues.first { $0.key == key }?.value ?? NSNull() }
+
+    func setConfig(key: String, value: Any) throws {
+        guard key == "name", let value = value as? String, model.name != value else { return }
+        model.name = value
+        objectWillChange.send()
     }
 
-    var configValues: [ConfigValue] {
+    func resetConfigs() throws { try setConfig(key: "name", value: "") }
+
+    // MARK: - Authentication
+
+    override class func addSourceView(onAdd: @escaping @MainActor (Plugin) -> Void) -> AnyView {
+        AnyView(
+            PluginAuthenticationForm(
+                credentials: Credentials(),
+                setup: .init(
+                    title: "suwayomiServer", serverSection: "suwayomiServerSettings",
+                    serverHint: "suwayomiServerIdSyncHint"),
+                credentialHint: { _ in "suwayomiAuthenticationHint" },
+                submit: { baseURL, name, credentials in
+                    let credentials = try credentials.validated()
+                    let plugin = try SuwayomiPlugin(
+                        baseUrl: baseURL, name: name, username: credentials.username,
+                        password: credentials.password, authMode: credentials.mode.rawValue)
+                    try await plugin.validateConnection()
+                    try Task.checkCancellation()
+                    onAdd(plugin)
+                }
+            ) { AuthenticationFields(credentials: $0) })
+    }
+
+    override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
+        AnyView(
+            PluginAuthenticationForm(
+                credentials: Credentials(
+                    username: model.username, password: model.password,
+                    mode: session.configuration.authMode),
+                credentialHint: { _ in "suwayomiAuthenticationHint" },
+                submit: { _, _, credentials in
+                    try await self.updateAuthentication(credentials, save: save)
+                }
+            ) { AuthenticationFields(credentials: $0) })
+    }
+
+    private func updateAuthentication(
+        _ credentials: Credentials, save: @MainActor () throws -> Void
+    ) async throws {
+        let credentials = try credentials.validated()
+        let configuration = try SuwayomiConnectionConfiguration(
+            baseUrl: model.baseUrl, username: credentials.username, password: credentials.password,
+            authMode: credentials.mode.rawValue)
+        let candidate = SuwayomiSession(configuration: configuration)
+        try await candidate.validateConnection()
+        try Task.checkCancellation()
+
+        let previousModel = model
+        model.username = credentials.username
+        model.password = credentials.password
+        model.authMode = credentials.mode.rawValue
+        do { try save() } catch {
+            model = previousModel
+            throw error
+        }
+        session = candidate
+    }
+
+    private struct Credentials: PluginAuthenticationCredentials {
+        var username = ""
+        var password = ""
+        var mode: SuwayomiConnectionConfiguration.AuthMode = .none
+
+        mutating func autofill(from values: [String: String]) {
+            if let username = values["username"] { self.username = username }
+            if let password = values["password"] { self.password = password }
+            if let value = values["authMode"],
+                let mode = SuwayomiConnectionConfiguration.AuthMode(rawValue: value)
+            {
+                self.mode = mode
+            }
+        }
+
+        func validated() throws -> Self {
+            if mode == .none { return Self() }
+            guard !username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw MankaiErrorCode.pluginSuwayomiInvalidCredentials.makeError()
+            }
+            return self
+        }
+    }
+
+    private struct AuthenticationFields: View {
+        @Binding var credentials: Credentials
+
+        var body: some View {
+            Picker("authenticationMode", selection: $credentials.mode) {
+                ForEach(SuwayomiConnectionConfiguration.AuthMode.allCases, id: \.self) {
+                    Text(LocalizedStringKey($0.rawValue)).tag($0)
+                }
+            }
+
+            if credentials.mode != .none {
+                PluginPasswordFields(
+                    username: $credentials.username, password: $credentials.password)
+            }
+        }
+    }
+
+    // MARK: - Persistence and Sync
+
+    private var authenticationURLValues: [ConfigValue] {
         [
-            ConfigValue(key: "name", value: model.name),
             ConfigValue(key: "username", value: model.username),
             ConfigValue(key: "password", value: model.password),
             ConfigValue(key: "authMode", value: model.authMode)
         ]
     }
 
-    func getConfig(_ key: String) -> Any { configValues.first { $0.key == key }?.value ?? NSNull() }
-
-    func setConfig(key: String, value: Any) throws {
-        guard let value = value as? String, getConfig(key) as? String != value else { return }
-
-        var updatedModel = model
-
-        switch key { case "name": updatedModel.name = value
-
-            case "username": updatedModel.username = value
-
-            case "password": updatedModel.password = value
-
-            case "authMode": updatedModel.authMode = value
-
-            default: return
-        }
-
-        try updateConfiguration(updatedModel)
+    override func encodeURL() -> String {
+        configuredURL(model.baseUrl, values: configValues + authenticationURLValues)!
     }
-
-    func resetConfigs() throws {
-        var updatedModel = model
-        updatedModel.name = ""
-        updatedModel.username = ""
-        updatedModel.password = ""
-        updatedModel.authMode = "none"
-
-        try updateConfiguration(updatedModel)
-    }
-
-    private func updateConfiguration(_ updatedModel: SuwayomiPluginModel) throws {
-        let configuration = try SuwayomiConnectionConfiguration(
-            baseUrl: updatedModel.baseUrl, username: updatedModel.username,
-            password: updatedModel.password, authMode: updatedModel.authMode)
-
-        model = updatedModel
-
-        session = SuwayomiSession(configuration: configuration)
-        (PluginService.shared.getPlugin(id) as? CacheWrapper)?.clearAllCache()
-        objectWillChange.send()
-    }
-
-    // MARK: - Persistence and Sync
-
-    override func encodeURL() -> String { configuredURL(model.baseUrl, values: configValues)! }
 
     override class func decodeURL(_ url: String, sourceId: String? = nil) async -> Plugin? {
         guard let configuration = PluginURLConfiguration(url) else { return nil }

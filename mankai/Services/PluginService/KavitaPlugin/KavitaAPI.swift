@@ -13,16 +13,23 @@ struct KavitaConnectionConfiguration: Sendable {
     let username: String
     let password: String
     let apiKey: String
+    let authMode: PluginAPIKeyAuthMode
 
-    init(baseUrl: String, username: String, password: String, apiKey: String) throws {
+    init(
+        baseUrl: String, username: String, password: String, apiKey: String,
+        authMode: PluginAPIKeyAuthMode
+    ) throws {
         guard let url = URL.normalizedHTTPURL(baseUrl, ensuresTrailingSlash: true) else {
             throw MankaiErrorCode.pluginKavitaInvalidUrl.makeError()
         }
 
         baseURL = url
-        self.username = username.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.password = password
-        self.apiKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.authMode = authMode
+        self.username =
+            authMode == .password ? username.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        self.password = authMode == .password ? password : ""
+        self.apiKey =
+            authMode == .apiKey ? apiKey.trimmingCharacters(in: .whitespacesAndNewlines) : ""
     }
 
     func url(path: [String], query: [URLQueryItem] = []) throws -> URL {

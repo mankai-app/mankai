@@ -1013,6 +1013,34 @@
         }
       }
     },
+    "authenticationMode" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Authentication Mode"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "認証モード"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "认证模式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "驗證模式"
+          }
+        }
+      }
+    },
     "authorName" : {
       "localizations" : {
         "en" : {
@@ -6496,6 +6524,34 @@
         }
       }
     },
+    "failedToSaveAuthentication" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to Save Credentials"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "認証情報を保存できませんでした"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存凭据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法儲存憑證"
+          }
+        }
+      }
+    },
     "failedToSaveExport" : {
       "localizations" : {
         "en" : {
@@ -9729,25 +9785,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use a Kavita Auth Key from User Settings → 3rd Party Clients, or your username and password. The Auth Key takes precedence when both are set."
+            "value" : "Find your Kavita Auth Key in User Settings → 3rd Party Clients."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kavitaのユーザー設定 → サードパーティクライアントで作成した認証キー、またはユーザー名とパスワードを使用してください。両方を設定すると認証キーが優先されます。"
+            "value" : "Kavitaの認証キーは、ユーザー設定 → サードパーティクライアントで確認できます。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用 Kavita 用户设置 → 第三方客户端中的认证密钥，或用户名和密码。同时设置时，优先使用认证密钥。"
+            "value" : "在 Kavita 的用户设置 → 第三方客户端中查找认证密钥。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用 Kavita 使用者設定 → 第三方用戶端中的驗證金鑰，或使用者名稱和密碼。同時設定時，優先使用驗證金鑰。"
+            "value" : "在 Kavita 的使用者設定 → 第三方用戶端中查找驗證金鑰。"
           }
         }
       }
@@ -9916,34 +9972,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Komga"
-          }
-        }
-      }
-    },
-    "komgaAuthenticationHint" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use an API key or your Komga username and password. An API key takes precedence when both are set."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "APIキー、またはKomgaのユーザー名とパスワードを使用してください。両方を設定するとAPIキーが優先されます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 API 密钥或 Komga 用户名和密码。同时设置时，优先使用 API 密钥。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 API 金鑰或 Komga 使用者名稱和密碼。同時設定時，優先使用 API 金鑰。"
           }
         }
       }
@@ -12434,34 +12462,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個資料夾是空的"
-          }
-        }
-      }
-    },
-    "noFolderSelected" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Folder Selected"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フォルダが選択されていません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未选择文件夹"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未選擇資料夾"
           }
         }
       }
@@ -18049,34 +18049,6 @@
         }
       }
     },
-    "suwayomiAuthMode" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Authentication Mode"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "認証モード"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "认证模式"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "驗證模式"
-          }
-        }
-      }
-    },
     "suwayomiServer" : {
       "localizations" : {
         "en" : {
@@ -20139,6 +20111,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用戶名稱"
+          }
+        }
+      }
+    },
+    "usernameAndPassword" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Username and Password"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ユーザー名とパスワード"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用户名和密码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用者名稱和密碼"
           }
         }
       }

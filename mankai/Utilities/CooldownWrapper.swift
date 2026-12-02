@@ -238,6 +238,10 @@ class CooldownWrapper: Plugin {
 
     override func encodeURL() -> String { plugin.encodeURL() }
 
+    override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
+        plugin.authenticationView(save: save)
+    }
+
     // MARK: - Config Delegation
 
     var configValues: [ConfigValue] { configurablePlugin.configValues }
