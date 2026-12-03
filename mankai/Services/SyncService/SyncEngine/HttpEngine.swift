@@ -10,20 +10,30 @@ import Foundation
 final class HttpEngine: MutationSyncEngine {
     static let shared = HttpEngine()
 
-    private let authManager: AuthManager
+    private lazy var authManager: AuthManager = {
+        let id = "HttpEngine"
+        let defaults = UserDefaults.standard
+        let manager = AuthManager(
+            serverURL: defaults.string(forKey: "\(id).serverUrl"),
+            session: JWTAuthSession(defaults: defaults, id: id)
+        ) { [weak self] session, serverURL in
+            JWTAuthSession.save(session as? JWTAuthSession, to: defaults, id: id)
+            defaults.set(serverURL, forKey: "\(id).serverUrl")
+            self?.objectWillChange.send()
+        }
+        manager.postLogin = { Task { try? await SyncService.shared.onEngineChange() } }
+        return manager
+    }()
 
     override private init() {
         Logger.httpEngine.debug("Initializing HttpEngine")
-        authManager = AuthManager(id: "HttpEngine")
         super.init()
-        authManager.postSave = { [weak self] in self?.objectWillChange.send() }
-        authManager.postLogin = { Task { try? await SyncService.shared.onEngineChange() } }
     }
 
     override var id: String { "HttpEngine" }
     override var name: String { String(localized: "customServer") }
     override var active: Bool { authManager.loggedIn }
-    var username: String? { authManager.username }
+    var username: String? { (authManager.session as? JWTAuthSession)?.credentials.identifier }
 
     var serverUrl: String? {
         get { authManager.serverUrl }
@@ -41,12 +51,14 @@ final class HttpEngine: MutationSyncEngine {
 
     func login(username: String, password: String) async throws {
         SyncService.shared.cancelSync()
-        try await authManager.login(username: username, password: password)
+
+        try await JWTAuthSession.signIn(
+            .init(identifier: username, password: password), using: authManager)
     }
 
     func logout() {
         SyncService.shared.cancelSync()
-        authManager.logout()
+        authManager.clearAuthentication()
     }
 
     override func onSelected() async throws {

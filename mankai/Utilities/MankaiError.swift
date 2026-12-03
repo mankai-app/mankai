@@ -131,6 +131,7 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case authMissingServerUrl
     case authInvalidUrl
     case authRequestFailed
+    case authWebLoginRequired
 
     case browseInvalidPlugin
     case browseArchiveNoImagesFoundInArchive
@@ -309,6 +310,7 @@ enum MankaiErrorCode: CaseIterable, Hashable {
         .authMissingServerUrl: .init(domain: .auth, code: 10, messageKey: "missingServerUrl"),
         .authInvalidUrl: .init(domain: .auth, code: 11, messageKey: "invalidUrl"),
         .authRequestFailed: .init(domain: .auth, code: 12, messageKey: "httpRequestFailed"),
+        .authWebLoginRequired: .init(domain: .auth, code: 13, messageKey: "webLoginRequired"),
 
         .browseInvalidPlugin: .init(domain: .browse, code: 1, messageKey: "invalidShare"),
         .browseArchiveNoImagesFoundInArchive: .init(

@@ -9,7 +9,68 @@ import Foundation
 import GRDB
 import SwiftUI
 
-class HttpPlugin: Plugin, Configurable {
+class HttpPlugin: Plugin {
+    private enum SavedSession: Equatable {
+        private static let jwtKey = "jwtTokens"
+        private static let cookieKey = "webCookie"
+
+        case jwt(JWTAuthSession.Tokens)
+        case cookie(CookieAuthSession.Cookie)
+
+        @MainActor init?(_ session: (any AuthSession)?) {
+            if let session = session as? JWTAuthSession {
+                self = .jwt(session.tokens)
+            } else if let session = session as? CookieAuthSession {
+                self = .cookie(session.cookie)
+            } else {
+                return nil
+            }
+        }
+
+        init?(in values: [ConfigValue], method: AuthSettings.Method?) {
+            switch method { case .basic:
+                guard
+                    let tokens = Self.decode(
+                        JWTAuthSession.Tokens.self, key: Self.jwtKey, in: values)
+                else { return nil }
+                self = .jwt(tokens)
+                case .web:
+                    guard
+                        let cookie = Self.decode(
+                            CookieAuthSession.Cookie.self, key: Self.cookieKey, in: values)
+                    else { return nil }
+                    self = .cookie(cookie)
+                case nil: return nil
+            }
+        }
+
+        private static func decode<Value: Decodable>(
+            _ type: Value.Type, key: String, in values: [ConfigValue]
+        ) -> Value? {
+            guard let value = values.first(where: { $0.key == key })?.value as? String else {
+                return nil
+            }
+            return try? JSONDecoder().decode(type, from: Data(value.utf8))
+        }
+
+        func configValue() throws -> ConfigValue {
+            let key: String
+            let data: Data
+            switch self { case .jwt(let tokens):
+                key = Self.jwtKey
+                data = try JSONEncoder().encode(tokens)
+                case .cookie(let cookie):
+                    key = Self.cookieKey
+                    data = try JSONEncoder().encode(cookie)
+            }
+            return ConfigValue(key: key, value: String(decoding: data, as: UTF8.self))
+        }
+
+        static func isSessionValue(_ value: ConfigValue) -> Bool {
+            value.key == jwtKey || value.key == cookieKey
+        }
+    }
+
     override class var syncType: String? { "http" }
 
     override class var typeName: String? { String(localized: "mankaiCompatible") }
@@ -81,31 +142,28 @@ class HttpPlugin: Plugin, Configurable {
         } + [.sync] + (encodedURL != nil ? [.urlEncoding] : [])
     }
 
-    var configs: [Config] {
-        [
-            Config(key: "username", name: "username", type: .text, defaultValue: ""),
-            Config(key: "password", name: "password", type: .password, defaultValue: "")
-        ]
+    private var basicCredentialKeys: [String] {
+        guard let authentication, authentication.method == .basic else { return [] }
+
+        return [authentication.identifierKey, "password"]
     }
 
-    lazy var _configValues: [String: ConfigValue] = {
-        var configValues: [String: ConfigValue] = [:]
-        for config in configs {
-            configValues[config.key] = ConfigValue(key: config.key, value: config.defaultValue)
-        }
-        return configValues
-    }()
-
-    var configValues: [ConfigValue] { Array(_configValues.values) }
-
-    private var _authenticationEnabled: Bool
-    var authenticationEnabled: Bool { _authenticationEnabled }
+    private var configValues: [ConfigValue] = []
+    private var persistedSession: SavedSession?
+    private(set) var authentication: AuthSettings?
 
     private var baseUrl: String
     private var encodedURL: String? { configuredURL(baseUrl, values: configValues) }
 
     override func encodeURL() -> String { encodedURL! }
-    lazy var authManager: AuthManager = .init(id: id)
+
+    lazy var authManager: AuthManager = AuthManager(serverURL: baseUrl, session: restoreSession()) {
+        [weak self] session, _ in
+        guard let self else { return }
+        self.persistSession(session)
+        self.objectWillChange.send()
+    }
+
     private var isMetaUpdated: Bool = false
 
     private var setupTask: Task<Void, Error>?
@@ -114,7 +172,7 @@ class HttpPlugin: Plugin, Configurable {
     // MARK: - Init
 
     required init(
-        id: String, baseUrl: String, authenticationEnabled: Bool, name: String? = nil,
+        id: String, baseUrl: String, authentication: AuthSettings?, name: String? = nil,
         version: String? = nil, description: String? = nil, authors: [String] = [],
         repository: String? = nil, icon: String? = nil, homePage: String? = nil,
         availableGenres: [Genre] = [], availableCustomGenres: [String] = [],
@@ -126,7 +184,7 @@ class HttpPlugin: Plugin, Configurable {
         _id = id
         self.baseUrl = baseUrl
         if self.baseUrl.hasSuffix("/") { self.baseUrl.removeLast() }
-        _authenticationEnabled = authenticationEnabled
+        self.authentication = authentication
         _name = name
         _version = version
         _description = description
@@ -142,25 +200,6 @@ class HttpPlugin: Plugin, Configurable {
         _localizations = localizations
     }
 
-    private func setConfigValues(_ configValues: [ConfigValue]) {
-        for configValue in configValues { _configValues[configValue.key] = configValue }
-    }
-
-    func getConfig(_ key: String) -> Any { _configValues[key]!.value }
-
-    func setConfig(key: String, value: Any) throws {
-        _configValues[key] = ConfigValue(key: key, value: value)
-        objectWillChange.send()
-    }
-
-    func resetConfigs() throws {
-        _configValues = [:]
-        for config in configs {
-            _configValues[config.key] = ConfigValue(key: config.key, value: config.defaultValue)
-        }
-        objectWillChange.send()
-    }
-
     static func fromJson(baseUrl: String, _ json: [String: Any]) -> HttpPlugin? {
         guard let metadata = try? HttpPluginModel.Metadata.decoded(from: json) else { return nil }
 
@@ -170,11 +209,15 @@ class HttpPlugin: Plugin, Configurable {
     private static func fromMetadata(baseUrl: String, metadata: HttpPluginModel.Metadata)
         -> HttpPlugin?
     {
-        guard let authenticationEnabled = metadata.authenticationEnabled else { return nil }
+        if let authentication = metadata.authentication,
+            (try? authentication.loginURL(serverURL: baseUrl)) == nil
+        {
+            return nil
+        }
 
         if metadata.editorEnabled, !(self is EditableHttpPlugin.Type) {
             return EditableHttpPlugin(
-                id: metadata.id, baseUrl: baseUrl, authenticationEnabled: authenticationEnabled,
+                id: metadata.id, baseUrl: baseUrl, authentication: metadata.authentication,
                 name: metadata.name, version: metadata.version, description: metadata.description,
                 authors: metadata.authors, repository: metadata.repository, icon: metadata.icon,
                 homePage: metadata.homePage, availableGenres: metadata.availableGenres,
@@ -190,7 +233,7 @@ class HttpPlugin: Plugin, Configurable {
         }
 
         return self.init(
-            id: metadata.id, baseUrl: baseUrl, authenticationEnabled: authenticationEnabled,
+            id: metadata.id, baseUrl: baseUrl, authentication: metadata.authentication,
             name: metadata.name, version: metadata.version, description: metadata.description,
             authors: metadata.authors, repository: metadata.repository, icon: metadata.icon,
             homePage: metadata.homePage, availableGenres: metadata.availableGenres,
@@ -212,30 +255,44 @@ class HttpPlugin: Plugin, Configurable {
                 baseUrl: configuration.baseURL.absoluteString, metadata: metadata)
         else { return nil }
 
-        let configMap = Dictionary(uniqueKeysWithValues: plugin.configs.map { ($0.key, $0) })
-        var matchedConfigValues: [ConfigValue] = []
+        plugin.configValues = plugin.basicCredentialKeys.compactMap { key in
+            guard let value = configuration.configValues[key] else { return nil }
 
-        for (key, value) in configuration.configValues {
-            guard let config = configMap[key] else { continue }
-
-            // Passwords may contain significant leading or trailing whitespace.
-            let parsedValue: Any = config.type == .password ? value : config.type.parseValue(value)
-            matchedConfigValues.append(ConfigValue(key: key, value: parsedValue))
+            let credential = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return ConfigValue(key: key, value: credential)
         }
 
-        if !matchedConfigValues.isEmpty { plugin.setConfigValues(matchedConfigValues) }
         if let sourceId { plugin._id = sourceId }
 
         return plugin
     }
 
     static func fromDataModel(_ httpPluginModel: HttpPluginModel) -> HttpPlugin? {
-        let plugin = fromMetadata(baseUrl: httpPluginModel.baseUrl, metadata: httpPluginModel.meta)
-        plugin?._id = httpPluginModel.id
+        guard
+            let plugin = fromMetadata(
+                baseUrl: httpPluginModel.baseUrl, metadata: httpPluginModel.meta)
+        else { return nil }
 
-        plugin?.setConfigValues(httpPluginModel.configValues)
+        plugin._id = httpPluginModel.id
+        let keys = plugin.basicCredentialKeys
+        plugin.configValues = httpPluginModel.configValues.filter { keys.contains($0.key) }
+
+        plugin.persistedSession = SavedSession(
+            in: httpPluginModel.configValues, method: plugin.authentication?.method)
 
         return plugin
+    }
+
+    private func restoreSession() -> (any AuthSession)? {
+        switch persistedSession { case .jwt(let tokens):
+            guard let credentials = configuredCredentials, !credentials.identifier.isEmpty,
+                !credentials.password.isEmpty
+            else { return nil }
+            return JWTAuthSession(credentials: credentials, tokens: tokens)
+            case .cookie(let cookie):
+                return try? CookieAuthSession(cookie: cookie, login: webLogin())
+            case nil: return nil
+        }
     }
 
     override class func loadStoredURL(_ id: String, in db: Database) throws -> String? {
@@ -294,6 +351,8 @@ class HttpPlugin: Plugin, Configurable {
     }
 
     private func performSetup() async throws {
+        persistSession(authManager.session)
+
         // update meta
         if !isMetaUpdated {
             let metaUrl = URL(string: baseUrl)
@@ -301,9 +360,8 @@ class HttpPlugin: Plugin, Configurable {
                 throw MankaiErrorCode.pluginHttpInvalidUrl.makeError()
             }
             let (metaData, _) = try await URLSession.shared.data(from: metaUrl)
-            guard let metadata = try? HttpPluginModel.Metadata.decoded(from: metaData) else {
-                return
-            }
+            let metadata = try HttpPluginModel.Metadata.decoded(from: metaData)
+            _ = try metadata.authentication?.loginURL(serverURL: baseUrl)
 
             _name = metadata.name
             _version = metadata.version
@@ -315,7 +373,7 @@ class HttpPlugin: Plugin, Configurable {
             _availableGenres = metadata.availableGenres
             _availableCustomGenres = metadata.availableCustomGenres
             _availableCustomSorts = metadata.availableCustomSorts
-            _authenticationEnabled = metadata.authenticationEnabled ?? false
+            updateAuthentication(metadata.authentication)
             _capabilities = metadata.capabilities
             _localizations = metadata.localizations
 
@@ -323,21 +381,167 @@ class HttpPlugin: Plugin, Configurable {
             isMetaUpdated = true
         }
 
-        if authManager.serverUrl != baseUrl { authManager.serverUrl = baseUrl }
+        guard let authentication else { return }
 
-        guard authenticationEnabled else { return }
+        switch authentication.method { case .basic:
+            guard let credentials = configuredCredentials else { return }
+            if (authManager.session as? JWTAuthSession)?.credentials != credentials {
+                try await JWTAuthSession.signIn(credentials, using: authManager)
+            }
+            case .web:
+                guard (authManager.session as? CookieAuthSession)?.isValid == true else {
+                    throw MankaiErrorCode.authWebLoginRequired.makeError()
+                }
+        }
+    }
 
-        let username = _configValues["username"]?.value as? String
-        let password = _configValues["password"]?.value as? String
+    private func updateAuthentication(_ settings: AuthSettings?) {
+        guard settings != authentication else { return }
 
-        guard let username = username, let password = password else {
-            Logger.httpPlugin.error("Username or password not set")
-            throw MankaiErrorCode.pluginHttpInvalidCredentials.makeError()
+        authentication = settings
+        persistedSession = nil
+
+        let keys = basicCredentialKeys
+        configValues.removeAll { !keys.contains($0.key) }
+
+        authManager.clearAuthentication()
+    }
+
+    private func persistSession(_ session: (any AuthSession)?) {
+        let snapshot = SavedSession(session)
+        guard snapshot != persistedSession else { return }
+
+        do {
+            guard let dbPool = DbService.shared.appDb else {
+                throw MankaiErrorCode.pluginHttpDatabaseNotAvailable.makeError()
+            }
+
+            let configValue = try snapshot?.configValue()
+            let keys = basicCredentialKeys
+            let didSave = try dbPool.write { db in
+                // A replaced source may have its own credentials or a newer session.
+                guard var model = try HttpPluginModel.fetchOne(db, key: id),
+                    model.baseUrl == baseUrl, model.meta.authentication == authentication,
+                    SavedSession(in: model.configValues, method: authentication?.method)
+                        == persistedSession
+                else { return false }
+
+                let storedCredentials = model.configValues.filter { keys.contains($0.key) }
+                guard configuredURL(baseUrl, values: storedCredentials) == encodedURL else {
+                    return false
+                }
+
+                model.configValues.removeAll(where: SavedSession.isSessionValue)
+                if let configValue { model.configValues.append(configValue) }
+                try model.update(db, columns: ["configValues"])
+                return true
+            }
+            if didSave { persistedSession = snapshot }
+        } catch {
+            Logger.httpPlugin.error(
+                "Failed to persist authentication for plugin: \(id)", error: error)
+        }
+    }
+
+    fileprivate var configuredIdentifier: String {
+        configValues.first { $0.key == authentication?.identifierKey }?.value as? String ?? ""
+    }
+
+    fileprivate var configuredPassword: String {
+        configValues.first { $0.key == "password" }?.value as? String ?? ""
+    }
+
+    private var configuredCredentials: JWTAuthSession.Credentials? {
+        guard let authentication, authentication.method == .basic else { return nil }
+        return .init(
+            identifier: configuredIdentifier, password: configuredPassword, settings: authentication
+        )
+    }
+
+    fileprivate var hasSavedAuthentication: Bool {
+        persistedSession != nil || (!configuredIdentifier.isEmpty && !configuredPassword.isEmpty)
+    }
+
+    fileprivate var loggedIn: Bool {
+        if authentication?.method == .web {
+            return (authManager.session as? CookieAuthSession)?.isValid == true
+        }
+        return authManager.loggedIn
+    }
+
+    fileprivate func login(identifier: String, password: String, save: () throws -> Void)
+        async throws
+    {
+        guard let authentication, authentication.method == .basic else { throw CancellationError() }
+
+        let credentials = JWTAuthSession.Credentials(
+            identifier: identifier.trimmingCharacters(in: .whitespacesAndNewlines),
+            password: password, settings: authentication)
+
+        let version = authManager.sessionVersion
+        let session = try await JWTAuthSession.signIn(credentials, serverURL: baseUrl)
+        guard authManager.sessionVersion == version else { throw CancellationError() }
+
+        try saveAuthentication(
+            session,
+            configValues: [
+                ConfigValue(key: authentication.identifierKey, value: credentials.identifier),
+                ConfigValue(key: "password", value: password)
+            ], save: save)
+    }
+
+    fileprivate func webLogin() throws -> CookieAuthSession.Login {
+        guard let authentication, authentication.method == .web else { throw CancellationError() }
+
+        return try CookieAuthSession.Login(settings: authentication, serverURL: baseUrl)
+    }
+
+    fileprivate func login(
+        cookie: CookieAuthSession.Cookie, for login: CookieAuthSession.Login,
+        save: () throws -> Void
+    ) throws {
+        let current = try webLogin()
+
+        guard login.url == current.url, login.cookieKey == current.cookieKey else {
+            throw MankaiErrorCode.authWebLoginRequired.makeError()
         }
 
-        if authManager.username != username || !authManager.isPasswordSame(password: password) {
-            try await authManager.login(username: username, password: password)
+        let session = try CookieAuthSession(cookie: cookie, login: current)
+        try saveAuthentication(session, configValues: configValues, save: save)
+    }
+
+    fileprivate func logout(save: () throws -> Void) throws {
+        try saveAuthentication(nil, configValues: [], save: save)
+    }
+
+    private func saveAuthentication(
+        _ session: (any AuthSession)?, configValues: [ConfigValue], save: () throws -> Void
+    ) throws {
+        let manager = authManager
+        let previousValues = self.configValues
+        let previousSession = persistedSession
+        self.configValues = configValues
+        persistedSession = SavedSession(session)
+
+        do { try save() } catch {
+            self.configValues = previousValues
+            persistedSession = previousSession
+            session?.cancel()
+            throw error
         }
+
+        if let session {
+            manager.setSession(session)
+        } else {
+            setupTask?.cancel()
+            manager.clearAuthentication()
+        }
+    }
+
+    override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
+        guard authentication != nil else { return nil }
+
+        return AnyView(HttpPluginLoginView(plugin: self, onAuthenticated: save))
     }
 
     // MARK: - Methods
@@ -352,24 +556,28 @@ class HttpPlugin: Plugin, Configurable {
             throw MankaiErrorCode.pluginHttpDatabaseNotAvailable.makeError()
         }
 
-        let model = makeModel()
+        let model = try makeModel()
         try dbPool.write { db in try model.save(db) }
     }
 
-    private func makeModel() -> HttpPluginModel {
+    private func makeModel() throws -> HttpPluginModel {
         let editorEnabled = self is EditableHttpPlugin
         let metadata = HttpPluginModel.Metadata(
             id: id, name: _name, version: version, description: _description, authors: _authors,
             repository: _repository, icon: _icon, homePage: _homePage,
             availableGenres: _availableGenres,
             availableCustomGenres: editorEnabled ? [] : _availableCustomGenres,
-            availableCustomSorts: _availableCustomSorts,
-            authenticationEnabled: authenticationEnabled, editorEnabled: editorEnabled,
-            configs: configs, cooldown: cooldown,
+            availableCustomSorts: _availableCustomSorts, authentication: authentication,
+            editorEnabled: editorEnabled, cooldown: cooldown,
             capabilities: _capabilities.filter { $0 != .sync && $0 != .urlEncoding },
             localizations: _localizations)
+
+        var storedConfigValues = configValues
+
+        if let value = try persistedSession?.configValue() { storedConfigValues.append(value) }
+
         return HttpPluginModel(
-            id: id, baseUrl: baseUrl, meta: metadata, configValues: Array(_configValues.values))
+            id: id, baseUrl: baseUrl, meta: metadata, configValues: storedConfigValues)
     }
 
     override func deletePlugin() throws {
@@ -519,7 +727,7 @@ class HttpPlugin: Plugin, Configurable {
                 _cooldown = newPlugin._cooldown
                 _capabilities = newPlugin._capabilities
                 _localizations = newPlugin._localizations
-                _authenticationEnabled = newPlugin._authenticationEnabled
+                updateAuthentication(newPlugin.authentication)
 
                 try PluginService.shared.savePlugin(self)
                 Logger.httpPlugin.info("Plugin updated successfully: \(id)")
@@ -536,40 +744,166 @@ private struct HttpPluginSetupView: View {
     let onAdd: @MainActor (Plugin) -> Void
 
     @State private var urlInput = ""
-    @State private var username = ""
-    @State private var password = ""
+    @State private var pendingPlugin: HttpPlugin?
+    @State private var showLogin = false
 
     var body: some View {
         PluginSetupForm(
-            title: "mankaiCompatible", canSubmit: PluginURLConfiguration(urlInput) != nil,
-            submit: addPlugin
+            title: "mankaiCompatible", actionTitle: "continue",
+            canSubmit: PluginURLConfiguration(urlInput) != nil, submit: loadPlugin
         ) {
             Section("mankaiCompatibleServerSettings") {
                 TextField("serverUrl", text: $urlInput).keyboardType(.URL)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
             }
-
-            Section("credentials") {
-                PluginPasswordFields(username: $username, password: $password)
-            }
         }
-        .onChange(of: urlInput) {
-            guard let configuration = PluginURLConfiguration(urlInput) else { return }
-            if let username = configuration.configValues["username"] { self.username = username }
-            if let password = configuration.configValues["password"] { self.password = password }
+        .navigationDestination(isPresented: $showLogin) {
+            if let pendingPlugin {
+                HttpPluginLoginView(plugin: pendingPlugin, isAdding: true) { onAdd(pendingPlugin) }
+                    .id(ObjectIdentifier(pendingPlugin))
+            }
         }
     }
 
-    private func addPlugin() async throws {
-        let credentials = ["username": username, "password": password]
-        guard let url = PluginURLConfiguration(urlInput)?.url(overriding: credentials),
-            let plugin = await HttpPlugin.decodeURL(url.absoluteString)
-        else {
+    private func loadPlugin() async throws {
+        guard let plugin = await HttpPlugin.fromUrl(urlInput) else {
             throw MankaiErrorCode.browseInvalidPlugin.makeError(
                 messageOverride: String(localized: "failedToParseSource"))
         }
 
         try Task.checkCancellation()
-        onAdd(plugin)
+
+        if plugin.authentication != nil {
+            pendingPlugin = plugin
+            showLogin = true
+        } else {
+            onAdd(plugin)
+        }
+    }
+}
+
+private struct HttpPluginLoginView: View {
+    @ObservedObject var plugin: HttpPlugin
+
+    var isAdding = false
+    let onAuthenticated: @MainActor () throws -> Void
+
+    @State private var identifier: String
+    @State private var password: String
+    @State private var webLogin: CookieAuthSession.Login?
+    @State private var didOpenWebLogin = false
+    @State private var isRestoringSession = false
+
+    init(
+        plugin: HttpPlugin, isAdding: Bool = false,
+        onAuthenticated: @escaping @MainActor () throws -> Void
+    ) {
+        self.plugin = plugin
+        self.isAdding = isAdding
+        self.onAuthenticated = onAuthenticated
+
+        _identifier = State(initialValue: plugin.configuredIdentifier)
+        _password = State(initialValue: plugin.configuredPassword)
+    }
+
+    private var isWeb: Bool { plugin.authentication?.method == .web }
+
+    private var canLogIn: Bool {
+        guard !isRestoringSession else { return false }
+
+        return isWeb
+            || (plugin.authentication != nil
+                && !identifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && !password.isEmpty)
+    }
+
+    var body: some View {
+        let showsSession = !isAdding && plugin.loggedIn
+
+        PluginSetupForm(
+            title: "credentials",
+            actionTitle: showsSession ? "logout" : (isAdding && !isWeb ? "add" : "login"),
+            errorTitle: isAdding ? "failedToAddSource" : "failedToSaveAuthentication",
+            canSubmit: showsSession || canLogIn, isInline: !isAdding,
+            submit: { if showsSession { try logout() } else { try await login() } }
+        ) {
+            if isAdding {
+                Section("credentials") { credentialRows }
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    LabeledContent("authenticationStatus") {
+                        if isRestoringSession && !showsSession {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            StatusDot(
+                                isActive: showsSession, activeLabel: "loggedIn",
+                                inactiveLabel: "loggedOut")
+                        }
+                    }
+
+                    if showsSession {
+                        authenticationHint.font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+
+                if !showsSession && !isRestoringSession { credentialRows }
+            }
+        }
+        .task {
+            if isAdding {
+                guard isWeb, !didOpenWebLogin else { return }
+
+                didOpenWebLogin = true
+                webLogin = try? plugin.webLogin()
+            } else if !plugin.loggedIn, plugin.hasSavedAuthentication {
+                isRestoringSession = true
+                defer { isRestoringSession = false }
+
+                try? await plugin.setup()
+            }
+        }
+        .sheet(item: $webLogin) { login in
+            WebLoginPage(login: login) { cookie in
+                try plugin.login(cookie: cookie, for: login, save: onAuthenticated)
+                webLogin = nil
+            }
+        }
+    }
+
+    @ViewBuilder private var authenticationHint: some View {
+        if isWeb {
+            Text("sessionCookie")
+        } else {
+            LabeledContent(LocalizedStringKey(plugin.authentication?.identifierKey ?? "username")) {
+                Text(verbatim: plugin.configuredIdentifier).lineLimit(1).truncationMode(.middle)
+            }
+        }
+    }
+
+    @ViewBuilder private var credentialRows: some View {
+        if isWeb {
+            if let endpoint = try? plugin.webLogin().url, let host = endpoint.host {
+                LabeledContent("serverUrl") { Text(verbatim: host) }
+            }
+        } else {
+            PluginPasswordFields(
+                username: $identifier, password: $password,
+                useEmail: plugin.authentication?.useEmail == true)
+        }
+    }
+
+    private func logout() throws {
+        try plugin.logout(save: onAuthenticated)
+        identifier = ""
+        password = ""
+    }
+
+    private func login() async throws {
+        if isWeb {
+            webLogin = try plugin.webLogin()
+        } else {
+            try await plugin.login(
+                identifier: identifier, password: password, save: onAuthenticated)
+        }
     }
 }

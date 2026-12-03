@@ -119,10 +119,14 @@ struct PluginAPIKeyCredentials: PluginAuthenticationCredentials {
 struct PluginPasswordFields: View {
     @Binding var username: String
     @Binding var password: String
+    var useEmail = false
 
     var body: some View {
-        TextField("username", text: $username).textContentType(.username)
-            .textInputAutocapitalization(.never).autocorrectionDisabled()
+        TextField(LocalizedStringKey(useEmail ? "email" : "username"), text: $username)
+            .textContentType(useEmail ? .emailAddress : .username)
+            .keyboardType(useEmail ? .emailAddress : .default).textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+
         SecureField("password", text: $password).textContentType(.password)
     }
 }

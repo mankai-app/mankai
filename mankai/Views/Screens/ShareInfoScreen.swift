@@ -86,12 +86,9 @@ struct ShareInfoScreen: View {
             Section("sync") {
                 VStack(alignment: .leading, spacing: 4) {
                     LabeledContent("syncShareAcrossDevices") {
-                        HStack(spacing: 8) {
-                            Circle().fill(share.supports(.urlEncoding) ? Color.green : Color.red)
-                                .frame(width: 8, height: 8)
-                            Text(share.supports(.urlEncoding) ? "syncEnabled" : "syncDisabled")
-                                .foregroundStyle(.secondary)
-                        }
+                        StatusDot(
+                            isActive: share.supports(.urlEncoding), activeLabel: "syncEnabled",
+                            inactiveLabel: "syncDisabled")
                     }
 
                     if !share.supports(.urlEncoding) {
@@ -103,12 +100,9 @@ struct ShareInfoScreen: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     LabeledContent("syncMangaAcrossDevices") {
-                        HStack(spacing: 8) {
-                            Circle().fill(share.supports(.sync) ? Color.green : Color.red)
-                                .frame(width: 8, height: 8)
-                            Text(share.supports(.sync) ? "syncEnabled" : "syncDisabled")
-                                .foregroundStyle(.secondary)
-                        }
+                        StatusDot(
+                            isActive: share.supports(.sync), activeLabel: "syncEnabled",
+                            inactiveLabel: "syncDisabled")
                     }
 
                     if !share.supports(.sync) {

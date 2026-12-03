@@ -86,13 +86,9 @@ struct SourceInfoScreen: View {
                 Section("sync") {
                     VStack(alignment: .leading, spacing: 4) {
                         LabeledContent("syncSourceAcrossDevices") {
-                            HStack(spacing: 8) {
-                                Circle()
-                                    .fill(plugin.supports(.urlEncoding) ? Color.green : Color.red)
-                                    .frame(width: 8, height: 8)
-                                Text(plugin.supports(.urlEncoding) ? "syncEnabled" : "syncDisabled")
-                                    .foregroundColor(.secondary)
-                            }
+                            StatusDot(
+                                isActive: plugin.supports(.urlEncoding), activeLabel: "syncEnabled",
+                                inactiveLabel: "syncDisabled")
                         }
 
                         if !plugin.supports(.urlEncoding) {
@@ -105,12 +101,9 @@ struct SourceInfoScreen: View {
 
                     VStack(alignment: .leading, spacing: 4) {
                         LabeledContent("syncMangaAcrossDevices") {
-                            HStack(spacing: 8) {
-                                Circle().fill(plugin.supports(.sync) ? Color.green : Color.red)
-                                    .frame(width: 8, height: 8)
-                                Text(plugin.supports(.sync) ? "syncEnabled" : "syncDisabled")
-                                    .foregroundColor(.secondary)
-                            }
+                            StatusDot(
+                                isActive: plugin.supports(.sync), activeLabel: "syncEnabled",
+                                inactiveLabel: "syncDisabled")
                         }
 
                         if !plugin.supports(.sync) {

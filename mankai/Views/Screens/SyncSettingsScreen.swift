@@ -37,11 +37,9 @@ struct SyncSettingsScreen: View {
 
                 Section("syncStatus") {
                     LabeledContent("status") {
-                        HStack(spacing: 8) {
-                            Circle().fill(engine.active ? Color.green : Color.red)
-                                .frame(width: 8, height: 8)
-                            Text(engine.active ? "active" : "inactive").foregroundColor(.secondary)
-                        }
+                        StatusDot(
+                            isActive: engine.active, activeLabel: "active",
+                            inactiveLabel: "inactive")
                     }
 
                     LabeledContent("lastSyncTime") {

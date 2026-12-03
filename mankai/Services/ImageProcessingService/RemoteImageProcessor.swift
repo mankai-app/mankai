@@ -72,7 +72,15 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
         self.serverURL = serverURL
         self.metadata = metadata
         storedConfigValues = configValues
-        authManager = AuthManager(id: "RemoteImageProcessor.\(instanceID)")
+        let authID = "RemoteImageProcessor.\(instanceID)"
+        let defaults = UserDefaults.standard
+        authManager = AuthManager(
+            serverURL: defaults.string(forKey: "\(authID).serverUrl"),
+            session: JWTAuthSession(defaults: defaults, id: authID)
+        ) { session, serverURL in
+            JWTAuthSession.save(session as? JWTAuthSession, to: defaults, id: authID)
+            defaults.set(serverURL, forKey: "\(authID).serverUrl")
+        }
         self.username = username
         self.password = password
     }
@@ -213,10 +221,11 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
             guard !username.isEmpty, !password.isEmpty else {
                 throw MankaiErrorCode.authMissingCredentialsOrServerUrl.makeError()
             }
-            if !authManager.loggedIn || authManager.username != username
-                || !authManager.isPasswordSame(password: password)
-            {
-                try await authManager.login(username: username, password: password)
+
+            let credentials = JWTAuthSession.Credentials(identifier: username, password: password)
+
+            if (authManager.session as? JWTAuthSession)?.credentials != credentials {
+                try await JWTAuthSession.signIn(credentials, using: authManager)
             }
         }
 

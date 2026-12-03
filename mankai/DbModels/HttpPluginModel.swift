@@ -42,9 +42,8 @@ extension HttpPluginModel {
         @DecodingDefault([]) let availableGenres: [Genre]
         @DecodingDefault([]) let availableCustomGenres: [String]
         @DecodingDefault([]) let availableCustomSorts: [String]
-        let authenticationEnabled: Bool?
+        let authentication: AuthSettings?
         @DecodingDefault(false) let editorEnabled: Bool
-        @DecodingDefault([]) let configs: [Config]
         let cooldown: Cooldown?
         @DecodingDefault(PluginCapability.defaultCapabilities) let capabilities: [PluginCapability]
         let localizations: [String: PluginLocalization]?
