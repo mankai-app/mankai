@@ -15,7 +15,7 @@
 **An extensible manga reader and library manager for iOS, iPadOS, and macOS.**
 
 [![GitHub License](https://img.shields.io/github/license/mankai-app/mankai?style=for-the-badge)](LICENSE)
-[![Version](https://img.shields.io/github/v/tag/mankai-app/mankai?style=for-the-badge&label=version)](https://github.com/mankai-app/mankai/tags)
+[![Version](https://img.shields.io/github/v/release/mankai-app/mankai?style=for-the-badge&label=version&color=violet)](https://github.com/mankai-app/mankai/releases)
 [![Supported iOS/iPadOS](https://img.shields.io/badge/iOS%2FiPadOS-17.0%2B-000000?style=for-the-badge&logo=apple&logoColor=white)](https://www.apple.com/ios/)
 [![Supported macOS](https://img.shields.io/badge/macOS%20Catalyst-14.0%2B-000000?style=for-the-badge&logo=apple&logoColor=white)](https://developer.apple.com/mac-catalyst/)
 
