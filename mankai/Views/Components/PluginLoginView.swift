@@ -51,7 +51,7 @@ struct PluginLoginView<Source: Plugin & PluginLoginSource>: View {
         let isCheckingStatus = loginStatus == nil
 
         PluginSetupForm(
-            title: "credentials", actionTitle: showsSession ? "logout" : "login",
+            title: "credentials", actionTitle: showsSession ? "signOut" : "signIn",
             errorTitle: "failedToSaveAuthentication",
             canSubmit: !isCheckingStatus && (showsSession || canLogIn), isInline: true,
             submit: { if showsSession { try await logout() } else { try await login() } }
@@ -62,8 +62,8 @@ struct PluginLoginView<Source: Plugin & PluginLoginSource>: View {
                         ProgressView().controlSize(.small)
                     } else {
                         StatusDot(
-                            isActive: showsSession, activeLabel: "loggedIn",
-                            inactiveLabel: "loggedOut")
+                            isActive: showsSession, activeLabel: "signedIn",
+                            inactiveLabel: "signedOut")
                     }
                 }
 

@@ -197,13 +197,13 @@ struct HttpEngineConfigView: View {
                         Button(role: .destructive) {
                             showLogoutConfirmation = true
                         } label: {
-                            Text("logout")
+                            Text("signOut")
                         }
                         .confirmationDialog(
-                            "logoutConfirmationMessage", isPresented: $showLogoutConfirmation,
+                            "signOutConfirmationMessage", isPresented: $showLogoutConfirmation,
                             titleVisibility: .visible
                         ) {
-                            Button("logout", role: .destructive) {
+                            Button("signOut", role: .destructive) {
                                 httpEngine.logout()
                                 username = ""
                                 password = ""
@@ -219,7 +219,7 @@ struct HttpEngineConfigView: View {
                         Button {
                             Task { await performLogin() }
                         } label: {
-                            if isLoggingIn { ProgressView() } else { Text("login") }
+                            if isLoggingIn { ProgressView() } else { Text("signIn") }
                         }
                         .disabled(
                             username.isEmpty || password.isEmpty || serverUrl.isEmpty || isLoggingIn
@@ -232,7 +232,7 @@ struct HttpEngineConfigView: View {
             serverUrl = httpEngine.serverUrl ?? ""
             username = httpEngine.username ?? ""
         }
-        .alert("loginFailed", isPresented: $showErrorAlert) {
+        .alert("signInFailed", isPresented: $showErrorAlert) {
             Button("ok", role: .cancel) {}
         } message: {
             if let errorMessage = errorMessage { Text(errorMessage) }
@@ -361,13 +361,13 @@ struct SupabaseEngineConfigView: View {
                         Button(role: .destructive) {
                             showLogoutConfirmation = true
                         } label: {
-                            Text("logout")
+                            Text("signOut")
                         }
                         .confirmationDialog(
-                            "logoutConfirmationMessage", isPresented: $showLogoutConfirmation,
+                            "signOutConfirmationMessage", isPresented: $showLogoutConfirmation,
                             titleVisibility: .visible
                         ) {
-                            Button("logout", role: .destructive) {
+                            Button("signOut", role: .destructive) {
                                 Task {
                                     isLoggingOut = true
                                     defer { isLoggingOut = false }
@@ -418,7 +418,7 @@ struct SupabaseEngineConfigView: View {
                         isLoggingIn = false
                     }
                 } label: {
-                    if isLoggingIn { ProgressView() } else { Text("login") }
+                    if isLoggingIn { ProgressView() } else { Text("signIn") }
                 }
                 .disabled(selectedProvider == nil)
             } else {

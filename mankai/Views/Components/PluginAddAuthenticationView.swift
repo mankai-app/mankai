@@ -88,6 +88,7 @@ private struct PluginAddAuthenticationView: View {
     @State private var failure: String?
     @State private var removalError: String?
     @State private var webLogin: WebLoginPage.Login?
+    @State private var webLoginError: String?
 
     init(source: AddedSourceAuthentication, onComplete: @escaping @MainActor (Bool) -> Void) {
         self.source = source
@@ -108,46 +109,46 @@ private struct PluginAddAuthenticationView: View {
     }
 
     var body: some View {
-        Group {
-            if let webLogin {
-                WebLoginPage(
-                    login: webLogin, onFailure: { showFailure($0.localizedDescription) },
-                    onCancel: cancelAddingSource
-                ) { onComplete(true) }
-            } else {
-                PluginSetupForm(
-                    title: "login", actionTitle: "login", canSubmit: canLogIn,
-                    isSubmitting: isAttemptingLogin, submit: attemptLogin
-                ) {
-                    Section {
-                        if isWeb {
-                            if let host = plugin.webLoginURL?.host {
-                                LabeledContent("serverUrl") { Text(verbatim: host) }
-                            }
-                        } else {
-                            PluginPasswordFields(
-                                username: $identifier, password: $password,
-                                useEmail: plugin.authentication?.useEmail == true)
-                        }
-                    } header: {
-                        Text(source.name)
+        PluginSetupForm(
+            title: "signIn", actionTitle: "signIn", canSubmit: canLogIn,
+            isSubmitting: isAttemptingLogin, submit: attemptLogin
+        ) {
+            Section {
+                if isWeb {
+                    if let host = plugin.webLoginURL?.host {
+                        LabeledContent("serverUrl") { Text(verbatim: host) }
                     }
+                } else {
+                    PluginPasswordFields(
+                        username: $identifier, password: $password,
+                        useEmail: plugin.authentication?.useEmail == true)
                 }
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("cancel", action: cancelAddingSource).disabled(isAttemptingLogin)
-                    }
-                }
+            } header: {
+                Text(source.name)
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("cancel", action: cancelAddingSource).disabled(isAttemptingLogin)
             }
         }
         .navigationBarBackButtonHidden().interactiveDismissDisabled()
+        .sheet(item: $webLogin, onDismiss: handleWebLoginDismissal) { login in
+            NavigationStack {
+                WebLoginPage(
+                    login: login, onFailure: { closeWebLogin(error: $0.localizedDescription) },
+                    onCancel: { closeWebLogin(error: String(localized: "webSignInCancelled")) }
+                ) { closeWebLogin(error: nil) }
+            }
+            .interactiveDismissDisabled()
+        }
         .alert(
-            "loginFailed",
+            "signInFailed",
             isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
         ) {
-            Button("addAnyway", role: .destructive) { onComplete(true) }
-            Button("retry") { if isWeb { Task { await attemptLogin() } } }
-            Button("cancel", role: .cancel) { cancelAddingSource() }
+            Button("tryAgain") { if isWeb { Task { await attemptLogin() } } }
+            Button("addWithoutSigningIn", role: .destructive) { onComplete(true) }
+            Button("dontAdd", role: .cancel) { cancelAddingSource() }
         } message: {
             if let failure { Text(failure) }
         }
@@ -177,19 +178,32 @@ private struct PluginAddAuthenticationView: View {
             guard source.isInstalled else { throw MankaiErrorCode.browseInvalidPlugin.makeError() }
 
             if isWeb {
-                webLogin = try plugin.webLogin(save: source.save)
+                webLogin = try plugin.webLogin { [source, error = $webLoginError] in
+                    guard error.wrappedValue == nil else { throw CancellationError() }
+                    try source.save()
+                }
             } else {
                 try await plugin.login(
                     identifier: identifier, password: password, save: source.save)
                 try Task.checkCancellation()
                 onComplete(true)
             }
-        } catch { if !Task.isCancelled { showFailure(error.localizedDescription) } }
+        } catch { if !Task.isCancelled { failure = error.localizedDescription } }
     }
 
-    private func showFailure(_ message: String) {
+    private func closeWebLogin(error: String?) {
+        guard webLogin != nil else { return }
+        webLoginError = error
         webLogin = nil
-        failure = message
+    }
+
+    private func handleWebLoginDismissal() {
+        if let webLoginError {
+            self.webLoginError = nil
+            failure = webLoginError
+        } else {
+            onComplete(true)
+        }
     }
 
     private func cancelAddingSource() {

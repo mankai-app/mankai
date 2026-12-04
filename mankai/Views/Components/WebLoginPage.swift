@@ -36,7 +36,7 @@ struct WebLoginPage: View {
                 }
             }
         }
-        .navigationTitle("login").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("signIn").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("cancel") { if let onCancel { onCancel() } else { dismiss() } }
