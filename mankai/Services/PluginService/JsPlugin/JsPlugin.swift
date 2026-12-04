@@ -11,6 +11,10 @@ import SwiftUI
 
 enum ScriptType: String {
     case isOnline
+    case loginBasic
+    case loginWeb
+    case isLoggedIn
+    case logout
     case getSuggestion
     case search
     case getList
@@ -21,7 +25,7 @@ enum ScriptType: String {
     case getImage
 }
 
-final class JsPlugin: Plugin, Configurable {
+final class JsPlugin: Plugin, Configurable, PluginLoginSource {
     override class var syncType: String? { "js" }
 
     override class var typeName: String? { String(localized: "js") }
@@ -119,6 +123,19 @@ final class JsPlugin: Plugin, Configurable {
 
     override func encodeURL() -> String { encodedURL! }
 
+    // MARK: - Authentication
+
+    private(set) var authentication: AuthSettings?
+
+    var configuredIdentifier: String { "" }
+    var configuredPassword: String { "" }
+
+    var webLoginURL: URL? {
+        guard authentication?.method == .web, let endpoint = authentication?.url else { return nil }
+
+        return URL.normalizedHTTPURL(endpoint, allowsQuery: true, allowsFragment: true)
+    }
+
     // MARK: - Methods Scripts
 
     private var _scripts: [ScriptType: String]
@@ -127,12 +144,12 @@ final class JsPlugin: Plugin, Configurable {
 
     // MARK: - Init
 
-    init(
+    private init?(
         id: String, name: String? = nil, version: String? = nil, description: String? = nil,
         authors: [String] = [], repository: String? = nil, icon: String? = nil,
         homePage: String? = nil, updatesUrl: String? = nil, availableGenres: [Genre] = [],
         availableCustomGenres: [String] = [], availableCustomSorts: [String] = [],
-        scripts: [ScriptType: String] = [:], configs: [Config] = [],
+        scripts: [ScriptType: String] = [:], authentication: AuthSettings?, configs: [Config] = [],
         getImageHeaders: [String: String]? = nil, cooldown: Cooldown? = nil,
         capabilities: [PluginCapability] = PluginCapability.defaultCapabilities,
         localizations: [String: PluginLocalization]? = nil
@@ -155,16 +172,22 @@ final class JsPlugin: Plugin, Configurable {
         _cooldown = cooldown
         _capabilities = capabilities
         _localizations = localizations
+        self.authentication = authentication
 
         _scripts = scripts
+        super.init()
+
         for (scriptType, script) in scripts {
             guard
                 let regex = try? NSRegularExpression(
-                    pattern: "export\\{(.*) as default\\};", options: []),
+                    pattern: #"export\s*\{\s*([\w$]+)\s+as\s+default\s*\}\s*;?"#, options: []),
                 let match = regex.firstMatch(
                     in: script, options: [], range: NSRange(location: 0, length: script.utf16.count)
                 ), let funcRange = Range(match.range(at: 1), in: script)
-            else { fatalError("Invalid script format for \(scriptType.rawValue)") }
+            else {
+                Logger.jsPlugin.error("Invalid script format for \(scriptType.rawValue)")
+                return nil
+            }
 
             let funcName = String(script[funcRange]).trimmingCharacters(in: .whitespacesAndNewlines)
             let cleanedScript = regex.stringByReplacingMatches(
@@ -213,9 +236,9 @@ final class JsPlugin: Plugin, Configurable {
             updatesUrl: metadata.updatesUrl, availableGenres: metadata.availableGenres,
             availableCustomGenres: metadata.availableCustomGenres,
             availableCustomSorts: metadata.availableCustomSorts, scripts: scripts,
-            configs: metadata.configs, getImageHeaders: metadata.getImageHeaders,
-            cooldown: metadata.cooldown, capabilities: metadata.capabilities,
-            localizations: metadata.localizations)
+            authentication: metadata.authentication, configs: metadata.configs,
+            getImageHeaders: metadata.getImageHeaders, cooldown: metadata.cooldown,
+            capabilities: metadata.capabilities, localizations: metadata.localizations)
     }
 
     override class func decodeURL(_ url: String, sourceId: String? = nil) async -> Plugin? {
@@ -322,8 +345,9 @@ final class JsPlugin: Plugin, Configurable {
             id: id, name: _name, version: version, description: _description, authors: _authors,
             repository: _repository, icon: _icon, homePage: _homePage, updatesUrl: updatesUrl,
             availableGenres: _availableGenres, availableCustomGenres: _availableCustomGenres,
-            availableCustomSorts: _availableCustomSorts, scripts: scriptsDict, configs: _configs,
-            getImageHeaders: _getImageHeaders, cooldown: cooldown,
+            availableCustomSorts: _availableCustomSorts, authentication: authentication,
+            scripts: scriptsDict, configs: _configs, getImageHeaders: _getImageHeaders,
+            cooldown: cooldown,
             capabilities: _capabilities.filter { $0 != .sync && $0 != .urlEncoding },
             localizations: _localizations)
         return JsPluginModel(
@@ -338,6 +362,129 @@ final class JsPlugin: Plugin, Configurable {
 
         let sourceId = id
         try dbPool.write { db in try Self.deleteStoredPlugin(sourceId, in: db) }
+    }
+
+    override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
+        guard authentication != nil else { return nil }
+
+        return AnyView(PluginLoginView(plugin: self, onAuthenticated: save))
+    }
+
+    func loggedIn() async throws -> Bool {
+        Logger.jsPlugin.debug("Checking isLoggedIn for plugin: \(id)")
+        guard authentication != nil else { return false }
+        guard _scripts[.isLoggedIn] != nil else {
+            throw MankaiErrorCode.authInvalidResponse.makeError()
+        }
+
+        let script = "\(_scriptsNoExport[.isLoggedIn]!) return await \(_funcName[.isLoggedIn]!)();"
+        let result = try await JsRuntime.shared.execute(script, plugin: self)
+
+        try Task.checkCancellation()
+        guard let isLoggedIn = result as? Bool else {
+            throw MankaiErrorCode.authInvalidResponse.makeError()
+        }
+
+        return isLoggedIn
+    }
+
+    func login(identifier: String, password: String, save: () throws -> Void) async throws {
+        Logger.jsPlugin.debug("Checking basic login for plugin: \(id)")
+        guard authentication?.method == .basic else { throw CancellationError() }
+        guard _scripts[.loginBasic] != nil else {
+            throw MankaiErrorCode.authInvalidResponse.makeError()
+        }
+
+        let identifier = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        let argumentList = javascriptArguments([
+            JsRuntime.javascriptStringLiteral(identifier),
+            JsRuntime.javascriptStringLiteral(password)
+        ])
+        let script =
+            "\(_scriptsNoExport[.loginBasic]!) return await \(_funcName[.loginBasic]!)(\(argumentList));"
+        let result = try await JsRuntime.shared.execute(script, plugin: self)
+
+        try Task.checkCancellation()
+        guard let accepted = result as? Bool else {
+            throw MankaiErrorCode.authInvalidResponse.makeError()
+        }
+        guard accepted else { throw MankaiErrorCode.authInvalidCredentials.makeError() }
+
+        try save()
+    }
+
+    func webLogin(save: @escaping @MainActor () throws -> Void) throws -> WebLoginPage.Login {
+        guard let url = webLoginURL else { throw MankaiErrorCode.authInvalidUrl.makeError() }
+
+        guard let source = _scriptsNoExport[.loginWeb], let function = _funcName[.loginWeb] else {
+            throw MankaiErrorCode.authInvalidResponse.makeError()
+        }
+
+        let homeURL = _homePage.flatMap {
+            URL.normalizedHTTPURL($0, allowsQuery: true, allowsFragment: true)
+        }
+        let callbackURLs = [url] + (homeURL.map { [$0] } ?? [])
+
+        return WebLoginPage.Login(url: url) { cookies in
+            Logger.jsPlugin.debug("Checking web login for plugin: \(self.id)")
+
+            let values = cookies.compactMap { cookie -> [String: Any]? in
+                // Keep cookies from unrelated sign-in providers in the browser.
+                guard
+                    callbackURLs.contains(where: { endpoint in
+                        guard let host = endpoint.host?.lowercased(),
+                            !cookie.isSecure || endpoint.scheme == "https"
+                        else { return false }
+
+                        let domain = cookie.domain.lowercased()
+                        return domain.hasPrefix(".")
+                            ? host == String(domain.dropFirst()) || host.hasSuffix(domain)
+                            : host == domain
+                    }), cookie.expiresDate.map({ $0 > Date() }) ?? true
+                else { return nil }
+
+                var value: [String: Any] = [
+                    "name": cookie.name, "value": cookie.value, "domain": cookie.domain,
+                    "path": cookie.path, "secure": cookie.isSecure, "httpOnly": cookie.isHTTPOnly
+                ]
+                if let expires = cookie.expiresDate {
+                    value["expires"] = expires.timeIntervalSince1970
+                }
+                return value
+            }
+
+            let cookiesJson = try JSONSerialization.data(withJSONObject: values)
+            let cookiesString = String(data: cookiesJson, encoding: .utf8) ?? "[]"
+            let script = "\(source) return await \(function)(\(cookiesString));"
+            let result = try await JsRuntime.shared.execute(script, plugin: self)
+
+            try Task.checkCancellation()
+            guard let accepted = result as? Bool else {
+                throw MankaiErrorCode.authInvalidResponse.makeError()
+            }
+            guard accepted else { return false }
+
+            try save()
+            return true
+        }
+    }
+
+    func logout(save: () throws -> Void) async throws {
+        Logger.jsPlugin.debug("Logging out of plugin: \(id)")
+        guard authentication != nil, _scripts[.logout] != nil else {
+            throw MankaiErrorCode.authInvalidResponse.makeError()
+        }
+
+        let script = "\(_scriptsNoExport[.logout]!) await \(_funcName[.logout]!)();"
+        _ = try await JsRuntime.shared.execute(script, plugin: self)
+
+        try Task.checkCancellation()
+
+        guard try await loggedIn() == false else {
+            throw MankaiErrorCode.authInvalidResponse.makeError()
+        }
+
+        try save()
     }
 
     override func isOnline() async throws -> Bool {
@@ -590,6 +737,8 @@ final class JsPlugin: Plugin, Configurable {
                 _cooldown = newPlugin._cooldown
                 _capabilities = newPlugin._capabilities
                 _localizations = newPlugin._localizations
+                if authentication != newPlugin.authentication { objectWillChange.send() }
+                authentication = newPlugin.authentication
 
                 _updatesUrl = newPlugin._updatesUrl
                 _getImageHeaders = newPlugin._getImageHeaders
@@ -615,9 +764,9 @@ private struct JsPluginSetupView: View {
     @State private var urlInput = ""
 
     var body: some View {
-        PluginSetupForm(
+        AuthenticatingPluginSetupForm(
             title: "js", canSubmit: useJson ? !jsonInput.isEmpty : !urlInput.isEmpty,
-            submit: addPlugin
+            load: loadPlugin, onAdd: onAdd
         ) {
             Section("jsPluginSettings") {
                 Toggle("useJson", isOn: $useJson)
@@ -632,14 +781,14 @@ private struct JsPluginSetupView: View {
         }
     }
 
-    private func addPlugin() async throws {
-        let plugin: Plugin?
+    private func loadPlugin() async throws -> any Plugin & PluginLoginSource {
+        let plugin: JsPlugin?
         if useJson {
             plugin = jsonInput.data(using: .utf8)
                 .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
                 .flatMap { JsPlugin.fromJson($0) }
         } else {
-            plugin = await JsPlugin.decodeURL(urlInput)
+            plugin = await JsPlugin.fromUrl(urlInput)
         }
 
         try Task.checkCancellation()
@@ -647,6 +796,6 @@ private struct JsPluginSetupView: View {
             throw MankaiErrorCode.browseInvalidPlugin.makeError(
                 messageOverride: String(localized: "failedToParseSource"))
         }
-        onAdd(plugin)
+        return plugin
     }
 }

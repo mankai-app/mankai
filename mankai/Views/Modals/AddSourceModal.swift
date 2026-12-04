@@ -73,7 +73,9 @@ struct AddSourceModal: View {
 
     private func addPlugin(_ plugin: Plugin) {
         do {
-            try PluginService.shared.addPlugin(plugin)
+            if PluginService.shared.getPlugin(plugin.id) !== plugin {
+                try PluginService.shared.addPlugin(plugin)
+            }
             dismiss()
         } catch let error where MankaiErrorCode.pluginDuplicateId.matches(error) {
             duplicatePlugin = plugin

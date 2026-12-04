@@ -9,39 +9,54 @@ import SwiftUI
 import WebKit
 
 struct WebLoginPage: View {
+    struct Login: Identifiable {
+        let id = UUID()
+        let url: URL
+        let complete: @MainActor ([HTTPCookie]) async throws -> Bool
+    }
+
     @Environment(\.dismiss) private var dismiss
     @State private var errorMessage: String?
 
-    let login: CookieAuthSession.Login
-    let onCookie: @MainActor (CookieAuthSession.Cookie) throws -> Void
+    let login: Login
+    var onFailure: (@MainActor (Error) -> Void)? = nil
+    var onCancel: (@MainActor () -> Void)? = nil
+    let onAuthenticated: @MainActor () -> Void
 
     var body: some View {
-        NavigationStack {
-            WebLoginBrowser(login: login) { result in
-                do { try onCookie(result.get()) } catch {
+        WebLoginBrowser(login: login) { result in
+            do {
+                try result.get()
+                onAuthenticated()
+            } catch {
+                if let onFailure {
+                    onFailure(error)
+                } else {
                     errorMessage = error.localizedDescription
                 }
             }
-            .navigationTitle("login").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("cancel") { dismiss() } }
+        }
+        .navigationTitle("login").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("cancel") { if let onCancel { onCancel() } else { dismiss() } }
             }
-            .alert(
-                "failedToSaveAuthentication",
-                isPresented: Binding(
-                    get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
-            ) {
-                Button("ok", role: .cancel) { dismiss() }
-            } message: {
-                if let errorMessage { Text(errorMessage) }
-            }
+        }
+        .alert(
+            "failedToSaveAuthentication",
+            isPresented: Binding(
+                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+        ) {
+            Button("ok", role: .cancel) { dismiss() }
+        } message: {
+            if let errorMessage { Text(errorMessage) }
         }
     }
 }
 
 private struct WebLoginBrowser: UIViewRepresentable {
-    let login: CookieAuthSession.Login
-    let onResult: @MainActor (Result<CookieAuthSession.Cookie, Error>) -> Void
+    let login: WebLoginPage.Login
+    let onResult: @MainActor (Result<Void, Error>) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(login: login, onResult: onResult) }
 
@@ -72,14 +87,14 @@ private struct WebLoginBrowser: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, WKHTTPCookieStoreObserver, WKNavigationDelegate, WKUIDelegate
     {
-        private let login: CookieAuthSession.Login
-        private var onResult: (@MainActor (Result<CookieAuthSession.Cookie, Error>) -> Void)?
+        private let login: WebLoginPage.Login
+        private var onResult: (@MainActor (Result<Void, Error>) -> Void)?
         private var cookiePollingTask: Task<Void, Never>?
-        private var isCheckingCookies = false
+        private var cookieCheckTask: Task<Void, Never>?
+        private var previousCookies: [CookieAuthSession.Cookie]?
 
         init(
-            login: CookieAuthSession.Login,
-            onResult: @escaping @MainActor (Result<CookieAuthSession.Cookie, Error>) -> Void
+            login: WebLoginPage.Login, onResult: @escaping @MainActor (Result<Void, Error>) -> Void
         ) {
             self.login = login
             self.onResult = onResult
@@ -98,6 +113,7 @@ private struct WebLoginBrowser: UIViewRepresentable {
         func cancel() {
             onResult = nil
             cookiePollingTask?.cancel()
+            cookieCheckTask?.cancel()
         }
 
         func cookiesDidChange(in cookieStore: WKHTTPCookieStore) { checkCookies(in: cookieStore) }
@@ -125,21 +141,29 @@ private struct WebLoginBrowser: UIViewRepresentable {
         }
 
         private func checkCookies(in cookieStore: WKHTTPCookieStore) {
-            guard onResult != nil, !isCheckingCookies else { return }
-            isCheckingCookies = true
+            guard onResult != nil, cookieCheckTask == nil else { return }
 
-            cookieStore.getAllCookies { [weak self] cookies in
+            cookieCheckTask = Task { [weak self] in
+                let cookies = await withCheckedContinuation { continuation in
+                    cookieStore.getAllCookies { continuation.resume(returning: $0) }
+                }
                 guard let self else { return }
-                self.isCheckingCookies = false
+                defer { self.cookieCheckTask = nil }
+                guard !Task.isCancelled, self.onResult != nil else { return }
 
-                guard self.onResult != nil, let cookie = self.login.captureCookie(from: cookies)
-                else { return }
+                let snapshot = cookies.map(CookieAuthSession.Cookie.init)
+                guard snapshot != self.previousCookies else { return }
+                self.previousCookies = snapshot
 
-                self.finish(.success(cookie))
+                do {
+                    if try await self.login.complete(cookies), !Task.isCancelled {
+                        self.finish(.success(()))
+                    }
+                } catch { if !Task.isCancelled { self.finish(.failure(error)) } }
             }
         }
 
-        private func finish(_ result: Result<CookieAuthSession.Cookie, Error>) {
+        private func finish(_ result: Result<Void, Error>) {
             let completion = onResult
             cancel()
             completion?(result)

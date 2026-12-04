@@ -12,6 +12,7 @@ struct PluginSetupForm<Fields: View>: View {
     private let actionTitle: LocalizedStringKey
     private let errorTitle: LocalizedStringKey
     private let canSubmit: Bool
+    private let isSubmitting: Bool
     private let isInline: Bool
     private let footer: LocalizedStringKey?
     private let submit: @MainActor () async throws -> Void
@@ -23,24 +24,27 @@ struct PluginSetupForm<Fields: View>: View {
     init(
         title: LocalizedStringKey, actionTitle: LocalizedStringKey = "add",
         errorTitle: LocalizedStringKey = "failedToAddSource", canSubmit: Bool,
-        isInline: Bool = false, footer: LocalizedStringKey? = nil,
+        isSubmitting: Bool = false, isInline: Bool = false, footer: LocalizedStringKey? = nil,
         submit: @escaping @MainActor () async throws -> Void, @ViewBuilder fields: () -> Fields
     ) {
         self.title = title
         self.actionTitle = actionTitle
         self.errorTitle = errorTitle
         self.canSubmit = canSubmit
+        self.isSubmitting = isSubmitting
         self.isInline = isInline
         self.footer = footer
         self.submit = submit
         self.fields = fields()
     }
 
+    private var isBusy: Bool { isSubmitting || submission != nil }
+
     var body: some View {
         Group {
             if isInline {
                 Section {
-                    fields.disabled(submission != nil)
+                    fields.disabled(isBusy)
                     submitButton
                 } header: {
                     Text(title)
@@ -48,7 +52,7 @@ struct PluginSetupForm<Fields: View>: View {
                     if let footer { Text(footer) }
                 }
             } else {
-                Form { fields }.disabled(submission != nil).navigationTitle(title)
+                Form { fields }.disabled(isBusy).navigationTitle(title)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { submitButton } }
                     .onDisappear { submission?.cancel() }
@@ -66,14 +70,12 @@ struct PluginSetupForm<Fields: View>: View {
     }
 
     private var submitButton: some View {
-        Button(action: submitForm) {
-            if submission != nil { ProgressView() } else { Text(actionTitle) }
-        }
-        .disabled(!canSubmit || submission != nil)
+        Button(action: submitForm) { if isBusy { ProgressView() } else { Text(actionTitle) } }
+            .disabled(!canSubmit || isBusy)
     }
 
     private func submitForm() {
-        guard canSubmit, submission == nil else { return }
+        guard canSubmit, !isBusy else { return }
 
         submission = Task {
             defer { submission = nil }

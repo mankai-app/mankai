@@ -9,7 +9,7 @@ import Foundation
 import GRDB
 import SwiftUI
 
-class HttpPlugin: Plugin {
+class HttpPlugin: Plugin, PluginLoginSource {
     private enum SavedSession: Equatable {
         private static let jwtKey = "jwtTokens"
         private static let cookieKey = "webCookie"
@@ -290,7 +290,7 @@ class HttpPlugin: Plugin {
             else { return nil }
             return JWTAuthSession(credentials: credentials, tokens: tokens)
             case .cookie(let cookie):
-                return try? CookieAuthSession(cookie: cookie, login: webLogin())
+                return try? CookieAuthSession(cookie: cookie, login: makeCookieLogin())
             case nil: return nil
         }
     }
@@ -443,11 +443,11 @@ class HttpPlugin: Plugin {
         }
     }
 
-    fileprivate var configuredIdentifier: String {
+    var configuredIdentifier: String {
         configValues.first { $0.key == authentication?.identifierKey }?.value as? String ?? ""
     }
 
-    fileprivate var configuredPassword: String {
+    var configuredPassword: String {
         configValues.first { $0.key == "password" }?.value as? String ?? ""
     }
 
@@ -458,20 +458,24 @@ class HttpPlugin: Plugin {
         )
     }
 
-    fileprivate var hasSavedAuthentication: Bool {
-        persistedSession != nil || (!configuredIdentifier.isEmpty && !configuredPassword.isEmpty)
+    func loggedIn() async -> Bool {
+        if !hasActiveSession,
+            persistedSession != nil
+                || (!configuredIdentifier.isEmpty && !configuredPassword.isEmpty)
+        {
+            try? await setup()
+        }
+        return hasActiveSession
     }
 
-    fileprivate var loggedIn: Bool {
+    private var hasActiveSession: Bool {
         if authentication?.method == .web {
             return (authManager.session as? CookieAuthSession)?.isValid == true
         }
         return authManager.loggedIn
     }
 
-    fileprivate func login(identifier: String, password: String, save: () throws -> Void)
-        async throws
-    {
+    func login(identifier: String, password: String, save: () throws -> Void) async throws {
         guard let authentication, authentication.method == .basic else { throw CancellationError() }
 
         let credentials = JWTAuthSession.Credentials(
@@ -490,17 +494,29 @@ class HttpPlugin: Plugin {
             ], save: save)
     }
 
-    fileprivate func webLogin() throws -> CookieAuthSession.Login {
+    var webLoginURL: URL? { try? makeCookieLogin().url }
+
+    func webLogin(save: @escaping @MainActor () throws -> Void) throws -> WebLoginPage.Login {
+        let login = try makeCookieLogin()
+        return WebLoginPage.Login(url: login.url) { cookies in
+            guard let cookie = login.captureCookie(from: cookies) else { return false }
+
+            try self.login(cookie: cookie, for: login, save: save)
+            return true
+        }
+    }
+
+    private func makeCookieLogin() throws -> CookieAuthSession.Login {
         guard let authentication, authentication.method == .web else { throw CancellationError() }
 
         return try CookieAuthSession.Login(settings: authentication, serverURL: baseUrl)
     }
 
-    fileprivate func login(
+    private func login(
         cookie: CookieAuthSession.Cookie, for login: CookieAuthSession.Login,
         save: () throws -> Void
     ) throws {
-        let current = try webLogin()
+        let current = try makeCookieLogin()
 
         guard login.url == current.url, login.cookieKey == current.cookieKey else {
             throw MankaiErrorCode.authWebLoginRequired.makeError()
@@ -510,7 +526,7 @@ class HttpPlugin: Plugin {
         try saveAuthentication(session, configValues: configValues, save: save)
     }
 
-    fileprivate func logout(save: () throws -> Void) throws {
+    func logout(save: () throws -> Void) async throws {
         try saveAuthentication(nil, configValues: [], save: save)
     }
 
@@ -541,7 +557,7 @@ class HttpPlugin: Plugin {
     override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
         guard authentication != nil else { return nil }
 
-        return AnyView(HttpPluginLoginView(plugin: self, onAuthenticated: save))
+        return AnyView(PluginLoginView(plugin: self, onAuthenticated: save))
     }
 
     // MARK: - Methods
@@ -744,166 +760,26 @@ private struct HttpPluginSetupView: View {
     let onAdd: @MainActor (Plugin) -> Void
 
     @State private var urlInput = ""
-    @State private var pendingPlugin: HttpPlugin?
-    @State private var showLogin = false
 
     var body: some View {
-        PluginSetupForm(
-            title: "mankaiCompatible", actionTitle: "continue",
-            canSubmit: PluginURLConfiguration(urlInput) != nil, submit: loadPlugin
+        AuthenticatingPluginSetupForm(
+            title: "mankaiCompatible", canSubmit: PluginURLConfiguration(urlInput) != nil,
+            load: loadPlugin, onAdd: onAdd
         ) {
             Section("mankaiCompatibleServerSettings") {
                 TextField("serverUrl", text: $urlInput).keyboardType(.URL)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
             }
         }
-        .navigationDestination(isPresented: $showLogin) {
-            if let pendingPlugin {
-                HttpPluginLoginView(plugin: pendingPlugin, isAdding: true) { onAdd(pendingPlugin) }
-                    .id(ObjectIdentifier(pendingPlugin))
-            }
-        }
     }
 
-    private func loadPlugin() async throws {
+    private func loadPlugin() async throws -> any Plugin & PluginLoginSource {
         guard let plugin = await HttpPlugin.fromUrl(urlInput) else {
             throw MankaiErrorCode.browseInvalidPlugin.makeError(
                 messageOverride: String(localized: "failedToParseSource"))
         }
 
         try Task.checkCancellation()
-
-        if plugin.authentication != nil {
-            pendingPlugin = plugin
-            showLogin = true
-        } else {
-            onAdd(plugin)
-        }
-    }
-}
-
-private struct HttpPluginLoginView: View {
-    @ObservedObject var plugin: HttpPlugin
-
-    var isAdding = false
-    let onAuthenticated: @MainActor () throws -> Void
-
-    @State private var identifier: String
-    @State private var password: String
-    @State private var webLogin: CookieAuthSession.Login?
-    @State private var didOpenWebLogin = false
-    @State private var isRestoringSession = false
-
-    init(
-        plugin: HttpPlugin, isAdding: Bool = false,
-        onAuthenticated: @escaping @MainActor () throws -> Void
-    ) {
-        self.plugin = plugin
-        self.isAdding = isAdding
-        self.onAuthenticated = onAuthenticated
-
-        _identifier = State(initialValue: plugin.configuredIdentifier)
-        _password = State(initialValue: plugin.configuredPassword)
-    }
-
-    private var isWeb: Bool { plugin.authentication?.method == .web }
-
-    private var canLogIn: Bool {
-        guard !isRestoringSession else { return false }
-
-        return isWeb
-            || (plugin.authentication != nil
-                && !identifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                && !password.isEmpty)
-    }
-
-    var body: some View {
-        let showsSession = !isAdding && plugin.loggedIn
-
-        PluginSetupForm(
-            title: "credentials",
-            actionTitle: showsSession ? "logout" : (isAdding && !isWeb ? "add" : "login"),
-            errorTitle: isAdding ? "failedToAddSource" : "failedToSaveAuthentication",
-            canSubmit: showsSession || canLogIn, isInline: !isAdding,
-            submit: { if showsSession { try logout() } else { try await login() } }
-        ) {
-            if isAdding {
-                Section("credentials") { credentialRows }
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    LabeledContent("authenticationStatus") {
-                        if isRestoringSession && !showsSession {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            StatusDot(
-                                isActive: showsSession, activeLabel: "loggedIn",
-                                inactiveLabel: "loggedOut")
-                        }
-                    }
-
-                    if showsSession {
-                        authenticationHint.font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-
-                if !showsSession && !isRestoringSession { credentialRows }
-            }
-        }
-        .task {
-            if isAdding {
-                guard isWeb, !didOpenWebLogin else { return }
-
-                didOpenWebLogin = true
-                webLogin = try? plugin.webLogin()
-            } else if !plugin.loggedIn, plugin.hasSavedAuthentication {
-                isRestoringSession = true
-                defer { isRestoringSession = false }
-
-                try? await plugin.setup()
-            }
-        }
-        .sheet(item: $webLogin) { login in
-            WebLoginPage(login: login) { cookie in
-                try plugin.login(cookie: cookie, for: login, save: onAuthenticated)
-                webLogin = nil
-            }
-        }
-    }
-
-    @ViewBuilder private var authenticationHint: some View {
-        if isWeb {
-            Text("sessionCookie")
-        } else {
-            LabeledContent(LocalizedStringKey(plugin.authentication?.identifierKey ?? "username")) {
-                Text(verbatim: plugin.configuredIdentifier).lineLimit(1).truncationMode(.middle)
-            }
-        }
-    }
-
-    @ViewBuilder private var credentialRows: some View {
-        if isWeb {
-            if let endpoint = try? plugin.webLogin().url, let host = endpoint.host {
-                LabeledContent("serverUrl") { Text(verbatim: host) }
-            }
-        } else {
-            PluginPasswordFields(
-                username: $identifier, password: $password,
-                useEmail: plugin.authentication?.useEmail == true)
-        }
-    }
-
-    private func logout() throws {
-        try plugin.logout(save: onAuthenticated)
-        identifier = ""
-        password = ""
-    }
-
-    private func login() async throws {
-        if isWeb {
-            webLogin = try plugin.webLogin()
-        } else {
-            try await plugin.login(
-                identifier: identifier, password: password, save: onAuthenticated)
-        }
+        return plugin
     }
 }

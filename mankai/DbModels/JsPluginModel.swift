@@ -43,6 +43,7 @@ extension JsPluginModel {
         @DecodingDefault([]) let availableGenres: [Genre]
         @DecodingDefault([]) let availableCustomGenres: [String]
         @DecodingDefault([]) let availableCustomSorts: [String]
+        let authentication: AuthSettings?
         @DecodingDefault([:]) let scripts: [String: String]
         @DecodingDefault([]) let configs: [Config]
         let getImageHeaders: [String: String]?

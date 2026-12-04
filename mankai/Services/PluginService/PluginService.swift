@@ -170,10 +170,11 @@ enum PluginAddConflictResolution: Equatable {
     /// - Parameters:
     ///   - plugin: The `Plugin` instance to add.
     ///   - conflictResolution: How to handle an existing plugin with the same identifier.
+    /// - Returns: The registered instance, including any wrappers.
     /// - Throws: An error if saving the plugin fails.
-    func addPlugin(_ plugin: Plugin, conflictResolution: PluginAddConflictResolution = .reject)
-        throws
-    {
+    @discardableResult func addPlugin(
+        _ plugin: Plugin, conflictResolution: PluginAddConflictResolution = .reject
+    ) throws -> Plugin {
         Logger.pluginService.debug("Adding plugin: \(plugin.id)")
 
         let existingPlugin = _plugins[plugin.id]
@@ -187,11 +188,13 @@ enum PluginAddConflictResolution: Equatable {
         do {
             if let existingPlugin { try removePlugin(existingPlugin.id) }
             try savePlugin(plugin)
-            _plugins[plugin.id] = wrap(plugin)
+            let installed = wrap(plugin)
+            _plugins[plugin.id] = installed
 
             objectWillChange.send()
 
             Logger.pluginService.info("Plugin added successfully: \(plugin.id)")
+            return installed
         } catch {
             if let existingPlugin {
                 do {
