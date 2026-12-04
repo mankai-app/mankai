@@ -11,11 +11,7 @@ async function fetch(url, options = {}) {
   };
 
   try {
-    const result =
-      await window.webkit.messageHandlers.DEFAULT_BRIDGE.postMessage({
-        method: "fetch",
-        params: params,
-      });
+    const result = await post("fetch", params);
 
     const headers = {
       get: (name) => result.headers[name] || result.headers[name.toLowerCase()],

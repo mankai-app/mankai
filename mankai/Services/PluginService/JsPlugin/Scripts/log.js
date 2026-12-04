@@ -1,9 +1,7 @@
-function _log(mesg, from = "JS") {
-  window.webkit.messageHandlers.DEFAULT_BRIDGE.postMessage({
-    method: "log",
-    params: {
-      message: mesg,
-      from: from,
-    },
-  });
+function log(...values) {
+  return post("log", { message: values.join(" ") });
 }
+
+console.log = (...values) => {
+  log(...values).catch(() => {});
+};

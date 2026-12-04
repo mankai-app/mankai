@@ -46,7 +46,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
 
     // MARK: - Metadata
 
-    private var _id: String
+    private let _id: String
     private var _name: String?
     private var _version: String?
     private var _description: String?
@@ -139,12 +139,22 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
     // MARK: - Methods Scripts
 
     private var _scripts: [ScriptType: String]
-    private var _funcName: [ScriptType: String] = [:]
-    private var _scriptsNoExport: [ScriptType: String] = [:]
+    private var runtime: JsRuntime?
+
+    private func getRuntime() -> JsRuntime {
+        if let runtime { return runtime }
+        let runtime = JsRuntime(pluginID: id, scripts: _scripts, configs: configValues)
+        self.runtime = runtime
+        return runtime
+    }
+
+    private func execute(_ script: ScriptType, _ arguments: [Any?] = []) async throws -> Any? {
+        try await getRuntime().execute(script, arguments: arguments, configs: configValues)
+    }
 
     // MARK: - Init
 
-    private init?(
+    private init(
         id: String, name: String? = nil, version: String? = nil, description: String? = nil,
         authors: [String] = [], repository: String? = nil, icon: String? = nil,
         homePage: String? = nil, updatesUrl: String? = nil, availableGenres: [Genre] = [],
@@ -176,27 +186,6 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
 
         _scripts = scripts
         super.init()
-
-        for (scriptType, script) in scripts {
-            guard
-                let regex = try? NSRegularExpression(
-                    pattern: #"export\s*\{\s*([\w$]+)\s+as\s+default\s*\}\s*;?"#, options: []),
-                let match = regex.firstMatch(
-                    in: script, options: [], range: NSRange(location: 0, length: script.utf16.count)
-                ), let funcRange = Range(match.range(at: 1), in: script)
-            else {
-                Logger.jsPlugin.error("Invalid script format for \(scriptType.rawValue)")
-                return nil
-            }
-
-            let funcName = String(script[funcRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-            let cleanedScript = regex.stringByReplacingMatches(
-                in: script, options: [], range: NSRange(location: 0, length: script.utf16.count),
-                withTemplate: "")
-
-            _funcName[scriptType] = funcName
-            _scriptsNoExport[scriptType] = cleanedScript
-        }
     }
 
     private func setConfigValues(_ configValues: [ConfigValue]) {
@@ -224,13 +213,15 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         return fromMetadata(metadata)
     }
 
-    private static func fromMetadata(_ metadata: JsPluginModel.Metadata) -> JsPlugin? {
+    private static func fromMetadata(_ metadata: JsPluginModel.Metadata, sourceId: String? = nil)
+        -> JsPlugin
+    {
         let scripts = metadata.scripts.reduce(into: [ScriptType: String]()) { result, entry in
             if let scriptType = ScriptType(rawValue: entry.key) { result[scriptType] = entry.value }
         }
 
         return JsPlugin(
-            id: metadata.id, name: metadata.name, version: metadata.version,
+            id: sourceId ?? metadata.id, name: metadata.name, version: metadata.version,
             description: metadata.description, authors: metadata.authors,
             repository: metadata.repository, icon: metadata.icon, homePage: metadata.homePage,
             updatesUrl: metadata.updatesUrl, availableGenres: metadata.availableGenres,
@@ -251,10 +242,9 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
 
         guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
 
-        guard let metadata = try? JsPluginModel.Metadata.decoded(from: data),
-            let plugin = fromMetadata(metadata)
-        else { return nil }
+        guard let metadata = try? JsPluginModel.Metadata.decoded(from: data) else { return nil }
 
+        let plugin = fromMetadata(metadata, sourceId: sourceId)
         let configMap = Dictionary(uniqueKeysWithValues: plugin.configs.map { ($0.key, $0) })
         let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
 
@@ -268,17 +258,14 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         if !matchedConfigValues.isEmpty { plugin.setConfigValues(matchedConfigValues) }
 
         plugin.sourceURL = trimmed
-        if let sourceId { plugin._id = sourceId }
 
         return plugin
     }
 
-    static func fromDataModel(_ jsPluginModel: JsPluginModel) -> JsPlugin? {
-        let plugin = fromMetadata(jsPluginModel.meta)
-        plugin?.sourceURL = jsPluginModel.sourceURL
-        plugin?._id = jsPluginModel.id
-
-        plugin?.setConfigValues(jsPluginModel.configValues)
+    private static func fromDataModel(_ jsPluginModel: JsPluginModel) -> JsPlugin {
+        let plugin = fromMetadata(jsPluginModel.meta, sourceId: jsPluginModel.id)
+        plugin.sourceURL = jsPluginModel.sourceURL
+        plugin.setConfigValues(jsPluginModel.configValues)
 
         return plugin
     }
@@ -287,7 +274,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         guard let row = try JsPluginModel.filter(key: id).asRequest(of: Row.self).fetchOne(db),
             let model = try? JsPluginModel(row: row)
         else { return nil }
-        return fromDataModel(model)?.encodedURL
+        return fromDataModel(model).encodedURL
     }
 
     override class func deleteStoredPlugin(_ id: String, in db: Database) throws {
@@ -308,11 +295,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
                 let jsPluginModels = try JsPluginModel.all().asRequest(of: Row.self).fetchAll(db)
                     .compactMap { try? JsPluginModel(row: $0) }
 
-                for jsPluginModel in jsPluginModels {
-                    if let jsPlugin = JsPlugin.fromDataModel(jsPluginModel) {
-                        results.append(jsPlugin)
-                    }
-                }
+                results = jsPluginModels.map { JsPlugin.fromDataModel($0) }
             }
         } catch { Logger.jsPlugin.error("Failed to load plugins from GRDB", error: error) }
 
@@ -377,8 +360,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
             throw MankaiErrorCode.authInvalidResponse.makeError()
         }
 
-        let script = "\(_scriptsNoExport[.isLoggedIn]!) return await \(_funcName[.isLoggedIn]!)();"
-        let result = try await JsRuntime.shared.execute(script, plugin: self)
+        let result = try await execute(.isLoggedIn)
 
         try Task.checkCancellation()
         guard let isLoggedIn = result as? Bool else {
@@ -396,13 +378,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         }
 
         let identifier = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        let argumentList = javascriptArguments([
-            JsRuntime.javascriptStringLiteral(identifier),
-            JsRuntime.javascriptStringLiteral(password)
-        ])
-        let script =
-            "\(_scriptsNoExport[.loginBasic]!) return await \(_funcName[.loginBasic]!)(\(argumentList));"
-        let result = try await JsRuntime.shared.execute(script, plugin: self)
+        let result = try await execute(.loginBasic, [identifier, password])
 
         try Task.checkCancellation()
         guard let accepted = result as? Bool else {
@@ -416,7 +392,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
     func webLogin(save: @escaping @MainActor () throws -> Void) throws -> WebLoginPage.Login {
         guard let url = webLoginURL else { throw MankaiErrorCode.authInvalidUrl.makeError() }
 
-        guard let source = _scriptsNoExport[.loginWeb], let function = _funcName[.loginWeb] else {
+        guard _scripts[.loginWeb] != nil else {
             throw MankaiErrorCode.authInvalidResponse.makeError()
         }
 
@@ -453,10 +429,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
                 return value
             }
 
-            let cookiesJson = try JSONSerialization.data(withJSONObject: values)
-            let cookiesString = String(data: cookiesJson, encoding: .utf8) ?? "[]"
-            let script = "\(source) return await \(function)(\(cookiesString));"
-            let result = try await JsRuntime.shared.execute(script, plugin: self)
+            let result = try await self.execute(.loginWeb, [values])
 
             try Task.checkCancellation()
             guard let accepted = result as? Bool else {
@@ -475,8 +448,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
             throw MankaiErrorCode.authInvalidResponse.makeError()
         }
 
-        let script = "\(_scriptsNoExport[.logout]!) await \(_funcName[.logout]!)();"
-        _ = try await JsRuntime.shared.execute(script, plugin: self)
+        _ = try await execute(.logout)
 
         try Task.checkCancellation()
 
@@ -489,10 +461,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
 
     override func isOnline() async throws -> Bool {
         Logger.jsPlugin.debug("Checking isOnline for plugin: \(id)")
-        if _scripts[.isOnline] == nil { fatalError("Script for isOnline is not defined") }
-
-        let script = "\(_scriptsNoExport[.isOnline]!) return await \(_funcName[.isOnline]!)();"
-        let result = try await JsRuntime.shared.execute(script, plugin: self)
+        let result = try await execute(.isOnline)
 
         guard let isOnline = result as? Bool else {
             throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForIsOnline.makeError()
@@ -504,11 +473,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
     override func getSuggestions(_ query: String) async throws -> [String] {
         Logger.jsPlugin.debug("Getting suggestions for query: \(query) (plugin: \(id))")
 
-        if _scripts[.getSuggestion] == nil { fatalError("Script for getSuggestion is not defined") }
-
-        let script =
-            "\(_scriptsNoExport[.getSuggestion]!) return await \(_funcName[.getSuggestion]!)(\(JsRuntime.javascriptStringLiteral(query)));"
-        let result = try await JsRuntime.shared.execute(script, plugin: self)
+        let result = try await execute(.getSuggestion, [query])
 
         guard let suggestions = result as? [String] else {
             throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForSuggestions.makeError()
@@ -525,19 +490,12 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
             "Searching for: \(query), page: \(page), genre: \(genre.customValue ?? genre.value ?? "-"), status: \(status?.mangaStatus.localizedName ?? "-"), isAuthor: \(isAuthor) (plugin: \(id))"
         )
 
-        if _scripts[.search] == nil { fatalError("Script for search is not defined") }
-
-        let argumentList = javascriptArguments([
-            JsRuntime.javascriptStringLiteral(query), String(page),
-            genre.value.map { JsRuntime.javascriptStringLiteral($0) },
-            status.map { String($0.rawValue) }, String(isAuthor),
-            genre.customValue.map { JsRuntime.javascriptStringLiteral($0) },
-            sortBy.value.map { JsRuntime.javascriptStringLiteral($0) },
-            sortBy.customValue.map { JsRuntime.javascriptStringLiteral($0) }
-        ])
-        let script =
-            "\(_scriptsNoExport[.search]!) return await \(_funcName[.search]!)(\(argumentList));"
-        let result = try await JsRuntime.shared.execute(script, plugin: self)
+        let result = try await execute(
+            .search,
+            [
+                query, page, genre.value, status?.rawValue, isAuthor, genre.customValue,
+                sortBy.value, sortBy.customValue
+            ])
 
         guard let mangas = result as? [Any] else {
             throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForMangas.makeError()
@@ -553,18 +511,12 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
             "Getting list, page: \(page), genre: \(genre.customValue ?? genre.value ?? "-"), status: \(status?.mangaStatus.localizedName ?? "-") (plugin: \(id))"
         )
 
-        if _scripts[.getList] == nil { fatalError("Script for getList is not defined") }
-
-        let argumentList = javascriptArguments([
-            String(page), genre.value.map { JsRuntime.javascriptStringLiteral($0) },
-            status.map { String($0.rawValue) },
-            genre.customValue.map { JsRuntime.javascriptStringLiteral($0) },
-            sortBy.value.map { JsRuntime.javascriptStringLiteral($0) },
-            sortBy.customValue.map { JsRuntime.javascriptStringLiteral($0) }
-        ])
-        let script =
-            "\(_scriptsNoExport[.getList]!) return await \(_funcName[.getList]!)(\(argumentList));"
-        let result = try await JsRuntime.shared.execute(script, plugin: self)
+        let result = try await execute(
+            .getList,
+            [
+                page, genre.value, status?.rawValue, genre.customValue, sortBy.value,
+                sortBy.customValue
+            ])
 
         guard let mangas = result as? [Any] else {
             throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForMangas.makeError()
@@ -573,22 +525,9 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         return mangas.compactMap { Manga(from: $0) }
     }
 
-    private func javascriptArguments(_ arguments: [String?]) -> String {
-        guard let lastArgument = arguments.lastIndex(where: { $0 != nil }) else { return "" }
-        // Preserve positional slots only when a later argument is present.
-        return arguments[...lastArgument].map { $0 ?? "null" }.joined(separator: ",")
-    }
-
     override func getMangas(_ ids: [String]) async throws -> [Manga] {
         Logger.jsPlugin.debug("Getting \(ids.count) mangas (plugin: \(id))")
-        if _scripts[.getMangas] == nil { fatalError("Script for getMangas is not defined") }
-
-        let idsJson = try ids.encodedData()
-        let idsString = String(data: idsJson, encoding: .utf8) ?? "[]"
-
-        let script =
-            "\(_scriptsNoExport[.getMangas]!) return await \(_funcName[.getMangas]!)(\(idsString));"
-        let result = try await JsRuntime.shared.execute(script, plugin: self)
+        let result = try await execute(.getMangas, [ids])
 
         guard let mangas = result as? [Any] else {
             throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForMangas.makeError()
@@ -601,15 +540,8 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         Logger.jsPlugin.debug("Checking updates for \(mangas.count) mangas (plugin: \(id))")
         guard supports(.mangaUpdates) else { return try await super.getMangaUpdates(mangas) }
 
-        if _scripts[.getMangaUpdates] == nil {
-            fatalError("Script for getMangaUpdates is not defined")
-        }
-
-        let mangasJson = try mangas.encodedData()
-        let mangasString = String(data: mangasJson, encoding: .utf8) ?? "[]"
-        let script =
-            "\(_scriptsNoExport[.getMangaUpdates]!) return await \(_funcName[.getMangaUpdates]!)(\(mangasString));"
-        let result = try await JsRuntime.shared.execute(script, plugin: self)
+        let requests = try JSONSerialization.jsonObject(with: mangas.encodedData())
+        let result = try await execute(.getMangaUpdates, [requests])
 
         guard let updates = result as? [Any] else {
             throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForMangas.makeError()
@@ -621,13 +553,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
     override func getDetailedManga(_ id: String) async throws -> DetailedManga {
         Logger.jsPlugin.debug("Getting detailed manga: \(id) (plugin: \(self.id))")
 
-        if _scripts[.getDetailedManga] == nil {
-            fatalError("Script for getDetailedManga is not defined")
-        }
-
-        let script =
-            "\(_scriptsNoExport[.getDetailedManga]!) return await \(_funcName[.getDetailedManga]!)(\(JsRuntime.javascriptStringLiteral(id)));"
-        let result = try await JsRuntime.shared.execute(script, plugin: self)
+        let result = try await execute(.getDetailedManga, [id])
 
         guard let detailedMangaJson = result as? [String: Any],
             let detailedMangaResult = try? DetailedManga.decoded(from: detailedMangaJson)
@@ -641,18 +567,9 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
     override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [String] {
         Logger.jsPlugin.debug("Getting chapter: \(chapter.id) (plugin: \(id))")
 
-        if _scripts[.getChapter] == nil { fatalError("Script for getChapter is not defined") }
-
-        let mangaJson = try manga.encodedData()
-        let chapterJson = try chapter.encodedData()
-
-        guard let mangaString = String(data: mangaJson, encoding: .utf8),
-            let chapterString = String(data: chapterJson, encoding: .utf8)
-        else { throw MankaiErrorCode.pluginJavascriptInvalidMangaOrChapterFormat.makeError() }
-
-        let script =
-            "\(_scriptsNoExport[.getChapter]!) return await \(_funcName[.getChapter]!)(\(mangaString),\(chapterString));"
-        let result = try await JsRuntime.shared.execute(script, plugin: self)
+        let mangaValue = try JSONSerialization.jsonObject(with: manga.encodedData())
+        let chapterValue = try JSONSerialization.jsonObject(with: chapter.encodedData())
+        let result = try await execute(.getChapter, [mangaValue, chapterValue])
 
         guard let images = result as? [String] else {
             throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForImages.makeError()
@@ -668,11 +585,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
             return try await requestImage(url: url, headers: headers)
         }
 
-        if _scripts[.getImage] == nil { fatalError("Script for getImage is not defined") }
-
-        let script =
-            "\(_scriptsNoExport[.getImage]!) return await \(_funcName[.getImage]!)(\(JsRuntime.javascriptStringLiteral(url)));"
-        let result = try await JsRuntime.shared.execute(script, plugin: self)
+        let result = try await execute(.getImage, [url])
 
         if let imageBase64Encoded = result as? String {
             guard let imageData = Data(base64Encoded: imageBase64Encoded) else {
@@ -698,7 +611,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         var request = URLRequest(url: url)
         for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await getRuntime().data(for: request)
         if let response = response as? HTTPURLResponse, !(200...299).contains(response.statusCode) {
             throw MankaiErrorCode.pluginImageRequestFailed.makeError(
                 additionalUserInfo: MankaiErrorUserInfoKey.httpResponseInfo(response))
@@ -744,8 +657,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
                 _getImageHeaders = newPlugin._getImageHeaders
 
                 _scripts = newPlugin._scripts
-                _funcName = newPlugin._funcName
-                _scriptsNoExport = newPlugin._scriptsNoExport
+                runtime?.updateScripts(_scripts, configs: configValues)
 
                 try PluginService.shared.savePlugin(self)
                 Logger.jsPlugin.info("Plugin updated successfully: \(id)")

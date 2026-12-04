@@ -245,6 +245,7 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case pluginJavascriptMissingUrlParameter
     case pluginJavascriptInvalidResponseType
     case pluginJavascriptMissingPluginId
+    case pluginJavascriptMissingScript
 
     case syncNoEngine
     case syncEngineInactive
@@ -511,6 +512,8 @@ enum MankaiErrorCode: CaseIterable, Hashable {
             domain: .pluginJavascript, code: 15, messageKey: "invalidResponseType"),
         .pluginJavascriptMissingPluginId: .init(
             domain: .pluginJavascript, code: 16, messageKey: "missingPluginId"),
+        .pluginJavascriptMissingScript: .init(
+            domain: .pluginJavascript, code: 17, messageKey: "missingPluginScript"),
 
         .syncNoEngine: .init(domain: .sync, code: 1, messageKey: "noSyncEngine"),
         .syncEngineInactive: .init(domain: .sync, code: 2, messageKey: "syncEngineInactive"),

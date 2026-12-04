@@ -1,21 +1,7 @@
-async function s2t(text) {
-  const result = await window.webkit.messageHandlers.DEFAULT_BRIDGE.postMessage(
-    {
-      method: "s2t",
-      params: { text },
-    },
-  );
-
-  return result;
+function s2t(text) {
+  return post("s2t", { text });
 }
 
-async function t2s(text) {
-  const result = await window.webkit.messageHandlers.DEFAULT_BRIDGE.postMessage(
-    {
-      method: "t2s",
-      params: { text },
-    },
-  );
-
-  return result;
+function t2s(text) {
+  return post("t2s", { text });
 }

@@ -423,34 +423,6 @@
         }
       }
     },
-    "addAsLocalShare" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add as Local Share"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ローカル共有として追加"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加为本地共享"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入為本機共用"
-          }
-        }
-      }
-    },
     "addAnyway" : {
       "localizations" : {
         "en" : {
@@ -475,6 +447,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仍然加入"
+          }
+        }
+      }
+    },
+    "addAsLocalShare" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add as Local Share"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカル共有として追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加为本地共享"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入為本機共用"
           }
         }
       }
@@ -11846,6 +11846,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缺少外掛模組 ID"
+          }
+        }
+      }
+    },
+    "missingPluginScript" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The plugin does not define the %@ script."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プラグインに %@ スクリプトが定義されていません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件未定义 %@ 脚本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外掛模組未定義 %@ 指令碼。"
           }
         }
       }

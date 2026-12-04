@@ -1,30 +1,11 @@
-function _getValue(key, from) {
-  return window.webkit.messageHandlers.DEFAULT_BRIDGE.postMessage({
-    method: "getValue",
-    params: {
-      key,
-      from,
-    },
-  });
+async function getValue(key) {
+  return (await post("getValue", { key })) ?? null;
 }
 
-function _setValue(key, value, from) {
-  return window.webkit.messageHandlers.DEFAULT_BRIDGE.postMessage({
-    method: "setValue",
-    params: {
-      key,
-      value,
-      from,
-    },
-  });
+function setValue(key, value) {
+  return post("setValue", { key, value });
 }
 
-function _removeValue(key, from) {
-  return window.webkit.messageHandlers.DEFAULT_BRIDGE.postMessage({
-    method: "removeValue",
-    params: {
-      key,
-      from,
-    },
-  });
+function removeValue(key) {
+  return post("removeValue", { key });
 }
