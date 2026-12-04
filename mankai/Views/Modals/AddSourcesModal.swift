@@ -39,6 +39,7 @@ struct AddSourcesView: View {
     @State private var selectedSourceIds: Set<UUID> = []
     @State private var isLoading = true
     @State private var isAdding = false
+    @State private var authentication: AddedSourceAuthentication?
     @State private var errorMessage: String?
     @State private var duplicatePluginIDs: [String] = []
 
@@ -106,7 +107,8 @@ struct AddSourcesView: View {
                 }
             }
         }
-        .task { await loadCandidates() }
+        .task { if isLoading { await loadCandidates() } }
+        .pluginAddAuthentication($authentication) { _ in onAdded() }
         .alert(
             "failedToAddSource",
             isPresented: Binding(
@@ -196,6 +198,13 @@ struct AddSourcesView: View {
             guard let plugin = candidate.plugin else { continue }
 
             do {
+                if sources.count == 1, !overwriteDuplicates,
+                    let source = try AddedSourceAuthentication.add(plugin)
+                {
+                    authentication = source
+                    return
+                }
+
                 try PluginService.shared.addPlugin(
                     plugin, conflictResolution: overwriteDuplicates ? .overwrite : .reject)
             } catch {

@@ -18,13 +18,7 @@ struct AuthenticatingPluginSetupForm<Fields: View>: View {
 
     var body: some View {
         PluginSetupForm(title: title, canSubmit: canSubmit, submit: addPlugin, fields: fields)
-            .navigationDestination(item: $authentication) { source in
-                PluginAddAuthenticationView(source: source) { keep in
-                    authentication = nil
-                    if keep, source.isInstalled { onAdd(source.installed) }
-                }
-                .id(source)
-            }
+            .pluginAddAuthentication($authentication, onAdd: onAdd)
     }
 
     private func addPlugin() async throws {
@@ -37,20 +31,35 @@ struct AuthenticatingPluginSetupForm<Fields: View>: View {
     }
 }
 
-private struct AddedSourceAuthentication: Hashable {
+extension View {
+    func pluginAddAuthentication(
+        _ authentication: Binding<AddedSourceAuthentication?>,
+        onAdd: @escaping @MainActor (Plugin) -> Void
+    ) -> some View {
+        navigationDestination(item: authentication) { source in
+            PluginAddAuthenticationView(source: source) { keep in
+                authentication.wrappedValue = nil
+                if keep, source.isInstalled { onAdd(source.installed) }
+            }
+            .id(source)
+        }
+    }
+}
+
+struct AddedSourceAuthentication: Hashable {
     let id: String
     let plugin: any PluginLoginSource
     let name: String
     let installed: Plugin
 
-    @MainActor static func add(_ source: any Plugin & PluginLoginSource) throws -> Self? {
-        guard source.authentication != nil, PluginService.shared.getPlugin(source.id) == nil else {
-            return nil
-        }
+    @MainActor static func add(_ plugin: Plugin) throws -> Self? {
+        guard let source = plugin as? any PluginLoginSource, source.authentication != nil,
+            PluginService.shared.getPlugin(plugin.id) == nil
+        else { return nil }
 
-        let installed = try PluginService.shared.addPlugin(source)
+        let installed = try PluginService.shared.addPlugin(plugin)
         return Self(
-            id: source.id, plugin: source, name: source.name ?? source.id, installed: installed)
+            id: plugin.id, plugin: source, name: plugin.name ?? plugin.id, installed: installed)
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.installed === rhs.installed }
