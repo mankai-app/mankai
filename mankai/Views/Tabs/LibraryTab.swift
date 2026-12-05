@@ -161,33 +161,35 @@ private struct SourceListMangasRowListView: View {
     @ObservedObject var plugin: Plugin
     let onRead: (ReaderRoute) -> Void
     @State var mangas: [Manga]? = nil
-    @State private var showErrorAlert = false
-    @State private var errorMessage = ""
+    @State private var errorMessage: String?
+    @State private var loadTask: Task<Void, Never>?
 
     func loadMangas() {
+        loadTask?.cancel()
+
         guard plugin.supportsList() else {
             mangas = []
+            errorMessage = nil
             return
         }
 
-        Task {
+        loadTask = Task {
             do {
-                mangas = try await plugin.getList(page: 1)
-
+                let loadedMangas = try await plugin.getList(page: 1)
+                guard !Task.isCancelled else { return }
+                mangas = loadedMangas
+                errorMessage = nil
             } catch {
+                guard !Task.isCancelled else { return }
                 errorMessage = error.localizedDescription
-                showErrorAlert = true
             }
         }
     }
 
     var body: some View {
-        MangasRowListView(mangas: mangas, plugin: plugin, onRead: onRead).onAppear { loadMangas() }
-            .onReceive(plugin.objectWillChange) { loadMangas() }
-            .alert("failedToLoadMangas", isPresented: $showErrorAlert) {
-                Button("ok") { errorMessage = "" }
-            } message: {
-                if !errorMessage.isEmpty { Text(errorMessage) }
-            }
+        MangasRowListView(
+            mangas: mangas, plugin: plugin, errorMessage: errorMessage, onRead: onRead
+        )
+        .onAppear { loadMangas() }.onReceive(plugin.objectWillChange) { loadMangas() }
     }
 }

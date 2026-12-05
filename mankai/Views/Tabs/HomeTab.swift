@@ -123,32 +123,13 @@ struct HomeTab: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                if library.filteredOrders.isEmpty {
-                    Group {
-                        if !isDownloadsMode && library.orders.isEmpty {
-                            ContentUnavailableView(
-                                "noSavedManga", systemImage: "bookmark.slash",
-                                description: Text("noSavedMangaDescription"))
-                        } else if isDownloadsMode && library.orders.isEmpty && isLoadingDownloads {
-                            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                        } else {
-                            ContentUnavailableView(
-                                "noResultsFound", systemImage: "magnifyingglass",
-                                description: Text("noResultsFoundDescription"))
-                        }
-                    }
-                    .frame(maxWidth: .infinity).containerRelativeFrame(.vertical)
-                } else {
-                    VStack(spacing: 12) {
-                        MangasListView(
-                            mangas: library.mangas, plugins: library.plugins,
-                            keys: library.filteredOrders, progressEntries: library.progressEntries,
-                            libraryItems: library.libraryItems, showsUnreadTag: true,
-                            allowUnsupportedDetailsNavigation: isDownloadsMode,
-                            onRead: { readerRoute = $0 })
-                    }
-                    .padding()
-                }
+                MangasListView(
+                    mangas: library.mangas, plugins: library.plugins, keys: library.filteredOrders,
+                    progressEntries: library.progressEntries, libraryItems: library.libraryItems,
+                    showsUnreadTag: true, allowUnsupportedDetailsNavigation: isDownloadsMode,
+                    isLoading: isDownloadsMode && library.orders.isEmpty && isLoadingDownloads,
+                    emptyState: !isDownloadsMode && library.orders.isEmpty
+                        ? .noSavedManga : .noResults, onRead: { readerRoute = $0 })
             }
             .scrollBounceBehavior(.always, axes: .vertical)
             .refreshable {

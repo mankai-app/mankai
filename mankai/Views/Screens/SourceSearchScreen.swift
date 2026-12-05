@@ -19,8 +19,7 @@ struct SourceSearchScreen: View {
 
     @State var isLoading: Bool = false
     @State var mangas: [UInt: [Manga]] = [:]
-    @State private var showErrorAlert = false
-    @State private var errorMessage = ""
+    @State private var errorMessage: String?
     @State private var searchTask: Task<Void, Never>?
     @State private var readerRoute: ReaderRoute?
 
@@ -60,26 +59,18 @@ struct SourceSearchScreen: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack {
-                    MangasListView(mangas: allMangas, plugin: plugin, onRead: { readerRoute = $0 })
-                        .id("mangasList")
-
-                    if isLoading { ProgressView().frame(maxWidth: .infinity).padding() }
+                    MangasListView(
+                        mangas: allMangas, plugin: plugin, isLoading: isLoading,
+                        errorMessage: errorMessage, errorTitle: "failedToSearchManga",
+                        emptyState: mangas.isEmpty ? nil : .noResults, onRead: { readerRoute = $0 }
+                    )
+                    .id("mangasList")
 
                     Color.clear.frame(height: 1).onAppear { search() }
                 }
-                .padding()
             }
             .onChange(of: selectedSort, initial: false) { _, _ in
                 proxy.scrollTo("mangasList", anchor: .top)
-            }
-        }
-        .overlay {
-            if allMangas.isEmpty && isLoading {
-                ProgressView()
-            } else if allMangas.isEmpty && !mangas.isEmpty {
-                ContentUnavailableView(
-                    "noResultsFound", systemImage: "magnifyingglass",
-                    description: Text("noResultsFoundDescription"))
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -104,11 +95,9 @@ struct SourceSearchScreen: View {
         .onChange(of: plugin.supportsSearch(genre: selectedGenre, sortBy: selectedSort)) {
             _, supported in if !supported { search() }
         }
-        .onDisappear { searchTask?.cancel() }
-        .alert("failedToSearchManga", isPresented: $showErrorAlert) {
-            Button("ok") { errorMessage = "" }
-        } message: {
-            if !errorMessage.isEmpty { Text(errorMessage) }
+        .onDisappear {
+            searchTask?.cancel()
+            isLoading = false
         }
     }
 
@@ -143,6 +132,7 @@ struct SourceSearchScreen: View {
         selectedSort = normalizedSort
         mangas = [:]
         isLoading = false
+        errorMessage = nil
         search()
     }
 
@@ -172,8 +162,10 @@ struct SourceSearchScreen: View {
         let requestStatus = selectedStatus
         let requestSort = selectedSort
 
+        errorMessage = nil
         isLoading = true
         searchTask = Task {
+            defer { if !Task.isCancelled { isLoading = false } }
             do {
                 let result = try await plugin.search(
                     query, page: page, genre: requestGenre, status: requestStatus,
@@ -187,7 +179,6 @@ struct SourceSearchScreen: View {
                 else { return }
 
                 mangas[page] = result
-                isLoading = false
             } catch is CancellationError {
                 // Ignore requests cancelled by a filter change or view dismissal.
             } catch {
@@ -196,8 +187,6 @@ struct SourceSearchScreen: View {
                 else { return }
 
                 errorMessage = error.localizedDescription
-                showErrorAlert = true
-                isLoading = false
             }
         }
     }

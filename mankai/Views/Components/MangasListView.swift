@@ -8,6 +8,12 @@
 import SwiftUI
 
 struct MangasListView: View {
+    enum EmptyState {
+        case noMangaAvailable
+        case noResults
+        case noSavedManga
+    }
+
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     let mangas: [Manga]?
@@ -20,12 +26,24 @@ struct MangasListView: View {
     let showsUnreadTag: Bool
     let allowUnsupportedDetailsNavigation: Bool
     let onRead: (ReaderRoute) -> Void
+    private let isLoading: Bool
+    private let errorMessage: String?
+    private let errorTitle: LocalizedStringKey
+    private let emptyState: EmptyState?
 
     /// Simple initializer for single plugin case
-    init(mangas: [Manga], plugin: Plugin, onRead: @escaping (ReaderRoute) -> Void) {
+    init(
+        mangas: [Manga], plugin: Plugin, isLoading: Bool = false, errorMessage: String? = nil,
+        errorTitle: LocalizedStringKey = "failedToLoadList", emptyState: EmptyState? = nil,
+        onRead: @escaping (ReaderRoute) -> Void
+    ) {
         self.mangas = mangas
         self.plugin = plugin
         self.onRead = onRead
+        self.isLoading = isLoading
+        self.errorMessage = errorMessage
+        self.errorTitle = errorTitle
+        self.emptyState = emptyState
         mangasDict = nil
         pluginsDict = nil
         keys = nil
@@ -40,7 +58,8 @@ struct MangasListView: View {
         mangas: [String: Manga], plugins: [String: Plugin], keys: [String],
         progressEntries: [String: ProgressModel]? = nil,
         libraryItems: [String: LibraryModel]? = nil, showsUnreadTag: Bool = false,
-        allowUnsupportedDetailsNavigation: Bool = false, onRead: @escaping (ReaderRoute) -> Void
+        allowUnsupportedDetailsNavigation: Bool = false, isLoading: Bool = false,
+        emptyState: EmptyState? = nil, onRead: @escaping (ReaderRoute) -> Void
     ) {
         self.mangas = nil
         plugin = nil
@@ -52,9 +71,53 @@ struct MangasListView: View {
         self.showsUnreadTag = showsUnreadTag
         self.allowUnsupportedDetailsNavigation = allowUnsupportedDetailsNavigation
         self.onRead = onRead
+        self.isLoading = isLoading
+        self.emptyState = emptyState
+        errorMessage = nil
+        errorTitle = "failedToLoadList"
+    }
+
+    private var hasMangas: Bool {
+        if let mangas { return !mangas.isEmpty }
+        guard let keys, let mangasDict, let pluginsDict else { return false }
+        return keys.contains { mangasDict[$0] != nil && pluginsDict[$0] != nil }
     }
 
     var body: some View {
+        if hasMangas {
+            VStack {
+                mangaGrid
+                if isLoading || errorMessage != nil { statusView }
+            }
+            .padding()
+        } else if isLoading || errorMessage != nil || emptyState != nil {
+            statusView.frame(maxWidth: .infinity).containerRelativeFrame(.vertical)
+        }
+    }
+
+    @ViewBuilder private var statusView: some View {
+        if let errorMessage {
+            ContentUnavailableView(
+                errorTitle, systemImage: "exclamationmark.triangle", description: Text(errorMessage)
+            )
+        } else if isLoading {
+            ProgressView().padding()
+        } else if let emptyState {
+            switch emptyState { case .noMangaAvailable:
+                ContentUnavailableView("noMangasAvailable", systemImage: "tray")
+                case .noResults:
+                    ContentUnavailableView(
+                        "noResultsFound", systemImage: "magnifyingglass",
+                        description: Text("noResultsFoundDescription"))
+                case .noSavedManga:
+                    ContentUnavailableView(
+                        "noSavedManga", systemImage: "bookmark.slash",
+                        description: Text("noSavedMangaDescription"))
+            }
+        }
+    }
+
+    private var mangaGrid: some View {
         LazyVGrid(
             columns: [
                 GridItem(

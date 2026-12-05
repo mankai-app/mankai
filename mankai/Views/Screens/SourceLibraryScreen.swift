@@ -25,8 +25,7 @@ struct SourceLibraryScreen: View {
     @State private var isLoading: Bool = false
     @State private var listLoadID = UUID()
     @State private var mangasList: [ListKey: [UInt: [Manga]]] = [:]
-    @State private var showErrorAlert: Bool = false
-    @State private var errorMessage: String = ""
+    @State private var errorMessage: String?
 
     @State private var searchQuery: String = ""
     @State private var searchSuggestions: [String] = []
@@ -70,24 +69,15 @@ struct SourceLibraryScreen: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack {
-                    MangasListView(mangas: allMangas, plugin: plugin, onRead: { readerRoute = $0 })
-                        .id("mangasList")
-
-                    if isLoading {
-                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).padding()
-                    }
+                    MangasListView(
+                        mangas: allMangas, plugin: plugin, isLoading: isLoading,
+                        errorMessage: errorMessage,
+                        emptyState: hasLoadedCurrentFilter ? .noMangaAvailable : nil,
+                        onRead: { readerRoute = $0 }
+                    )
+                    .id("mangasList")
 
                     Color.clear.frame(height: 1).onAppear { loadList() }
-                }
-                .padding()
-            }
-            .overlay {
-                if allMangas.isEmpty && isLoading {
-                    ProgressView()
-                } else if allMangas.isEmpty && hasLoadedCurrentFilter {
-                    ContentUnavailableView(
-                        "noEntities", systemImage: "tray",
-                        description: Text("noEntitiesDescription"))
                 }
             }
             .onChange(of: listKey, initial: false) { _, _ in
@@ -149,17 +139,13 @@ struct SourceLibraryScreen: View {
         .onChange(of: plugin.supportsList(genre: selectedGenre, sortBy: selectedSort)) {
             _, supported in if !supported { reloadList() }
         }
-        .alert("failedToLoadList", isPresented: $showErrorAlert) {
-            Button("ok") {}
-        } message: {
-            Text(errorMessage)
-        }
     }
 
     private func reloadList() {
         listLoadID = UUID()
         mangasList = [:]
         isLoading = false
+        errorMessage = nil
         if !plugin.supportsList(genre: selectedGenre) { selectedGenre = .default }
         if !plugin.supportsList(sortBy: selectedSort) { selectedSort = .default }
         loadList()
@@ -184,6 +170,7 @@ struct SourceLibraryScreen: View {
 
         let loadID = listLoadID
 
+        errorMessage = nil
         isLoading = true
         Task {
             do {
@@ -200,7 +187,6 @@ struct SourceLibraryScreen: View {
                 guard loadID == listLoadID else { return }
                 isLoading = false
                 errorMessage = error.localizedDescription
-                showErrorAlert = true
             }
         }
     }
@@ -231,6 +217,7 @@ struct SourceLibraryScreen: View {
         {
             listLoadID = UUID()
             isLoading = false
+            errorMessage = nil
             selectedGenre = normalizedGenre
             selectedStatus = normalizedStatus
             selectedSort = normalizedSort

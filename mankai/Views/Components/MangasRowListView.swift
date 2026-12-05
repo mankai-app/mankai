@@ -13,11 +13,14 @@ struct MangasRowListView: View {
     let mangas: [Manga]?
     let plugin: Plugin
     var query: String? = nil
+    var errorMessage: String? = nil
     let onRead: (ReaderRoute) -> Void
 
     @State private var isUpdateMangaModalPresented = false
 
-    private var canCreateManga: Bool { query == nil && plugin is any Editable }
+    private var canCreateManga: Bool {
+        errorMessage == nil && query == nil && plugin is any Editable
+    }
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -40,33 +43,41 @@ struct MangasRowListView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            if let mangas = mangas {
-                if mangas.isEmpty && !canCreateManga {
-                    Text("noMangasAvailable").foregroundColor(.secondary)
-                        .frame(
-                            maxWidth: .infinity,
-                            minHeight: horizontalSizeClass == .regular ? 240 : 200)
-                } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(alignment: .top, spacing: 12) {
-                            ForEach(mangas) { manga in
-                                MangaItemView(manga: manga, plugin: plugin, onRead: onRead)
-                                    .frame(width: horizontalSizeClass == .regular ? 144 : 120)
-                            }
+            if let errorMessage {
+                let title: LocalizedStringKey =
+                    query == nil ? "failedToLoadMangas" : "failedToSearchManga"
+                ContentUnavailableView(
+                    title, systemImage: "exclamationmark.triangle", description: Text(errorMessage))
+            }
 
-                            if canCreateManga {
-                                createMangaButton.frame(
-                                    width: horizontalSizeClass == .regular ? 144 : 120)
-                            }
+            if let mangas, !mangas.isEmpty || canCreateManga {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(mangas) { manga in
+                            MangaItemView(manga: manga, plugin: plugin, onRead: onRead)
+                                .frame(width: horizontalSizeClass == .regular ? 144 : 120)
+                        }
+
+                        if canCreateManga {
+                            createMangaButton.frame(
+                                width: horizontalSizeClass == .regular ? 144 : 120)
                         }
                     }
-                    .scrollClipDisabled()
-                    .frame(minHeight: horizontalSizeClass == .regular ? 240 : 200)
                 }
-            } else {
-                ProgressView()
-                    .frame(
-                        maxWidth: .infinity, minHeight: horizontalSizeClass == .regular ? 240 : 200)
+                .scrollClipDisabled().frame(minHeight: horizontalSizeClass == .regular ? 240 : 200)
+            } else if errorMessage == nil {
+                Group {
+                    if mangas == nil {
+                        ProgressView()
+                    } else if query == nil {
+                        ContentUnavailableView("noMangasAvailable", systemImage: "tray")
+                    } else {
+                        ContentUnavailableView(
+                            "noResultsFound", systemImage: "magnifyingglass",
+                            description: Text("noResultsFoundDescription"))
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: horizontalSizeClass == .regular ? 240 : 200)
             }
         }
         .sheet(isPresented: $isUpdateMangaModalPresented) {
