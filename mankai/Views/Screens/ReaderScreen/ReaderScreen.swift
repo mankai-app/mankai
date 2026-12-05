@@ -71,7 +71,7 @@ private struct ReaderGroupingKey: Equatable {
             if index + 1 < urls.count {
                 let nextURL = urls[index + 1]
                 if isSpread(
-                    url, nextURL, smartGrouping: smartGrouping,
+                    url, nextURL, images: images, smartGrouping: smartGrouping,
                     sensitivity: smartGroupingSensitivity, adjacencyScores: adjacencyScores)
                 {
                     groups.append(ReaderGroup(urls: [url, nextURL]))
@@ -89,8 +89,9 @@ private struct ReaderGroupingKey: Equatable {
 
                 if candidateIndex > index, candidateIndex + 1 < urls.count,
                     isSpread(
-                        candidateURL, urls[candidateIndex + 1], smartGrouping: smartGrouping,
-                        sensitivity: smartGroupingSensitivity, adjacencyScores: adjacencyScores)
+                        candidateURL, urls[candidateIndex + 1], images: images,
+                        smartGrouping: smartGrouping, sensitivity: smartGroupingSensitivity,
+                        adjacencyScores: adjacencyScores)
                 {
                     break
                 }
@@ -121,10 +122,12 @@ private struct ReaderGroupingKey: Equatable {
     }
 
     private static func isSpread(
-        _ firstURL: String, _ secondURL: String, smartGrouping: Bool, sensitivity: Double,
-        adjacencyScores: [String: Double]
+        _ firstURL: String, _ secondURL: String, images: [String: ReaderImageState],
+        smartGrouping: Bool, sensitivity: Double, adjacencyScores: [String: Double]
     ) -> Bool {
-        guard smartGrouping else { return false }
+        guard smartGrouping, !isWide(url: firstURL, images: images),
+            !isWide(url: secondURL, images: images)
+        else { return false }
         return adjacencyScores[pairKey(firstURL, secondURL), default: 0] > (1 - sensitivity)
     }
 }
