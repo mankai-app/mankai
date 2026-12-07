@@ -512,7 +512,7 @@ class HttpPlugin: Plugin, PluginLoginSource {
 
     func webLogin(save: @escaping @MainActor () throws -> Void) throws -> WebLoginPage.Login {
         let login = try makeCookieLogin()
-        return WebLoginPage.Login(url: login.url) { cookies in
+        return WebLoginPage.Login(url: login.url, sourceName: name ?? id) { cookies in
             guard let cookie = login.captureCookie(from: cookies) else { return false }
 
             try self.login(cookie: cookie, for: login, save: save)

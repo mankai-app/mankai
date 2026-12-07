@@ -410,7 +410,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         }
         let callbackURLs = [url] + (homeURL.map { [$0] } ?? [])
 
-        return WebLoginPage.Login(url: url) { cookies in
+        return WebLoginPage.Login(url: url, sourceName: name ?? id) { cookies in
             Logger.jsPlugin.debug("Checking web login for plugin: \(self.id)")
 
             let values = cookies.compactMap { cookie -> [String: Any]? in
