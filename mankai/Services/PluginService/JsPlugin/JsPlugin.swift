@@ -149,7 +149,15 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
     }
 
     private func execute(_ script: ScriptType, _ arguments: [Any?] = []) async throws -> Any? {
-        try await getRuntime().execute(script, arguments: arguments, configs: configValues)
+        do {
+            return try await getRuntime()
+                .execute(script, arguments: arguments, configs: configValues)
+        } catch  where MankaiErrorCode.authSignInRequired.matches(error) {
+            switch script { case .isLoggedIn, .loginBasic, .loginWeb, .logout: break default:
+                showSignInNotification()
+            }
+            throw error
+        }
     }
 
     // MARK: - Init
@@ -387,6 +395,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         guard accepted else { throw MankaiErrorCode.authInvalidCredentials.makeError() }
 
         try save()
+        NotificationService.shared.sourceDidSignIn(id)
     }
 
     func webLogin(save: @escaping @MainActor () throws -> Void) throws -> WebLoginPage.Login {
@@ -438,6 +447,9 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
             guard accepted else { return false }
 
             try save()
+            NotificationService.shared.sourceDidSignIn(self.id)
+            self.objectWillChange.send()
+
             return true
         }
     }

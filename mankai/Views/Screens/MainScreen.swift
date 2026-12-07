@@ -17,6 +17,14 @@ private struct OpenMankaiLinksKey: EnvironmentKey {
     static let defaultValue: @MainActor ([URL]) -> Void = { _ in }
 }
 
+private struct OpenSettingsDestinationKey: EnvironmentKey {
+    static let defaultValue: @MainActor (SettingsTab.Destination) -> Void = { _ in }
+}
+
+private struct PresentWebLoginKey: EnvironmentKey {
+    static let defaultValue: @MainActor (WebLoginPage.Request) -> Void = { _ in }
+}
+
 private struct SetTabBarHiddenKey: EnvironmentKey {
     static let defaultValue: @MainActor (Bool, UUID) -> Void = { _, _ in }
 }
@@ -36,6 +44,16 @@ extension EnvironmentValues {
         get { self[OpenMankaiLinksKey.self] }
         set { self[OpenMankaiLinksKey.self] = newValue }
     }
+
+    var openSettingsDestination: @MainActor (SettingsTab.Destination) -> Void {
+        get { self[OpenSettingsDestinationKey.self] }
+        set { self[OpenSettingsDestinationKey.self] = newValue }
+    }
+
+    var presentWebLogin: @MainActor (WebLoginPage.Request) -> Void {
+        get { self[PresentWebLoginKey.self] }
+        set { self[PresentWebLoginKey.self] = newValue }
+    }
 }
 
 struct MainScreen: View {
@@ -50,6 +68,7 @@ struct MainScreen: View {
     @State private var syncSetupRequest: SyncSetupRequest?
     @State private var isApplyingSyncSetup = false
     @State private var settingsDestination: SettingsTab.Destination?
+    @State private var webLogin: WebLoginPage.Request?
     @State private var lastCheckedPasteboardChangeCount: Int?
 
     @AppStorage(SettingsKey.checkClipboard.rawValue) private var checkClipboard: Bool =
@@ -80,6 +99,7 @@ struct MainScreen: View {
         .environment(\.openMankaiLinks, handleMankaiURLs)
         .environment(\.setTabBarHidden, setTabBarHidden)
         .overlay(alignment: .bottom) { NotificationContainerView() }
+        .environment(\.openSettingsDestination, openSettingsDestination).webLoginSheet($webLogin)
         .fileImporter(
             isPresented: $showingFileImporter, allowedContentTypes: supportedContentTypes,
             allowsMultipleSelection: true
@@ -182,6 +202,11 @@ struct MainScreen: View {
         filesDestination = destination
     }
 
+    private func openSettingsDestination(_ destination: SettingsTab.Destination) {
+        settingsDestination = destination
+        selectedTab = .settings
+    }
+
     private func showImportError(_ error: Error) {
         Logger.ui.error("Failed to import files", error: error)
         NotificationService.shared.showError(
@@ -255,8 +280,7 @@ struct MainScreen: View {
             do { try await SyncService.shared.applySetup(request) } catch {
                 NotificationService.shared.showError(error.localizedDescription)
             }
-            settingsDestination = .sync(UUID())
-            selectedTab = .settings
+            openSettingsDestination(.sync(UUID()))
         }
     }
 

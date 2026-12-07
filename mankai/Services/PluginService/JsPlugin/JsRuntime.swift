@@ -83,7 +83,13 @@ import WebKit
             "configsJSON": configsJSON
         ]
 
-        do { return try await invoke(parameters, configsJSON: configsJSON) } catch {
+        do {
+            let result = try await invoke(parameters, configsJSON: configsJSON) as? [String: Any]
+            if result?["signInRequired"] as? Bool == true {
+                throw MankaiErrorCode.authSignInRequired.makeError()
+            }
+            return result?["value"]
+        } catch {
             let details = (error as NSError).userInfo
             if let message = details["WKJavaScriptExceptionMessage"] as? String {
                 Logger.jsRuntime.error(

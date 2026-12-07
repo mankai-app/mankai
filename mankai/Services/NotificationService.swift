@@ -20,11 +20,16 @@ struct AppNotification: Identifiable, Equatable {
     let type: NotificationType
     let message: String
     let duration: TimeInterval
+    let sourceSignInID: String?
 
-    init(type: NotificationType, message: String, duration: TimeInterval = 5.0) {
+    init(
+        type: NotificationType, message: String, duration: TimeInterval = 5.0,
+        sourceSignInID: String? = nil
+    ) {
         self.type = type
         self.message = message
         self.duration = duration
+        self.sourceSignInID = sourceSignInID
     }
 }
 
@@ -35,6 +40,7 @@ struct AppNotification: Identifiable, Equatable {
     /// The list of active notifications.
     @Published var notifications: [AppNotification] = []
     private var dismissTasks: [UUID: Task<Void, Never>] = [:]
+    private var dismissedSourceSignInIDs: Set<String> = []
 
     private init() {}
 
@@ -43,17 +49,42 @@ struct AppNotification: Identifiable, Equatable {
     ///   - type: The type of notification (error, warning, success, info).
     ///   - message: The message to display.
     ///   - duration: The duration in seconds before the notification auto-dismisses.
-    func show(type: NotificationType, message: String, duration: TimeInterval = 5.0) {
-        let notification = AppNotification(type: type, message: message, duration: duration)
+    ///   - sourceSignInID: The source to sign in to when the notification is tapped.
+    func show(
+        type: NotificationType, message: String, duration: TimeInterval = 5.0,
+        sourceSignInID: String? = nil
+    ) {
+        if let sourceSignInID {
+            guard !dismissedSourceSignInIDs.contains(sourceSignInID),
+                !notifications.contains(where: { $0.sourceSignInID == sourceSignInID })
+            else { return }
+        }
+
+        let notification = AppNotification(
+            type: type, message: message, duration: duration, sourceSignInID: sourceSignInID)
 
         notifications.append(notification)
 
         // Auto dismiss after duration
         let task = Task {
-            try? await Task.sleep(for: .seconds(duration))
+            do { try await Task.sleep(for: .seconds(duration)) } catch { return }
             dismiss(notification.id)
         }
         dismissTasks[notification.id] = task
+    }
+
+    func showSourceSignIn(id: String, name: String) {
+        show(
+            type: .warning,
+            message: String(format: String(localized: "sourceSignInRequiredFormat"), name),
+            sourceSignInID: id)
+    }
+
+    func sourceDidSignIn(_ id: String) {
+        if let notification = notifications.first(where: { $0.sourceSignInID == id }) {
+            dismiss(notification.id)
+        }
+        dismissedSourceSignInIDs.remove(id)
     }
 
     /// Shows an error notification.
@@ -91,6 +122,10 @@ struct AppNotification: Identifiable, Equatable {
     /// Dismisses a notification by its ID.
     /// - Parameter id: The UUID of the notification to dismiss.
     func dismiss(_ id: UUID) {
+        if let sourceID = notifications.first(where: { $0.id == id })?.sourceSignInID {
+            dismissedSourceSignInIDs.insert(sourceID)
+        }
+
         notifications.removeAll { $0.id == id }
         dismissTasks[id]?.cancel()
         dismissTasks.removeValue(forKey: id)
@@ -98,6 +133,7 @@ struct AppNotification: Identifiable, Equatable {
 
     /// Dismisses all active notifications.
     func dismissAll() {
+        dismissedSourceSignInIDs.formUnion(notifications.compactMap(\.sourceSignInID))
         notifications.removeAll()
         dismissTasks.values.forEach { $0.cancel() }
         dismissTasks.removeAll()

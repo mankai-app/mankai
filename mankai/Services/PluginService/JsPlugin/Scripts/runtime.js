@@ -8,7 +8,12 @@ function getConfigs() {
   return JSON.parse(configsJSON);
 }
 
+class AuthError extends Error {
+  name = "AuthError";
+}
+
 const app = Object.freeze({
+  AuthError,
   fetch,
   getConfigs,
   getValue,
@@ -90,7 +95,12 @@ return {
     if (!entry)
       throw new Error('JavaScript callback "' + name + '" is not defined');
     const callback = await moduleCallback(name, entry);
-    const result = await callback(...JSON.parse(argumentsJSON));
-    return name === "logout" ? undefined : result;
+    try {
+      const result = await callback(...JSON.parse(argumentsJSON));
+      return name === "logout" || result === undefined ? {} : { value: result };
+    } catch (error) {
+      if (error?.name === "AuthError") return { signInRequired: true };
+      throw error;
+    }
   },
 };

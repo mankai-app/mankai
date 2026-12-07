@@ -132,6 +132,7 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case authInvalidUrl
     case authRequestFailed
     case authWebLoginRequired
+    case authSignInRequired
 
     case browseInvalidPlugin
     case browseArchiveNoImagesFoundInArchive
@@ -312,6 +313,7 @@ enum MankaiErrorCode: CaseIterable, Hashable {
         .authInvalidUrl: .init(domain: .auth, code: 11, messageKey: "invalidUrl"),
         .authRequestFailed: .init(domain: .auth, code: 12, messageKey: "httpRequestFailed"),
         .authWebLoginRequired: .init(domain: .auth, code: 13, messageKey: "webSignInRequired"),
+        .authSignInRequired: .init(domain: .auth, code: 14, messageKey: "sourceSignInRequired"),
 
         .browseInvalidPlugin: .init(domain: .browse, code: 1, messageKey: "invalidShare"),
         .browseArchiveNoImagesFoundInArchive: .init(
@@ -537,6 +539,12 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     func matches(_ error: Error) -> Bool {
         let error = error as NSError
         return error.domain == definition.domain.rawValue && error.code == errorCode
+    }
+
+    static func requiresSourceSignIn(_ error: Error) -> Bool {
+        authSignInRequired.matches(error) || authWebLoginRequired.matches(error)
+            || (authInvalidCredentials.matches(error)
+                && (error as NSError).userInfo[MankaiErrorUserInfoKey.httpStatusCode] != nil)
     }
 
     func makeError(

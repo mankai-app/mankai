@@ -37,7 +37,7 @@ struct SourceSettingsScreen: View {
                 description: String(localized: "sourcesDescription"))
 
             ForEach(sortedPlugins) { plugin in
-                NavigationLink(destination: { SourceInfoScreen(plugin: plugin) }) {
+                NavigationLink(value: SettingsTab.Destination.source(plugin.id)) {
                     PluginListItemView(plugin: plugin)
                 }
                 .deleteDisabled(plugin is AppDirPlugin)

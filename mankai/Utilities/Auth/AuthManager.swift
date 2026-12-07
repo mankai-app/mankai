@@ -11,6 +11,7 @@ import Foundation
     typealias SaveSession = @MainActor (_ session: (any AuthSession)?, _ serverURL: String?) -> Void
 
     private let saveSession: SaveSession
+    private let onAuthenticationRequired: (@MainActor () -> Void)?
     private var _serverUrl: String?
     private(set) var session: (any AuthSession)?
     private(set) var sessionVersion = 0
@@ -31,10 +32,11 @@ import Foundation
 
     init(
         serverURL: String? = nil, session: (any AuthSession)? = nil,
-        saveSession: @escaping SaveSession
+        onAuthenticationRequired: (@MainActor () -> Void)? = nil, saveSession: @escaping SaveSession
     ) {
         _serverUrl = serverURL
         self.session = session
+        self.onAuthenticationRequired = onAuthenticationRequired
         self.saveSession = saveSession
     }
 
@@ -162,13 +164,20 @@ import Foundation
         let state = session.prepare(&preparedRequest)
         let (data, response) = try await send(
             preparedRequest, through: session.transport, version: version)
-        let shouldRetry = try await session.handleResponse(
-            response, requestState: state, serverURL: serverURL, canRetry: retry
-        ) { [weak self] change in
-            guard let self, self.sessionVersion == version else { return }
-            switch change { case .updated: self.saveSession(self.session, self._serverUrl)
-                case .expired: self.clearAuthentication()
+
+        let shouldRetry: Bool
+        do {
+            shouldRetry = try await session.handleResponse(
+                response, requestState: state, serverURL: serverURL, canRetry: retry
+            ) { [weak self] change in
+                guard let self, self.sessionVersion == version else { return }
+                switch change { case .updated: self.saveSession(self.session, self._serverUrl)
+                    case .expired: self.clearAuthentication()
+                }
             }
+        } catch  where MankaiErrorCode.requiresSourceSignIn(error) {
+            onAuthenticationRequired?()
+            throw error
         }
 
         guard shouldRetry, retry else { return (data, response) }

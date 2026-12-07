@@ -287,6 +287,8 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
         AnyView(EmptyView())
     }
 
+    var loginSource: (any PluginLoginSource)? { self as? any PluginLoginSource }
+
     /// Optional credentials section for Source Info.
     /// Call save after validating and staging the change.
     func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? { nil }

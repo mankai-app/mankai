@@ -11,18 +11,23 @@ struct NotificationView: View {
     let notification: AppNotification
     let onDismiss: () -> Void
 
+    @Environment(\.openSettingsDestination) private var openSettingsDestination
+    @Environment(\.presentWebLogin) private var presentWebLogin
     @State private var dragOffset: CGFloat = 0
 
     var body: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Image(systemName: iconName).foregroundStyle(iconColor)
-                    .font(.system(size: 18, weight: .semibold))
-
-                Text(notification.message).font(.system(size: 14)).lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if let sourceID = notification.sourceSignInID {
+                Button {
+                    onDismiss()
+                    signIn(to: sourceID)
+                } label: {
+                    message
+                }
+                .buttonStyle(.plain)
+            } else {
+                message
             }
-            .padding(.leading, 16).padding(.vertical, 12)
 
             Button {
                 onDismiss()
@@ -53,6 +58,36 @@ struct NotificationView: View {
                         }
                     }
                 })
+    }
+
+    private var message: some View {
+        HStack(spacing: 12) {
+            Image(systemName: iconName).foregroundStyle(iconColor)
+                .font(.system(size: 18, weight: .semibold))
+
+            Text(notification.message).font(.system(size: 14)).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.leading, 16).padding(.vertical, 12).contentShape(Rectangle())
+    }
+
+    private func signIn(to id: String) {
+        guard let plugin = PluginService.shared.getPlugin(id), let source = plugin.loginSource,
+            let method = source.authentication?.method
+        else { return }
+
+        switch method { case .basic: openSettingsDestination(.source(id)) case .web:
+            do {
+                let login = try source.webLogin {
+                    guard PluginService.shared.getPlugin(id) === plugin else {
+                        throw MankaiErrorCode.browseInvalidPlugin.makeError()
+                    }
+                    try PluginService.shared.savePlugin(plugin)
+                    (plugin as? CacheWrapper)?.clearAllCache()
+                }
+                presentWebLogin(.init(login: login))
+            } catch { NotificationService.shared.showError(error.localizedDescription) }
+        }
     }
 
     private var iconName: String {

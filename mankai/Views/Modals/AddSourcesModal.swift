@@ -9,6 +9,7 @@ import SwiftUI
 
 struct AddSourcesModal: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var webLogin: WebLoginPage.Request?
 
     let sources: [SourceImportItem]
 
@@ -19,7 +20,8 @@ struct AddSourcesModal: View {
                     ToolbarItem(placement: .cancellationAction) { Button("cancel") { dismiss() } }
                 }
         }
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.hidden)
+        .webLoginSheet($webLogin).presentationDetents([.medium, .large])
+        .presentationDragIndicator(.hidden)
     }
 }
 

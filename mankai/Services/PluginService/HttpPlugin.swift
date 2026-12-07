@@ -157,8 +157,10 @@ class HttpPlugin: Plugin, PluginLoginSource {
 
     override func encodeURL() -> String { encodedURL! }
 
-    lazy var authManager: AuthManager = AuthManager(serverURL: baseUrl, session: restoreSession()) {
-        [weak self] session, _ in
+    lazy var authManager: AuthManager = AuthManager(
+        serverURL: baseUrl, session: restoreSession(),
+        onAuthenticationRequired: { [weak self] in self?.showSignInNotification() }
+    ) { [weak self] session, _ in
         guard let self else { return }
         self.persistSession(session)
         self.objectWillChange.send()
@@ -334,7 +336,14 @@ class HttpPlugin: Plugin, PluginLoginSource {
 
     // MARK: - Private Methods
 
-    func setup() async throws { try await getOrCreateSetupTask().value }
+    func setup() async throws {
+        do { try await getOrCreateSetupTask().value } catch
+            where MankaiErrorCode.requiresSourceSignIn(error)
+        {
+            showSignInNotification()
+            throw error
+        }
+    }
 
     private func getOrCreateSetupTask() -> Task<Void, Error> {
         setupLock.lock()
@@ -385,8 +394,13 @@ class HttpPlugin: Plugin, PluginLoginSource {
 
         switch authentication.method { case .basic:
             guard let credentials = configuredCredentials else { return }
+            guard !credentials.identifier.isEmpty, !credentials.password.isEmpty else {
+                throw MankaiErrorCode.authSignInRequired.makeError()
+            }
+
             if (authManager.session as? JWTAuthSession)?.credentials != credentials {
                 try await JWTAuthSession.signIn(credentials, using: authManager)
+                NotificationService.shared.sourceDidSignIn(id)
             }
             case .web:
                 guard (authManager.session as? CookieAuthSession)?.isValid == true else {
@@ -463,7 +477,7 @@ class HttpPlugin: Plugin, PluginLoginSource {
             persistedSession != nil
                 || (!configuredIdentifier.isEmpty && !configuredPassword.isEmpty)
         {
-            try? await setup()
+            try? await getOrCreateSetupTask().value
         }
         return hasActiveSession
     }
@@ -548,6 +562,7 @@ class HttpPlugin: Plugin, PluginLoginSource {
 
         if let session {
             manager.setSession(session)
+            NotificationService.shared.sourceDidSignIn(id)
         } else {
             setupTask?.cancel()
             manager.clearAuthentication()

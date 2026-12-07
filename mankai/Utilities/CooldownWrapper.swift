@@ -238,6 +238,8 @@ class CooldownWrapper: Plugin {
 
     override func encodeURL() -> String { plugin.encodeURL() }
 
+    override var loginSource: (any PluginLoginSource)? { plugin.loginSource }
+
     override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
         plugin.authenticationView(save: save)
     }

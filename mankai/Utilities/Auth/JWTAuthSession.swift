@@ -124,8 +124,14 @@ import Foundation
         ]
         let (data, response) = try await post(to: url, body: body)
 
+        if response.statusCode == 401 || response.statusCode == 403 {
+            throw MankaiErrorCode.authInvalidCredentials.makeError(
+                additionalUserInfo: MankaiErrorUserInfoKey.httpResponseInfo(response))
+        }
+
         guard response.statusCode == 200 else {
-            throw MankaiErrorCode.authInvalidCredentials.makeError()
+            throw MankaiErrorCode.authRequestFailed.makeError(
+                additionalUserInfo: MankaiErrorUserInfoKey.httpResponseInfo(response))
         }
 
         let result = try decodeResponse(data)

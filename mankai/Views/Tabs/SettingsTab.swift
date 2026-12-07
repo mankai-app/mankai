@@ -8,7 +8,11 @@
 import SwiftUI
 
 struct SettingsTab: View {
-    enum Destination: Hashable { case sync(UUID? = nil) }
+    enum Destination: Hashable {
+        case sync(UUID? = nil)
+        case sources
+        case source(String)
+    }
 
     @Binding var requestedDestination: Destination?
     @Environment(\.openMankaiLinks) private var openMankaiLinks
@@ -48,7 +52,7 @@ struct SettingsTab: View {
                 }
 
                 Section("libraryAndData") {
-                    NavigationLink(destination: SourceSettingsScreen()) {
+                    NavigationLink(value: Destination.sources) {
                         Label("sources", systemImage: "square.stack.3d.up.fill")
                             .labelStyle(ColorfulIconLabelStyle(color: .red))
                     }
@@ -83,6 +87,11 @@ struct SettingsTab: View {
             .navigationTitle("settings")
             .navigationDestination(for: Destination.self) { destination in
                 switch destination { case .sync(let requestID): SyncSettingsScreen().id(requestID)
+                    case .sources: SourceSettingsScreen()
+                    case .source(let id):
+                        if let plugin = PluginService.shared.getPlugin(id) {
+                            SourceInfoScreen(plugin: plugin)
+                        }
                 }
             }
             .toolbar {
@@ -97,7 +106,11 @@ struct SettingsTab: View {
         }
         .onChange(of: requestedDestination, initial: true) { _, destination in
             guard let destination else { return }
-            path = [destination]
+            if case .source = destination {
+                path = [.sources, destination]
+            } else {
+                path = [destination]
+            }
             requestedDestination = nil
         }
         .sheet(isPresented: $showQRCodeScanner, onDismiss: openScannedLinks) {

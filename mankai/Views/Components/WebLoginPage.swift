@@ -15,6 +15,14 @@ struct WebLoginPage: View {
         let complete: @MainActor ([HTTPCookie]) async throws -> Bool
     }
 
+    struct Request: Identifiable {
+        let login: Login
+        var onAuthenticated: @MainActor () -> Void = {}
+        var onFailure: (@MainActor (Error) -> Void)? = nil
+
+        var id: UUID { login.id }
+    }
+
     @Environment(\.dismiss) private var dismiss
     @State private var errorMessage: String?
 
@@ -51,6 +59,49 @@ struct WebLoginPage: View {
         } message: {
             if let errorMessage { Text(errorMessage) }
         }
+    }
+}
+
+extension View {
+    func webLoginSheet(_ request: Binding<WebLoginPage.Request?>) -> some View {
+        modifier(WebLoginSheet(request: request))
+    }
+}
+
+private struct WebLoginSheet: ViewModifier {
+    @Binding var request: WebLoginPage.Request?
+    @State private var onDismiss: (@MainActor () -> Void)?
+
+    func body(content: Content) -> some View {
+        content.environment(\.presentWebLogin, { request = $0 })
+            .sheet(item: $request, onDismiss: runCompletion) { request in
+                NavigationStack {
+                    let onFailure = request.onFailure
+                    WebLoginPage(
+                        login: request.login,
+                        onFailure: onFailure.map { handle in
+                            { @MainActor error in close(request.id) { handle(error) } }
+                        },
+                        onCancel: onFailure.map { handle in
+                            { @MainActor in close(request.id) { handle(CancellationError()) } }
+                        }
+                    ) { close(request.id, completion: request.onAuthenticated) }
+                }
+                .interactiveDismissDisabled(request.onFailure != nil)
+            }
+    }
+
+    private func close(_ id: UUID, completion: @escaping @MainActor () -> Void) {
+        guard request?.id == id else { return }
+
+        onDismiss = completion
+        request = nil
+    }
+
+    private func runCompletion() {
+        let completion = onDismiss
+        onDismiss = nil
+        completion?()
     }
 }
 

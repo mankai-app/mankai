@@ -17847,6 +17847,62 @@
         }
       }
     },
+    "sourceSignInRequired" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to this source to continue."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続行するには、このソースにログインしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请登录此来源以继续。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請登入此來源以繼續。"
+          }
+        }
+      }
+    },
+    "sourceSignInRequiredFormat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in failed for %@. Tap to sign in again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の認証に失敗しました。タップして再ログインしてください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 身份验证失败。点按以重新登录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 驗證失敗。點一下以重新登入。"
+          }
+        }
+      }
+    },
     "speculativeFiction" : {
       "comment" : "Used as a manga genre label.",
       "extractionState" : "manual",
@@ -20713,25 +20769,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in from the Credentials section in Source Info."
+            "value" : "Web sign-in is required."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ソース情報の「認証情報」セクションからログインしてください。"
+            "value" : "ウェブでのログインが必要です。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在来源信息的凭据部分登录。"
+            "value" : "需要网页登录。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請在來源資訊的憑證區段登入。"
+            "value" : "需要網頁登入。"
           }
         }
       }

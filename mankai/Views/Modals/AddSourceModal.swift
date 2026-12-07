@@ -12,6 +12,7 @@ struct AddSourceModal: View {
 
     @State private var errorMessage: String?
     @State private var duplicatePlugin: Plugin?
+    @State private var webLogin: WebLoginPage.Request?
 
     var body: some View {
         NavigationStack {
@@ -34,6 +35,7 @@ struct AddSourceModal: View {
                 ToolbarItem(placement: .cancellationAction) { Button("cancel") { dismiss() } }
             }
         }
+        .webLoginSheet($webLogin)
         .alert(
             "failedToAddSource",
             isPresented: Binding(

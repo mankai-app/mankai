@@ -19,14 +19,25 @@ import SwiftUI
     func logout(save: () throws -> Void) async throws
 }
 
+extension PluginLoginSource where Self: Plugin {
+    func showSignInNotification() {
+        guard !Task.isCancelled, authentication != nil,
+            let installed = PluginService.shared.getPlugin(id)?.loginSource as? Self,
+            installed === self
+        else { return }
+
+        NotificationService.shared.showSourceSignIn(id: id, name: name ?? id)
+    }
+}
+
 struct PluginLoginView<Source: Plugin & PluginLoginSource>: View {
     @ObservedObject var plugin: Source
+    @Environment(\.presentWebLogin) private var presentWebLogin
 
     let onAuthenticated: @MainActor () throws -> Void
 
     @State private var identifier: String
     @State private var password: String
-    @State private var webLogin: WebLoginPage.Login?
     @State private var loginStatus: Bool?
 
     init(plugin: Source, onAuthenticated: @escaping @MainActor () throws -> Void) {
@@ -83,14 +94,6 @@ struct PluginLoginView<Source: Plugin & PluginLoginSource>: View {
                 if let status { loginStatus = status }
             }
         }
-        .sheet(item: $webLogin) { login in
-            NavigationStack {
-                WebLoginPage(login: login) {
-                    loginStatus = true
-                    webLogin = nil
-                }
-            }
-        }
     }
 
     @ViewBuilder private var authenticationHint: some View {
@@ -124,7 +127,8 @@ struct PluginLoginView<Source: Plugin & PluginLoginSource>: View {
 
     private func login() async throws {
         if isWeb {
-            webLogin = try plugin.webLogin(save: onAuthenticated)
+            let login = try plugin.webLogin(save: onAuthenticated)
+            presentWebLogin(.init(login: login, onAuthenticated: { loginStatus = true }))
         } else {
             try await plugin.login(
                 identifier: identifier, password: password, save: onAuthenticated)
