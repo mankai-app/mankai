@@ -46,6 +46,8 @@ struct SourceInfoScreen: View {
                 Section("info") {
                     LabeledContent("id") { Text(plugin.id).lineLimit(1).truncationMode(.middle) }
 
+                    PluginStatusRow(plugin: plugin)
+
                     if !plugin.authors.isEmpty {
                         LabeledContent("authors") { Text(plugin.authors.joined(separator: ", ")) }
                     }

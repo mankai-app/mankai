@@ -80,6 +80,8 @@ struct ShareInfoScreen: View {
             Section("info") {
                 LabeledContent("id") { Text(share.id).lineLimit(1).truncationMode(.middle) }
 
+                PluginStatusRow(plugin: share)
+
                 LabeledContent("shareType") { Text(shareTypeName) }
             }
 
