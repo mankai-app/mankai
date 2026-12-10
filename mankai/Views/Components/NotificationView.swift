@@ -73,12 +73,12 @@ struct NotificationView: View {
 
     private func signIn(to id: String) {
         guard let plugin = PluginService.shared.getPlugin(id), let source = plugin.loginSource,
-            let method = source.authentication?.method
+            let method = source.signInMethod
         else { return }
 
-        switch method { case .basic: openSettingsDestination(.source(id)) case .web:
+        switch method { case .password: openSettingsDestination(.source(id)) case .browser:
             do {
-                let login = try source.webLogin {
+                let login = try source.makeBrowserLogin {
                     guard PluginService.shared.getPlugin(id) === plugin else {
                         throw MankaiErrorCode.browseInvalidPlugin.makeError()
                     }

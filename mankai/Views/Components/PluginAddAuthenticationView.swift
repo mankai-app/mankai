@@ -98,13 +98,9 @@ private struct PluginAddAuthenticationView: View {
 
     private var plugin: any PluginLoginSource { source.plugin }
 
-    private var isWeb: Bool { plugin.authentication?.method == .web }
-
     private var canLogIn: Bool {
         !isAttemptingLogin
-            && (isWeb
-                || (!identifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    && !password.isEmpty))
+            && plugin.signInMethod?.canSubmit(identifier: identifier, password: password) == true
     }
 
     var body: some View {
@@ -113,15 +109,8 @@ private struct PluginAddAuthenticationView: View {
             isSubmitting: isAttemptingLogin, submit: attemptLogin
         ) {
             Section {
-                if isWeb {
-                    if let host = plugin.webLoginURL?.host {
-                        LabeledContent("serverUrl") { Text(verbatim: host) }
-                    }
-                } else {
-                    PluginPasswordFields(
-                        username: $identifier, password: $password,
-                        useEmail: plugin.authentication?.useEmail == true)
-                }
+                PluginLoginFields(
+                    method: plugin.signInMethod, identifier: $identifier, password: $password)
             } header: {
                 Text(source.name)
             }
@@ -136,7 +125,9 @@ private struct PluginAddAuthenticationView: View {
             "signInFailed",
             isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
         ) {
-            Button("tryAgain") { if isWeb { Task { await attemptLogin() } } }
+            Button("tryAgain") {
+                if case .browser? = plugin.signInMethod { Task { await attemptLogin() } }
+            }
             Button("addWithoutSigningIn", role: .destructive) { onComplete(true) }
             Button("dontAdd", role: .cancel) { cancelAddingSource() }
         } message: {
@@ -167,23 +158,14 @@ private struct PluginAddAuthenticationView: View {
         do {
             guard source.isInstalled else { throw MankaiErrorCode.browseInvalidPlugin.makeError() }
 
-            if isWeb {
-                let login = try plugin.webLogin(save: source.save)
-                presentWebLogin(
-                    .init(
-                        login: login, onAuthenticated: { onComplete(true) },
-                        onFailure: { error in
-                            failure =
-                                error is CancellationError
-                                ? String(localized: "webSignInCancelled")
-                                : error.localizedDescription
-                        }))
-            } else {
-                try await plugin.login(
-                    identifier: identifier, password: password, save: source.save)
-                try Task.checkCancellation()
-                onComplete(true)
-            }
+            try await plugin.submitLogin(
+                identifier: identifier, password: password, save: source.save,
+                presentWebLogin: presentWebLogin, onAuthenticated: { onComplete(true) },
+                onFailure: { error in
+                    failure =
+                        error is CancellationError
+                        ? String(localized: "webSignInCancelled") : error.localizedDescription
+                })
         } catch { if !Task.isCancelled { failure = error.localizedDescription } }
     }
 

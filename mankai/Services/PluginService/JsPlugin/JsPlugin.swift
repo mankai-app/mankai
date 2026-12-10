@@ -13,6 +13,7 @@ enum ScriptType: String {
     case isOnline
     case loginBasic
     case loginWeb
+    case loginOAuth
     case isLoggedIn
     case logout
     case getSuggestion
@@ -130,8 +131,10 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
     var configuredIdentifier: String { "" }
     var configuredPassword: String { "" }
 
-    var webLoginURL: URL? {
-        guard authentication?.method == .web, let endpoint = authentication?.url else { return nil }
+    var browserLoginURL: URL? {
+        guard let authentication, authentication.method.usesBrowser else { return nil }
+        if authentication.method == .oauth { return try? authentication.oauthConfiguration().url }
+        guard let endpoint = authentication.url else { return nil }
 
         return URL.normalizedHTTPURL(endpoint, allowsQuery: true, allowsFragment: true)
     }
@@ -153,8 +156,8 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
             return try await getRuntime()
                 .execute(script, arguments: arguments, configs: configValues)
         } catch  where MankaiErrorCode.authSignInRequired.matches(error) {
-            switch script { case .isLoggedIn, .loginBasic, .loginWeb, .logout: break default:
-                showSignInNotification()
+            switch script { case .isLoggedIn, .loginBasic, .loginWeb, .loginOAuth, .logout: break
+                default: showSignInNotification()
             }
             throw error
         }
@@ -222,8 +225,14 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
     }
 
     private static func fromMetadata(_ metadata: JsPluginModel.Metadata, sourceId: String? = nil)
-        -> JsPlugin
+        -> JsPlugin?
     {
+        if let authentication = metadata.authentication, authentication.method == .oauth,
+            (try? authentication.oauthConfiguration()) == nil
+        {
+            return nil
+        }
+
         let scripts = metadata.scripts.reduce(into: [ScriptType: String]()) { result, entry in
             if let scriptType = ScriptType(rawValue: entry.key) { result[scriptType] = entry.value }
         }
@@ -250,9 +259,9 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
 
         guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
 
-        guard let metadata = try? JsPluginModel.Metadata.decoded(from: data) else { return nil }
-
-        let plugin = fromMetadata(metadata, sourceId: sourceId)
+        guard let metadata = try? JsPluginModel.Metadata.decoded(from: data),
+            let plugin = fromMetadata(metadata, sourceId: sourceId)
+        else { return nil }
         let configMap = Dictionary(uniqueKeysWithValues: plugin.configs.map { ($0.key, $0) })
         let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
 
@@ -270,8 +279,10 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         return plugin
     }
 
-    private static func fromDataModel(_ jsPluginModel: JsPluginModel) -> JsPlugin {
-        let plugin = fromMetadata(jsPluginModel.meta, sourceId: jsPluginModel.id)
+    private static func fromDataModel(_ jsPluginModel: JsPluginModel) -> JsPlugin? {
+        guard let plugin = fromMetadata(jsPluginModel.meta, sourceId: jsPluginModel.id) else {
+            return nil
+        }
         plugin.sourceURL = jsPluginModel.sourceURL
         plugin.setConfigValues(jsPluginModel.configValues)
 
@@ -282,7 +293,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         guard let row = try JsPluginModel.filter(key: id).asRequest(of: Row.self).fetchOne(db),
             let model = try? JsPluginModel(row: row)
         else { return nil }
-        return fromDataModel(model).encodedURL
+        return fromDataModel(model)?.encodedURL
     }
 
     override class func deleteStoredPlugin(_ id: String, in db: Database) throws {
@@ -303,7 +314,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
                 let jsPluginModels = try JsPluginModel.all().asRequest(of: Row.self).fetchAll(db)
                     .compactMap { try? JsPluginModel(row: $0) }
 
-                results = jsPluginModels.map { JsPlugin.fromDataModel($0) }
+                results = jsPluginModels.compactMap { JsPlugin.fromDataModel($0) }
             }
         } catch { Logger.jsPlugin.error("Failed to load plugins from GRDB", error: error) }
 
@@ -358,7 +369,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
     override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
         guard authentication != nil else { return nil }
 
-        return AnyView(PluginLoginView(plugin: self, onAuthenticated: save))
+        return AnyView(PluginLoginView(plugin: self, save: save))
     }
 
     func loggedIn() async throws -> Bool {
@@ -398,8 +409,14 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         NotificationService.shared.sourceDidSignIn(id)
     }
 
-    func webLogin(save: @escaping @MainActor () throws -> Void) throws -> WebLoginPage.Login {
-        guard let url = webLoginURL else { throw MankaiErrorCode.authInvalidUrl.makeError() }
+    func makeBrowserLogin(save: @escaping @MainActor () throws -> Void) throws -> BrowserLogin {
+        guard let authentication else { throw MankaiErrorCode.authInvalidUrl.makeError() }
+        if authentication.method == .oauth { return try oauthLogin(authentication, save: save) }
+        return try cookieLogin(save: save)
+    }
+
+    private func cookieLogin(save: @escaping @MainActor () throws -> Void) throws -> BrowserLogin {
+        guard let url = browserLoginURL else { throw MankaiErrorCode.authInvalidUrl.makeError() }
 
         guard _scripts[.loginWeb] != nil else {
             throw MankaiErrorCode.authInvalidResponse.makeError()
@@ -408,26 +425,12 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         let homeURL = _homePage.flatMap {
             URL.normalizedHTTPURL($0, allowsQuery: true, allowsFragment: true)
         }
-        let callbackURLs = [url] + (homeURL.map { [$0] } ?? [])
+        let login = CookieLogin(url: url, homeURL: homeURL)
 
-        return WebLoginPage.Login(url: url, sourceName: name ?? id) { cookies in
+        return BrowserLogin(cookie: login, sourceName: name ?? id) { cookies in
             Logger.jsPlugin.debug("Checking web login for plugin: \(self.id)")
 
-            let values = cookies.compactMap { cookie -> [String: Any]? in
-                // Keep cookies from unrelated sign-in providers in the browser.
-                guard
-                    callbackURLs.contains(where: { endpoint in
-                        guard let host = endpoint.host?.lowercased(),
-                            !cookie.isSecure || endpoint.scheme == "https"
-                        else { return false }
-
-                        let domain = cookie.domain.lowercased()
-                        return domain.hasPrefix(".")
-                            ? host == String(domain.dropFirst()) || host.hasSuffix(domain)
-                            : host == domain
-                    }), cookie.expiresDate.map({ $0 > Date() }) ?? true
-                else { return nil }
-
+            let values = cookies.map { cookie -> [String: Any] in
                 var value: [String: Any] = [
                     "name": cookie.name, "value": cookie.value, "domain": cookie.domain,
                     "path": cookie.path, "secure": cookie.isSecure, "httpOnly": cookie.isHTTPOnly
@@ -451,6 +454,32 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
             self.objectWillChange.send()
 
             return true
+        }
+    }
+
+    private func oauthLogin(_ settings: AuthSettings, save: @escaping @MainActor () throws -> Void)
+        throws -> BrowserLogin
+    {
+        guard _scripts[.loginOAuth] != nil else {
+            throw MankaiErrorCode.authInvalidResponse.makeError()
+        }
+
+        let oauth = try OAuthLogin(configuration: settings.oauthConfiguration())
+        return BrowserLogin(oauth: oauth, sourceName: name ?? id) { result in
+            guard self.authentication == settings else { throw CancellationError() }
+            let accepted = try await self.execute(
+                .loginOAuth, [result.callbackURL.absoluteString, result.token])
+
+            try Task.checkCancellation()
+            guard self.authentication == settings else { throw CancellationError() }
+            guard let accepted = accepted as? Bool else {
+                throw MankaiErrorCode.authInvalidResponse.makeError()
+            }
+            guard accepted else { throw MankaiErrorCode.authInvalidCredentials.makeError() }
+
+            try save()
+            NotificationService.shared.sourceDidSignIn(self.id)
+            self.objectWillChange.send()
         }
     }
 

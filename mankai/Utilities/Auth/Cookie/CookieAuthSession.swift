@@ -8,31 +8,6 @@
 import Foundation
 
 @MainActor final class CookieAuthSession: AuthSession {
-    struct Login: Identifiable {
-        let id = UUID()
-        let url: URL
-        let cookieKey: String
-        private let serverURL: URL
-
-        init(settings: AuthSettings, serverURL: String) throws {
-            guard let server = URL.normalizedHTTPURL(serverURL, ensuresTrailingSlash: true) else {
-                throw MankaiErrorCode.authInvalidServerUrl.makeError()
-            }
-
-            url = try settings.loginURL(serverURL: serverURL)
-            cookieKey = settings.cookieKey ?? "mankai-session"
-            self.serverURL = server
-        }
-
-        func accepts(_ cookie: Cookie) -> Bool {
-            cookie.name == cookieKey && cookie.applies(to: serverURL)
-        }
-
-        func captureCookie(from cookies: [HTTPCookie]) -> Cookie? {
-            cookies.lazy.map(Cookie.init).filter(accepts).max { $0.path.count < $1.path.count }
-        }
-    }
-
     struct Cookie: Codable, Equatable, Sendable {
         let name: String
         private let value: String
@@ -52,22 +27,27 @@ import Foundation
 
         func applies(to url: URL) -> Bool {
             guard !value.isEmpty, expires.map({ $0 > Date() }) ?? true,
-                let host = url.host?.lowercased(), !secure || url.scheme == "https"
+                Self.matchesDomain(domain, secure: secure, for: url)
             else { return false }
-
-            let domain = domain.lowercased()
-            let matchesDomain =
-                if domain.hasPrefix(".") {
-                    host == String(domain.dropFirst()) || host.hasSuffix(domain)
-                } else { host == domain }
 
             let urlPath = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .percentEncodedPath
             let requestPath = urlPath.flatMap { $0.isEmpty ? nil : $0 } ?? "/"
 
-            return matchesDomain
-                && (requestPath == path
-                    || requestPath.hasPrefix(path.hasSuffix("/") ? path : path + "/"))
+            return requestPath == path
+                || requestPath.hasPrefix(path.hasSuffix("/") ? path : path + "/")
+        }
+
+        static func matchesDomain(_ domain: String, secure: Bool, for url: URL) -> Bool {
+            guard let host = url.host?.lowercased(), !secure || url.scheme == "https" else {
+                return false
+            }
+
+            let domain = domain.lowercased()
+            if domain.hasPrefix(".") {
+                return host == String(domain.dropFirst()) || host.hasSuffix(domain)
+            }
+            return host == domain
         }
 
         var httpCookie: HTTPCookie? {
@@ -86,12 +66,12 @@ import Foundation
     let transport: URLSession
 
     private let cookieStorage: HTTPCookieStorage
-    private let login: Login
+    private let login: CookieLogin
     private(set) var cookie: Cookie
 
     var isValid: Bool { login.accepts(cookie) }
 
-    init(cookie: Cookie, login: Login) throws {
+    init(cookie: Cookie, login: CookieLogin) throws {
         let configuration = URLSessionConfiguration.ephemeral
         guard login.accepts(cookie), let httpCookie = cookie.httpCookie,
             let cookieStorage = configuration.httpCookieStorage
@@ -120,7 +100,7 @@ import Foundation
                 additionalUserInfo: MankaiErrorUserInfoKey.httpResponseInfo(response))
         }
 
-        let updated = login.captureCookie(from: cookieStorage.cookies ?? [])
+        let updated = login.capture(cookieStorage.cookies ?? []).first.map(Cookie.init)
         guard let updated else {
             onChange(.expired)
             return false

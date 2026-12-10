@@ -13,15 +13,19 @@ class HttpPlugin: Plugin, PluginLoginSource {
     private enum SavedSession: Equatable {
         private static let jwtKey = "jwtTokens"
         private static let cookieKey = "webCookie"
+        private static let oauthKey = "oauthToken"
 
         case jwt(JWTAuthSession.Tokens)
         case cookie(CookieAuthSession.Cookie)
+        case oauth(String)
 
         @MainActor init?(_ session: (any AuthSession)?) {
             if let session = session as? JWTAuthSession {
                 self = .jwt(session.tokens)
             } else if let session = session as? CookieAuthSession {
                 self = .cookie(session.cookie)
+            } else if let session = session as? OAuthAuthSession {
+                self = .oauth(session.token)
             } else {
                 return nil
             }
@@ -40,6 +44,10 @@ class HttpPlugin: Plugin, PluginLoginSource {
                             CookieAuthSession.Cookie.self, key: Self.cookieKey, in: values)
                     else { return nil }
                     self = .cookie(cookie)
+                case .oauth:
+                    guard let token = Self.decode(String.self, key: Self.oauthKey, in: values)
+                    else { return nil }
+                    self = .oauth(token)
                 case nil: return nil
             }
         }
@@ -62,12 +70,15 @@ class HttpPlugin: Plugin, PluginLoginSource {
                 case .cookie(let cookie):
                     key = Self.cookieKey
                     data = try JSONEncoder().encode(cookie)
+                case .oauth(let token):
+                    key = Self.oauthKey
+                    data = try JSONEncoder().encode(token)
             }
             return ConfigValue(key: key, value: String(decoding: data, as: UTF8.self))
         }
 
         static func isSessionValue(_ value: ConfigValue) -> Bool {
-            value.key == jwtKey || value.key == cookieKey
+            value.key == jwtKey || value.key == cookieKey || value.key == oauthKey
         }
     }
 
@@ -293,6 +304,7 @@ class HttpPlugin: Plugin, PluginLoginSource {
             return JWTAuthSession(credentials: credentials, tokens: tokens)
             case .cookie(let cookie):
                 return try? CookieAuthSession(cookie: cookie, login: makeCookieLogin())
+            case .oauth(let token): return OAuthAuthSession(token: token)
             case nil: return nil
         }
     }
@@ -390,6 +402,11 @@ class HttpPlugin: Plugin, PluginLoginSource {
             isMetaUpdated = true
         }
 
+        try await ensureAuthenticated()
+    }
+
+    private func ensureAuthenticated() async throws {
+        try Task.checkCancellation()
         guard let authentication else { return }
 
         switch authentication.method { case .basic:
@@ -405,6 +422,10 @@ class HttpPlugin: Plugin, PluginLoginSource {
             case .web:
                 guard (authManager.session as? CookieAuthSession)?.isValid == true else {
                     throw MankaiErrorCode.authWebLoginRequired.makeError()
+                }
+            case .oauth:
+                guard authManager.session is OAuthAuthSession else {
+                    throw MankaiErrorCode.authSignInRequired.makeError()
                 }
         }
     }
@@ -472,15 +493,16 @@ class HttpPlugin: Plugin, PluginLoginSource {
         )
     }
 
-    func loggedIn() async -> Bool {
-        if !hasActiveSession,
-            persistedSession != nil
-                || (!configuredIdentifier.isEmpty && !configuredPassword.isEmpty)
-        {
-            try? await getOrCreateSetupTask().value
-        }
-        return hasActiveSession
+    func restoreAuthentication() async {
+        guard !Task.isCancelled, !hasActiveSession, let credentials = configuredCredentials,
+            !credentials.identifier.isEmpty, !credentials.password.isEmpty
+        else { return }
+
+        // Request setup validates the current source metadata before sending saved credentials.
+        try? await getOrCreateSetupTask().value
     }
+
+    func loggedIn() async -> Bool { hasActiveSession }
 
     private var hasActiveSession: Bool {
         if authentication?.method == .web {
@@ -496,10 +518,7 @@ class HttpPlugin: Plugin, PluginLoginSource {
             identifier: identifier.trimmingCharacters(in: .whitespacesAndNewlines),
             password: password, settings: authentication)
 
-        let version = authManager.sessionVersion
         let session = try await JWTAuthSession.signIn(credentials, serverURL: baseUrl)
-        guard authManager.sessionVersion == version else { throw CancellationError() }
-
         try saveAuthentication(
             session,
             configValues: [
@@ -508,36 +527,42 @@ class HttpPlugin: Plugin, PluginLoginSource {
             ], save: save)
     }
 
-    var webLoginURL: URL? { try? makeCookieLogin().url }
+    var browserLoginURL: URL? {
+        guard let authentication, authentication.method.usesBrowser else { return nil }
+        return try? authentication.loginURL(serverURL: baseUrl)
+    }
 
-    func webLogin(save: @escaping @MainActor () throws -> Void) throws -> WebLoginPage.Login {
+    func makeBrowserLogin(save: @escaping @MainActor () throws -> Void) throws -> BrowserLogin {
+        if let authentication, authentication.method == .oauth {
+            return try oauthLogin(authentication, save: save)
+        }
+
         let login = try makeCookieLogin()
-        return WebLoginPage.Login(url: login.url, sourceName: name ?? id) { cookies in
-            guard let cookie = login.captureCookie(from: cookies) else { return false }
+        return BrowserLogin(cookie: login, sourceName: name ?? id) { cookies in
+            guard let cookie = cookies.first else { return false }
 
-            try self.login(cookie: cookie, for: login, save: save)
+            let session = try CookieAuthSession(cookie: .init(cookie), login: login)
+            try self.saveAuthentication(session, configValues: [], save: save)
             return true
         }
     }
 
-    private func makeCookieLogin() throws -> CookieAuthSession.Login {
+    private func makeCookieLogin() throws -> CookieLogin {
         guard let authentication, authentication.method == .web else { throw CancellationError() }
 
-        return try CookieAuthSession.Login(settings: authentication, serverURL: baseUrl)
+        return try CookieLogin(settings: authentication, serverURL: baseUrl)
     }
 
-    private func login(
-        cookie: CookieAuthSession.Cookie, for login: CookieAuthSession.Login,
-        save: () throws -> Void
-    ) throws {
-        let current = try makeCookieLogin()
-
-        guard login.url == current.url, login.cookieKey == current.cookieKey else {
-            throw MankaiErrorCode.authWebLoginRequired.makeError()
+    private func oauthLogin(_ settings: AuthSettings, save: @escaping @MainActor () throws -> Void)
+        throws -> BrowserLogin
+    {
+        let oauth = try OAuthLogin(configuration: settings.oauthConfiguration(serverURL: baseUrl))
+        return BrowserLogin(oauth: oauth, sourceName: name ?? id) { result in
+            guard let session = OAuthAuthSession(token: result.token) else {
+                throw MankaiErrorCode.authNoAccessTokenInResponse.makeError()
+            }
+            try self.saveAuthentication(session, configValues: [], save: save)
         }
-
-        let session = try CookieAuthSession(cookie: cookie, login: current)
-        try saveAuthentication(session, configValues: configValues, save: save)
     }
 
     func logout(save: () throws -> Void) async throws {
@@ -547,6 +572,11 @@ class HttpPlugin: Plugin, PluginLoginSource {
     private func saveAuthentication(
         _ session: (any AuthSession)?, configValues: [ConfigValue], save: () throws -> Void
     ) throws {
+        if let session, Task.isCancelled {
+            session.cancel()
+            throw CancellationError()
+        }
+
         let manager = authManager
         let previousValues = self.configValues
         let previousSession = persistedSession
@@ -572,7 +602,7 @@ class HttpPlugin: Plugin, PluginLoginSource {
     override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
         guard authentication != nil else { return nil }
 
-        return AnyView(PluginLoginView(plugin: self, onAuthenticated: save))
+        return AnyView(PluginLoginView(plugin: self, save: save))
     }
 
     // MARK: - Methods
