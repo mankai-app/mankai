@@ -34,7 +34,7 @@ struct FilesTab: View {
                     ForEach(browseService.plugins, id: \.id) { share in
                         NavigationLink(value: Destination.share(share.id)) {
                             HStack(spacing: 12) {
-                                share.iconView
+                                PluginIconView(plugin: share)
                                 Text(share.name ?? share.id)
                             }
                         }

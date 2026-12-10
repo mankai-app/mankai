@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct PluginLoginView<Source: Plugin & PluginLoginSource>: View {
+struct PluginLoginView<Source: Plugin & PluginSignIn>: View {
     @ObservedObject var plugin: Source
     @Environment(\.presentWebLogin) private var presentWebLogin
 
@@ -26,7 +26,7 @@ struct PluginLoginView<Source: Plugin & PluginLoginSource>: View {
     }
 
     private var canLogIn: Bool {
-        plugin.signInMethod?.canSubmit(identifier: identifier, password: password) == true
+        plugin.signInPrompt?.canSubmit(identifier: identifier, password: password) == true
     }
 
     var body: some View {
@@ -55,7 +55,7 @@ struct PluginLoginView<Source: Plugin & PluginLoginSource>: View {
 
             if !showsSession && !isCheckingStatus {
                 PluginLoginFields(
-                    method: plugin.signInMethod, identifier: $identifier, password: $password)
+                    prompt: plugin.signInPrompt, identifier: $identifier, password: $password)
             }
         }
         .task {
@@ -103,12 +103,12 @@ struct PluginLoginView<Source: Plugin & PluginLoginSource>: View {
 }
 
 struct PluginLoginFields: View {
-    let method: PluginSignInMethod?
+    let prompt: PluginSignInPrompt?
     @Binding var identifier: String
     @Binding var password: String
 
     var body: some View {
-        switch method { case .password(let useEmail):
+        switch prompt { case .password(let useEmail):
             PluginPasswordFields(username: $identifier, password: $password, useEmail: useEmail)
             case .browser(let url):
                 if let host = url?.host { LabeledContent("serverUrl") { Text(verbatim: host) } }
@@ -117,14 +117,14 @@ struct PluginLoginFields: View {
     }
 }
 
-extension PluginLoginSource {
+extension PluginSignIn {
     func submitLogin(
         identifier: String, password: String, save: @escaping @MainActor () throws -> Void,
         presentWebLogin: @MainActor (WebLoginPage.Request) -> Void,
         onAuthenticated: @escaping @MainActor () -> Void,
         onFailure: (@MainActor (Error) -> Void)? = nil
     ) async throws {
-        switch signInMethod { case .password:
+        switch signInPrompt { case .password:
             try await login(identifier: identifier, password: password, save: save)
             try Task.checkCancellation()
             onAuthenticated()

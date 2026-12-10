@@ -72,11 +72,11 @@ struct NotificationView: View {
     }
 
     private func signIn(to id: String) {
-        guard let plugin = PluginService.shared.getPlugin(id), let source = plugin.loginSource,
-            let method = source.signInMethod
+        guard let plugin = PluginService.shared.getPlugin(id),
+            let source = plugin.interactiveSignIn, let prompt = source.signInPrompt
         else { return }
 
-        switch method { case .password: openSettingsDestination(.source(id)) case .browser:
+        switch prompt { case .password: openSettingsDestination(.source(id)) case .browser:
             do {
                 let login = try source.makeBrowserLogin {
                     guard PluginService.shared.getPlugin(id) === plugin else {

@@ -32,7 +32,8 @@ struct MangasRowListView: View {
                 }
             }) {
                 HStack {
-                    plugin.iconView.scaleEffect(24.0 / 28.0).frame(width: 24, height: 24)
+                    PluginIconView(plugin: plugin).scaleEffect(24.0 / 28.0)
+                        .frame(width: 24, height: 24)
 
                     Text(plugin.name ?? plugin.id).font(.title3).foregroundColor(.primary)
                         .fontWeight(.semibold)

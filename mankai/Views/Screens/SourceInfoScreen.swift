@@ -118,9 +118,7 @@ struct SourceInfoScreen: View {
                     Section { Toggle("hideBuiltInSources", isOn: $hideBuiltInPlugins) }
                 }
 
-                if let authenticationView = plugin.authenticationView(save: saveAuthentication) {
-                    authenticationView
-                }
+                authenticationSection
 
                 if let configurable = plugin as? any Configurable & ObservableObject,
                     !configurable.configs.isEmpty
@@ -189,6 +187,25 @@ struct SourceInfoScreen: View {
         } message: {
             Text(errorMessage)
         }
+    }
+
+    @ViewBuilder private var authenticationSection: some View {
+        if let source = plugin.interactiveSignIn, source.authentication != nil {
+            loginView(for: source)
+        } else {
+            switch plugin.underlyingPlugin { case let source as KomgaPlugin:
+                KomgaPluginViews.authentication(for: source, save: saveAuthentication)
+                case let source as KavitaPlugin:
+                    KavitaPluginViews.authentication(for: source, save: saveAuthentication)
+                case let source as SuwayomiPlugin:
+                    SuwayomiPluginViews.authentication(for: source, save: saveAuthentication)
+                default: EmptyView()
+            }
+        }
+    }
+
+    private func loginView<Source: Plugin & PluginSignIn>(for source: Source) -> AnyView {
+        AnyView(PluginLoginView(plugin: source, save: saveAuthentication))
     }
 
     private func saveAuthentication() throws {

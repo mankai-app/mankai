@@ -9,23 +9,12 @@ import Foundation
 import GRDB
 import SwiftUI
 
-/// A plugin type's local icon, rendered with its type or instance color.
+/// The fallback icon shown for a plugin type or instance.
 enum PluginIcon {
     case system(String)
     case asset(String)
     case text(String)
     case folder(String)
-
-    @MainActor @ViewBuilder func view(color: Color) -> some View {
-        switch self { case .system(let name): Image(systemName: name) case .asset(let name):
-            Image(name).renderingMode(.original).resizable().scaledToFit()
-                .frame(width: 28, height: 28)
-            case .text(let text):
-                Text(verbatim: text).font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(.black)
-            case .folder(let label): LabeledFolderIcon(label: label, color: color)
-        }
-    }
 }
 
 enum PluginStyle {
@@ -259,11 +248,6 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
 
     class var defaultColor: Color { .gray }
 
-    /// The type's icon, available before an instance is configured.
-    class var iconView: AnyView {
-        AnyView(PluginIconView(defaultIcon: defaultIcon, color: defaultColor))
-    }
-
     var syncType: String? { type(of: self).syncType }
 
     /// Restores the saved instances owned by this plugin type.
@@ -282,16 +266,11 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
     /// Required by `PluginTypeCapability.urlDecoding`.
     class func decodeURL(_ url: String, sourceId: String? = nil) async -> Plugin? { nil }
 
-    /// Plugin-owned setup for sources that can be added manually.
-    class func addSourceView(onAdd: @escaping @MainActor (Plugin) -> Void) -> AnyView {
-        AnyView(EmptyView())
+    var underlyingPlugin: Plugin { self }
+
+    var interactiveSignIn: (any Plugin & PluginSignIn)? {
+        underlyingPlugin as? any Plugin & PluginSignIn
     }
-
-    var loginSource: (any PluginLoginSource)? { self as? any PluginLoginSource }
-
-    /// Optional credentials section for Source Info.
-    /// Call save after validating and staging the change.
-    func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? { nil }
 
     // MARK: - Metadata
 
@@ -315,11 +294,6 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
     var repository: String? { nil }
 
     var icon: String? { nil }
-
-    /// The custom icon when available, otherwise this plugin type's default.
-    var iconView: AnyView {
-        AnyView(PluginIconView(icon: icon, defaultIcon: type(of: self).defaultIcon, color: color))
-    }
 
     var color: Color { PluginStyle.color(for: id) }
 

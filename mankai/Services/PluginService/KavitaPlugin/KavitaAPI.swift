@@ -13,11 +13,11 @@ struct KavitaConnectionConfiguration: Sendable {
     let username: String
     let password: String
     let apiKey: String
-    let authMode: PluginAPIKeyAuthMode
+    let authMode: PasswordOrAPIKeyCredentials.Mode
 
     init(
         baseUrl: String, username: String, password: String, apiKey: String,
-        authMode: PluginAPIKeyAuthMode
+        authMode: PasswordOrAPIKeyCredentials.Mode
     ) throws {
         guard let url = URL.normalizedHTTPURL(baseUrl, ensuresTrailingSlash: true) else {
             throw MankaiErrorCode.pluginKavitaInvalidUrl.makeError()

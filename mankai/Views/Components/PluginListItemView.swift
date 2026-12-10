@@ -14,7 +14,7 @@ struct PluginListItemView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
-                plugin.iconView
+                PluginIconView(plugin: plugin)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(plugin.name ?? plugin.id)

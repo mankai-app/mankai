@@ -1,5 +1,5 @@
 //
-//  PluginLoginSource.swift
+//  PluginSignIn.swift
 //  mankai
 //
 //  Created by Travis XU on 10/12/2026.
@@ -7,7 +7,7 @@
 
 import Foundation
 
-enum PluginSignInMethod {
+enum PluginSignInPrompt {
     case password(useEmail: Bool)
     case browser(url: URL?)
 
@@ -20,7 +20,7 @@ enum PluginSignInMethod {
     }
 }
 
-@MainActor protocol PluginLoginSource {
+@MainActor protocol PluginSignIn {
     var authentication: AuthSettings? { get }
     var configuredIdentifier: String { get }
     var configuredPassword: String { get }
@@ -33,8 +33,8 @@ enum PluginSignInMethod {
     func logout(save: () throws -> Void) async throws
 }
 
-extension PluginLoginSource {
-    var signInMethod: PluginSignInMethod? {
+extension PluginSignIn {
+    var signInPrompt: PluginSignInPrompt? {
         guard let authentication else { return nil }
         if authentication.method.usesBrowser { return .browser(url: browserLoginURL) }
         return .password(useEmail: authentication.useEmail == true)
@@ -43,10 +43,10 @@ extension PluginLoginSource {
     func restoreAuthentication() async {}
 }
 
-extension PluginLoginSource where Self: Plugin {
+extension PluginSignIn where Self: Plugin {
     func showSignInNotification() {
         guard !Task.isCancelled, authentication != nil,
-            let installed = PluginService.shared.getPlugin(id)?.loginSource as? Self,
+            let installed = PluginService.shared.getPlugin(id)?.interactiveSignIn as? Self,
             installed === self
         else { return }
 

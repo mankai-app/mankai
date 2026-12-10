@@ -19,7 +19,7 @@ struct PluginInfoView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                plugin.iconView.scaleEffect(2).frame(width: 56, height: 56)
+                PluginIconView(plugin: plugin).scaleEffect(2).frame(width: 56, height: 56)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(plugin.name ?? plugin.id).font(.headline)

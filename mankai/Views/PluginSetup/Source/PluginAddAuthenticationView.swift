@@ -10,7 +10,7 @@ import SwiftUI
 struct AuthenticatingPluginSetupForm<Fields: View>: View {
     let title: LocalizedStringKey
     let canSubmit: Bool
-    let load: @MainActor () async throws -> any Plugin & PluginLoginSource
+    let load: @MainActor () async throws -> any Plugin & PluginSignIn
     let onAdd: @MainActor (Plugin) -> Void
     @ViewBuilder let fields: () -> Fields
 
@@ -48,12 +48,12 @@ extension View {
 
 struct AddedSourceAuthentication: Hashable {
     let id: String
-    let plugin: any PluginLoginSource
+    let plugin: any PluginSignIn
     let name: String
     let installed: Plugin
 
     @MainActor static func add(_ plugin: Plugin) throws -> Self? {
-        guard let source = plugin as? any PluginLoginSource, source.authentication != nil,
+        guard let source = plugin as? any PluginSignIn, source.authentication != nil,
             PluginService.shared.getPlugin(plugin.id) == nil
         else { return nil }
 
@@ -96,11 +96,11 @@ private struct PluginAddAuthenticationView: View {
         _password = State(initialValue: source.plugin.configuredPassword)
     }
 
-    private var plugin: any PluginLoginSource { source.plugin }
+    private var plugin: any PluginSignIn { source.plugin }
 
     private var canLogIn: Bool {
         !isAttemptingLogin
-            && plugin.signInMethod?.canSubmit(identifier: identifier, password: password) == true
+            && plugin.signInPrompt?.canSubmit(identifier: identifier, password: password) == true
     }
 
     var body: some View {
@@ -110,7 +110,7 @@ private struct PluginAddAuthenticationView: View {
         ) {
             Section {
                 PluginLoginFields(
-                    method: plugin.signInMethod, identifier: $identifier, password: $password)
+                    prompt: plugin.signInPrompt, identifier: $identifier, password: $password)
             } header: {
                 Text(source.name)
             }
@@ -126,7 +126,7 @@ private struct PluginAddAuthenticationView: View {
             isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
         ) {
             Button("tryAgain") {
-                if case .browser? = plugin.signInMethod { Task { await attemptLogin() } }
+                if case .browser? = plugin.signInPrompt { Task { await attemptLogin() } }
             }
             Button("addWithoutSigningIn", role: .destructive) { onComplete(true) }
             Button("dontAdd", role: .cancel) { cancelAddingSource() }

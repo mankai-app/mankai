@@ -89,30 +89,23 @@ struct PluginAuthenticationForm<Credentials: PluginAuthenticationCredentials, Fi
     }
 }
 
-struct PluginAPIKeyCredentials: PluginAuthenticationCredentials {
-    var authMode: PluginAPIKeyAuthMode = .password
-    var username = ""
-    var password = ""
-    var apiKey = ""
-
-    var selectedCredentials: Self {
-        switch authMode { case .password: Self(username: username, password: password) case .apiKey:
-            Self(authMode: .apiKey, apiKey: apiKey)
-        }
+extension PluginAuthenticationForm {
+    init<Source: PluginCredentialConfigurable>(
+        source: Source, save: @escaping @MainActor () throws -> Void,
+        credentialHint: @escaping @MainActor (Credentials) -> LocalizedStringKey? = { _ in nil },
+        @ViewBuilder fields: @escaping @MainActor (Binding<Credentials>) -> Fields
+    ) where Source.Credentials == Credentials {
+        self.init(
+            credentials: source.configuredCredentials, credentialHint: credentialHint,
+            submit: { _, _, credentials in
+                try await source.updateCredentials(credentials, save: save)
+            }, fields: fields)
     }
+}
 
+extension PasswordOrAPIKeyCredentials: PluginAuthenticationCredentials {
     mutating func autofill(from values: [String: String]) {
-        guard
-            values["username"] != nil || values["password"] != nil || values["apiKey"] != nil
-                || values["authMode"] != nil
-        else { return }
-
-        username = values["username"] ?? ""
-        password = values["password"] ?? ""
-        apiKey = values["apiKey"] ?? ""
-        authMode =
-            values["authMode"].flatMap(PluginAPIKeyAuthMode.init(rawValue:))
-            ?? .init(apiKey: apiKey)
+        if let credentials = Self.fromSetupLink(values) { self = credentials }
     }
 }
 
@@ -131,13 +124,13 @@ struct PluginPasswordFields: View {
     }
 }
 
-struct PluginAPIKeyFields: View {
-    @Binding var credentials: PluginAPIKeyCredentials
+struct PasswordOrAPIKeyFields: View {
+    @Binding var credentials: PasswordOrAPIKeyCredentials
 
     var body: some View {
         Picker("authenticationMode", selection: $credentials.authMode) {
-            Text("usernameAndPassword").tag(PluginAPIKeyAuthMode.password)
-            Text("apiKey").tag(PluginAPIKeyAuthMode.apiKey)
+            Text("usernameAndPassword").tag(PasswordOrAPIKeyCredentials.Mode.password)
+            Text("apiKey").tag(PasswordOrAPIKeyCredentials.Mode.apiKey)
         }
 
         switch credentials.authMode { case .password:

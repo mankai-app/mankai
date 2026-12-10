@@ -216,8 +216,6 @@ class CooldownWrapper: Plugin {
 
     override var icon: String? { plugin.icon }
 
-    override var iconView: AnyView { plugin.iconView }
-
     override var color: Color { plugin.color }
 
     override var homePage: String? { plugin.homePage }
@@ -238,11 +236,7 @@ class CooldownWrapper: Plugin {
 
     override func encodeURL() -> String { plugin.encodeURL() }
 
-    override var loginSource: (any PluginLoginSource)? { plugin.loginSource }
-
-    override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
-        plugin.authenticationView(save: save)
-    }
+    override var underlyingPlugin: Plugin { plugin.underlyingPlugin }
 
     // MARK: - Config Delegation
 

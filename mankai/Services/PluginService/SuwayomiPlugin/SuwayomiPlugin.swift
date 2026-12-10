@@ -9,7 +9,7 @@ import Foundation
 import GRDB
 import SwiftUI
 
-final class SuwayomiPlugin: Plugin, Configurable {
+final class SuwayomiPlugin: Plugin, Configurable, PluginCredentialConfigurable {
     private var model: SuwayomiPluginModel
     private var session: SuwayomiSession
 
@@ -75,42 +75,15 @@ final class SuwayomiPlugin: Plugin, Configurable {
 
     // MARK: - Authentication
 
-    override class func addSourceView(onAdd: @escaping @MainActor (Plugin) -> Void) -> AnyView {
-        AnyView(
-            PluginAuthenticationForm(
-                credentials: Credentials(),
-                setup: .init(
-                    title: "suwayomiServer", serverSection: "suwayomiServerSettings",
-                    serverHint: "suwayomiServerIdSyncHint"),
-                credentialHint: { _ in "suwayomiAuthenticationHint" },
-                submit: { baseURL, name, credentials in
-                    let credentials = try credentials.validated()
-                    let plugin = try SuwayomiPlugin(
-                        baseUrl: baseURL, name: name, username: credentials.username,
-                        password: credentials.password, authMode: credentials.mode.rawValue)
-                    try await plugin.validateConnection()
-                    try Task.checkCancellation()
-                    onAdd(plugin)
-                }
-            ) { AuthenticationFields(credentials: $0) })
+    var configuredCredentials: Credentials {
+        Credentials(
+            username: model.username, password: model.password, mode: session.configuration.authMode
+        )
     }
 
-    override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
-        AnyView(
-            PluginAuthenticationForm(
-                credentials: Credentials(
-                    username: model.username, password: model.password,
-                    mode: session.configuration.authMode),
-                credentialHint: { _ in "suwayomiAuthenticationHint" },
-                submit: { _, _, credentials in
-                    try await self.updateAuthentication(credentials, save: save)
-                }
-            ) { AuthenticationFields(credentials: $0) })
-    }
-
-    private func updateAuthentication(
-        _ credentials: Credentials, save: @MainActor () throws -> Void
-    ) async throws {
+    func updateCredentials(_ credentials: Credentials, save: @MainActor () throws -> Void)
+        async throws
+    {
         let credentials = try credentials.validated()
         let configuration = try SuwayomiConnectionConfiguration(
             baseUrl: model.baseUrl, username: credentials.username, password: credentials.password,
@@ -130,20 +103,10 @@ final class SuwayomiPlugin: Plugin, Configurable {
         session = candidate
     }
 
-    private struct Credentials: PluginAuthenticationCredentials {
+    struct Credentials: Sendable {
         var username = ""
         var password = ""
         var mode: SuwayomiConnectionConfiguration.AuthMode = .none
-
-        mutating func autofill(from values: [String: String]) {
-            if let username = values["username"] { self.username = username }
-            if let password = values["password"] { self.password = password }
-            if let value = values["authMode"],
-                let mode = SuwayomiConnectionConfiguration.AuthMode(rawValue: value)
-            {
-                self.mode = mode
-            }
-        }
 
         func validated() throws -> Self {
             if mode == .none { return Self() }
@@ -151,23 +114,6 @@ final class SuwayomiPlugin: Plugin, Configurable {
                 throw MankaiErrorCode.pluginSuwayomiInvalidCredentials.makeError()
             }
             return self
-        }
-    }
-
-    private struct AuthenticationFields: View {
-        @Binding var credentials: Credentials
-
-        var body: some View {
-            Picker("authenticationMode", selection: $credentials.mode) {
-                ForEach(SuwayomiConnectionConfiguration.AuthMode.allCases, id: \.self) {
-                    Text(LocalizedStringKey($0.rawValue)).tag($0)
-                }
-            }
-
-            if credentials.mode != .none {
-                PluginPasswordFields(
-                    username: $credentials.username, password: $credentials.password)
-            }
         }
     }
 

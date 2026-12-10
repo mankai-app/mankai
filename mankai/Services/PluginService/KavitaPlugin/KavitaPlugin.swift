@@ -9,7 +9,7 @@ import Foundation
 import GRDB
 import SwiftUI
 
-final class KavitaPlugin: Plugin, Configurable {
+final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
     private var model: KavitaPluginModel
     private var session: KavitaSession
 
@@ -43,7 +43,7 @@ final class KavitaPlugin: Plugin, Configurable {
 
     init(
         id: String? = nil, baseUrl: String, name: String = "", username: String = "",
-        password: String = "", apiKey: String = "", authMode: PluginAPIKeyAuthMode
+        password: String = "", apiKey: String = "", authMode: PasswordOrAPIKeyCredentials.Mode
     ) throws {
         let configuration = try KavitaConnectionConfiguration(
             baseUrl: baseUrl, username: username, password: password, apiKey: apiKey,
@@ -76,42 +76,14 @@ final class KavitaPlugin: Plugin, Configurable {
 
     // MARK: - Authentication
 
-    override class func addSourceView(onAdd: @escaping @MainActor (Plugin) -> Void) -> AnyView {
-        AnyView(
-            PluginAuthenticationForm(
-                credentials: PluginAPIKeyCredentials(),
-                setup: .init(
-                    title: "kavitaServer", serverSection: "kavitaServerSettings",
-                    serverHint: "kavitaServerIdSyncHint"),
-                credentialHint: { $0.authMode == .apiKey ? "kavitaAuthenticationHint" : nil },
-                submit: { baseURL, name, credentials in
-                    let credentials = credentials.selectedCredentials
-                    let plugin = try KavitaPlugin(
-                        baseUrl: baseURL, name: name, username: credentials.username,
-                        password: credentials.password, apiKey: credentials.apiKey,
-                        authMode: credentials.authMode)
-                    try await plugin.validateConnection()
-                    try Task.checkCancellation()
-                    onAdd(plugin)
-                }
-            ) { PluginAPIKeyFields(credentials: $0) })
+    var configuredCredentials: PasswordOrAPIKeyCredentials {
+        PasswordOrAPIKeyCredentials(
+            authMode: session.configuration.authMode, username: model.username,
+            password: model.password, apiKey: model.apiKey)
     }
 
-    override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
-        AnyView(
-            PluginAuthenticationForm(
-                credentials: PluginAPIKeyCredentials(
-                    authMode: session.configuration.authMode, username: model.username,
-                    password: model.password, apiKey: model.apiKey),
-                credentialHint: { $0.authMode == .apiKey ? "kavitaAuthenticationHint" : nil },
-                submit: { _, _, credentials in
-                    try await self.updateAuthentication(credentials, save: save)
-                }
-            ) { PluginAPIKeyFields(credentials: $0) })
-    }
-
-    private func updateAuthentication(
-        _ credentials: PluginAPIKeyCredentials, save: @MainActor () throws -> Void
+    func updateCredentials(
+        _ credentials: PasswordOrAPIKeyCredentials, save: @MainActor () throws -> Void
     ) async throws {
         let credentials = credentials.selectedCredentials
         let configuration = try KavitaConnectionConfiguration(
@@ -152,19 +124,16 @@ final class KavitaPlugin: Plugin, Configurable {
         guard let configuration = PluginURLConfiguration(url) else { return nil }
 
         let values = configuration.configValues
-        let apiKey = values["apiKey"] ?? ""
-        let authMode =
-            values["authMode"].flatMap(PluginAPIKeyAuthMode.init(rawValue:))
-            ?? .init(apiKey: apiKey)
+        let credentials = PasswordOrAPIKeyCredentials.fromSetupLink(values) ?? .init()
 
         return try? KavitaPlugin(
             id: sourceId, baseUrl: configuration.baseURL.absoluteString, name: values["name"] ?? "",
-            username: values["username"] ?? "", password: values["password"] ?? "", apiKey: apiKey,
-            authMode: authMode)
+            username: credentials.username, password: credentials.password,
+            apiKey: credentials.apiKey, authMode: credentials.authMode)
     }
 
     private static func fromDataModel(_ model: KavitaPluginModel) throws -> KavitaPlugin {
-        guard let authMode = PluginAPIKeyAuthMode(rawValue: model.authMode) else {
+        guard let authMode = PasswordOrAPIKeyCredentials.Mode(rawValue: model.authMode) else {
             throw MankaiErrorCode.pluginKavitaInvalidCredentials.makeError()
         }
 

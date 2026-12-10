@@ -8,9 +8,22 @@
 import SwiftUI
 
 struct PluginIconView: View {
-    var icon: String? = nil
-    let defaultIcon: PluginIcon
-    let color: Color
+    private let icon: String?
+    private let defaultIcon: PluginIcon
+    private let color: Color
+
+    init(type: Plugin.Type) {
+        icon = nil
+        defaultIcon = type.defaultIcon
+        color = type.defaultColor
+    }
+
+    init(plugin: Plugin) {
+        let source = plugin.underlyingPlugin
+        icon = source.icon
+        defaultIcon = type(of: source).defaultIcon
+        color = plugin.color
+    }
 
     private var iconURL: URL? {
         icon.flatMap { URL.normalizedHTTPURL($0, allowsQuery: true, allowsFragment: true) }
@@ -34,7 +47,17 @@ struct PluginIconView: View {
     }
 
     private var defaultIconView: some View {
-        defaultIcon.view(color: color).foregroundStyle(.white).frame(width: 28, height: 28)
-            .background(color)
+        fallbackImage.foregroundStyle(.white).frame(width: 28, height: 28).background(color)
+    }
+
+    @ViewBuilder private var fallbackImage: some View {
+        switch defaultIcon { case .system(let name): Image(systemName: name) case .asset(let name):
+            Image(name).renderingMode(.original).resizable().scaledToFit()
+                .frame(width: 28, height: 28)
+            case .text(let text):
+                Text(verbatim: text).font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(.black)
+            case .folder(let label): LabeledFolderIcon(label: label, color: color)
+        }
     }
 }

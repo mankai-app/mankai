@@ -26,7 +26,7 @@ enum ScriptType: String {
     case getImage
 }
 
-final class JsPlugin: Plugin, Configurable, PluginLoginSource {
+final class JsPlugin: Plugin, Configurable {
     override class var syncType: String? { "js" }
 
     override class var typeName: String? { String(localized: "js") }
@@ -35,10 +35,6 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
 
     override class var defaultColor: Color {
         Color(.sRGB, red: 0xEF / 255.0, green: 0xD8 / 255.0, blue: 0x1C / 255.0)
-    }
-
-    override class func addSourceView(onAdd: @escaping @MainActor (Plugin) -> Void) -> AnyView {
-        AnyView(JsPluginSetupView(onAdd: onAdd))
     }
 
     override class var typeCapabilities: [PluginTypeCapability] {
@@ -54,7 +50,7 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
     private var _authors: [String]
     private var _repository: String?
     private var _icon: String?
-    private var _homePage: String?
+    private(set) var _homePage: String?
     private var _availableGenres: [Genre]
     private var _availableCustomGenres: [String]
     private var _availableCustomSorts: [String]
@@ -128,17 +124,6 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
 
     private(set) var authentication: AuthSettings?
 
-    var configuredIdentifier: String { "" }
-    var configuredPassword: String { "" }
-
-    var browserLoginURL: URL? {
-        guard let authentication, authentication.method.usesBrowser else { return nil }
-        if authentication.method == .oauth { return try? authentication.oauthConfiguration().url }
-        guard let endpoint = authentication.url else { return nil }
-
-        return URL.normalizedHTTPURL(endpoint, allowsQuery: true, allowsFragment: true)
-    }
-
     // MARK: - Methods Scripts
 
     private var _scripts: [ScriptType: String]
@@ -151,7 +136,9 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         return runtime
     }
 
-    private func execute(_ script: ScriptType, _ arguments: [Any?] = []) async throws -> Any? {
+    func hasScript(_ script: ScriptType) -> Bool { _scripts[script] != nil }
+
+    func execute(_ script: ScriptType, _ arguments: [Any?] = []) async throws -> Any? {
         do {
             return try await getRuntime()
                 .execute(script, arguments: arguments, configs: configValues)
@@ -366,140 +353,6 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         try dbPool.write { db in try Self.deleteStoredPlugin(sourceId, in: db) }
     }
 
-    override func authenticationView(save: @escaping @MainActor () throws -> Void) -> AnyView? {
-        guard authentication != nil else { return nil }
-
-        return AnyView(PluginLoginView(plugin: self, save: save))
-    }
-
-    func loggedIn() async throws -> Bool {
-        Logger.jsPlugin.debug("Checking isLoggedIn for plugin: \(id)")
-        guard authentication != nil else { return false }
-        guard _scripts[.isLoggedIn] != nil else {
-            throw MankaiErrorCode.authInvalidResponse.makeError()
-        }
-
-        let result = try await execute(.isLoggedIn)
-
-        try Task.checkCancellation()
-        guard let isLoggedIn = result as? Bool else {
-            throw MankaiErrorCode.authInvalidResponse.makeError()
-        }
-
-        return isLoggedIn
-    }
-
-    func login(identifier: String, password: String, save: () throws -> Void) async throws {
-        Logger.jsPlugin.debug("Checking basic login for plugin: \(id)")
-        guard authentication?.method == .basic else { throw CancellationError() }
-        guard _scripts[.loginBasic] != nil else {
-            throw MankaiErrorCode.authInvalidResponse.makeError()
-        }
-
-        let identifier = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        let result = try await execute(.loginBasic, [identifier, password])
-
-        try Task.checkCancellation()
-        guard let accepted = result as? Bool else {
-            throw MankaiErrorCode.authInvalidResponse.makeError()
-        }
-        guard accepted else { throw MankaiErrorCode.authInvalidCredentials.makeError() }
-
-        try save()
-        NotificationService.shared.sourceDidSignIn(id)
-    }
-
-    func makeBrowserLogin(save: @escaping @MainActor () throws -> Void) throws -> BrowserLogin {
-        guard let authentication else { throw MankaiErrorCode.authInvalidUrl.makeError() }
-        if authentication.method == .oauth { return try oauthLogin(authentication, save: save) }
-        return try cookieLogin(save: save)
-    }
-
-    private func cookieLogin(save: @escaping @MainActor () throws -> Void) throws -> BrowserLogin {
-        guard let url = browserLoginURL else { throw MankaiErrorCode.authInvalidUrl.makeError() }
-
-        guard _scripts[.loginWeb] != nil else {
-            throw MankaiErrorCode.authInvalidResponse.makeError()
-        }
-
-        let homeURL = _homePage.flatMap {
-            URL.normalizedHTTPURL($0, allowsQuery: true, allowsFragment: true)
-        }
-        let login = CookieLogin(url: url, homeURL: homeURL)
-
-        return BrowserLogin(cookie: login, sourceName: name ?? id) { cookies in
-            Logger.jsPlugin.debug("Checking web login for plugin: \(self.id)")
-
-            let values = cookies.map { cookie -> [String: Any] in
-                var value: [String: Any] = [
-                    "name": cookie.name, "value": cookie.value, "domain": cookie.domain,
-                    "path": cookie.path, "secure": cookie.isSecure, "httpOnly": cookie.isHTTPOnly
-                ]
-                if let expires = cookie.expiresDate {
-                    value["expires"] = expires.timeIntervalSince1970
-                }
-                return value
-            }
-
-            let result = try await self.execute(.loginWeb, [values])
-
-            try Task.checkCancellation()
-            guard let accepted = result as? Bool else {
-                throw MankaiErrorCode.authInvalidResponse.makeError()
-            }
-            guard accepted else { return false }
-
-            try save()
-            NotificationService.shared.sourceDidSignIn(self.id)
-            self.objectWillChange.send()
-
-            return true
-        }
-    }
-
-    private func oauthLogin(_ settings: AuthSettings, save: @escaping @MainActor () throws -> Void)
-        throws -> BrowserLogin
-    {
-        guard _scripts[.loginOAuth] != nil else {
-            throw MankaiErrorCode.authInvalidResponse.makeError()
-        }
-
-        let oauth = try OAuthLogin(configuration: settings.oauthConfiguration())
-        return BrowserLogin(oauth: oauth, sourceName: name ?? id) { result in
-            guard self.authentication == settings else { throw CancellationError() }
-            let accepted = try await self.execute(
-                .loginOAuth, [result.callbackURL.absoluteString, result.token])
-
-            try Task.checkCancellation()
-            guard self.authentication == settings else { throw CancellationError() }
-            guard let accepted = accepted as? Bool else {
-                throw MankaiErrorCode.authInvalidResponse.makeError()
-            }
-            guard accepted else { throw MankaiErrorCode.authInvalidCredentials.makeError() }
-
-            try save()
-            NotificationService.shared.sourceDidSignIn(self.id)
-            self.objectWillChange.send()
-        }
-    }
-
-    func logout(save: () throws -> Void) async throws {
-        Logger.jsPlugin.debug("Logging out of plugin: \(id)")
-        guard authentication != nil, _scripts[.logout] != nil else {
-            throw MankaiErrorCode.authInvalidResponse.makeError()
-        }
-
-        _ = try await execute(.logout)
-
-        try Task.checkCancellation()
-
-        guard try await loggedIn() == false else {
-            throw MankaiErrorCode.authInvalidResponse.makeError()
-        }
-
-        try save()
-    }
-
     override func isOnline() async throws -> Bool {
         Logger.jsPlugin.debug("Checking isOnline for plugin: \(id)")
         let result = try await execute(.isOnline)
@@ -706,49 +559,5 @@ final class JsPlugin: Plugin, Configurable, PluginLoginSource {
         } else {
             Logger.jsPlugin.info("Plugin is up to date: \(id)")
         }
-    }
-}
-
-private struct JsPluginSetupView: View {
-    let onAdd: @MainActor (Plugin) -> Void
-
-    @State private var useJson = false
-    @State private var jsonInput = ""
-    @State private var urlInput = ""
-
-    var body: some View {
-        AuthenticatingPluginSetupForm(
-            title: "js", canSubmit: useJson ? !jsonInput.isEmpty : !urlInput.isEmpty,
-            load: loadPlugin, onAdd: onAdd
-        ) {
-            Section("jsPluginSettings") {
-                Toggle("useJson", isOn: $useJson)
-                if useJson {
-                    TextField("json", text: $jsonInput).textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                } else {
-                    TextField("pluginLink", text: $urlInput).keyboardType(.URL)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                }
-            }
-        }
-    }
-
-    private func loadPlugin() async throws -> any Plugin & PluginLoginSource {
-        let plugin: JsPlugin?
-        if useJson {
-            plugin = jsonInput.data(using: .utf8)
-                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-                .flatMap { JsPlugin.fromJson($0) }
-        } else {
-            plugin = await JsPlugin.fromUrl(urlInput)
-        }
-
-        try Task.checkCancellation()
-        guard let plugin else {
-            throw MankaiErrorCode.browseInvalidPlugin.makeError(
-                messageOverride: String(localized: "failedToParseSource"))
-        }
-        return plugin
     }
 }

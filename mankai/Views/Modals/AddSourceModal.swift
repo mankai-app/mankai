@@ -17,17 +17,29 @@ struct AddSourceModal: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("localSources") { sourceLink(ReadFsPlugin.self, title: "fs") }
+                Section("localSources") {
+                    sourceLink(ReadFsPlugin.self, title: "fs") {
+                        FolderPluginSetupView(onAdd: addPlugin)
+                    }
+                }
 
                 Section("remoteSources") {
-                    sourceLink(JsPlugin.self, title: "js")
-                    sourceLink(HttpPlugin.self, title: "mankaiCompatible")
+                    sourceLink(JsPlugin.self, title: "js") { JsPluginSetupView(onAdd: addPlugin) }
+                    sourceLink(HttpPlugin.self, title: "mankaiCompatible") {
+                        HttpPluginSetupView(onAdd: addPlugin)
+                    }
                 }
 
                 Section("integrations") {
-                    sourceLink(KomgaPlugin.self, title: "komgaServer")
-                    sourceLink(KavitaPlugin.self, title: "kavitaServer")
-                    sourceLink(SuwayomiPlugin.self, title: "suwayomiServer")
+                    sourceLink(KomgaPlugin.self, title: "komgaServer") {
+                        KomgaPluginViews.setup(onAdd: addPlugin)
+                    }
+                    sourceLink(KavitaPlugin.self, title: "kavitaServer") {
+                        KavitaPluginViews.setup(onAdd: addPlugin)
+                    }
+                    sourceLink(SuwayomiPlugin.self, title: "suwayomiServer") {
+                        SuwayomiPluginViews.setup(onAdd: addPlugin)
+                    }
                 }
             }
             .navigationBarTitleDisplayMode(.inline).navigationTitle("addSource")
@@ -58,12 +70,14 @@ struct AddSourceModal: View {
         }
     }
 
-    private func sourceLink(_ type: Plugin.Type, title: LocalizedStringKey) -> some View {
+    private func sourceLink<Destination: View>(
+        _ type: Plugin.Type, title: LocalizedStringKey, @ViewBuilder destination: () -> Destination
+    ) -> some View {
         NavigationLink {
-            type.addSourceView(onAdd: addPlugin)
+            destination()
         } label: {
             HStack(spacing: 12) {
-                type.iconView
+                PluginIconView(type: type)
                 Text(title)
             }
         }
