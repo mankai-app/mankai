@@ -717,7 +717,7 @@
 			repositoryURL = "https://github.com/reers/ReerCodable";
 			requirement = {
 				kind = upToNextMinorVersion;
-				minimumVersion = 1.8.0;
+				minimumVersion = 1.8.2;
 			};
 		};
 		E4957CDA304191BB001BC491 /* XCRemoteSwiftPackageReference "NFSKit" */ = {
