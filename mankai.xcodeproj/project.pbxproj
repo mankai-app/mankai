@@ -669,7 +669,7 @@
 			repositoryURL = "https://github.com/groue/GRDB.swift";
 			requirement = {
 				kind = upToNextMinorVersion;
-				minimumVersion = 7.12.0;
+				minimumVersion = 7.12.1;
 			};
 		};
 		E43513CF30B9C75500DA79C4 /* XCRemoteSwiftPackageReference "Unrar" */ = {
