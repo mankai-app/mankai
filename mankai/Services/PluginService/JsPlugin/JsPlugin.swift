@@ -123,6 +123,7 @@ final class JsPlugin: Plugin, Configurable {
     // MARK: - Authentication
 
     private(set) var authentication: AuthSettings?
+    var signInNotificationState: SignInNotificationState = .idle
 
     // MARK: - Methods Scripts
 
@@ -244,7 +245,9 @@ final class JsPlugin: Plugin, Configurable {
         let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: trimmed) else { return nil }
 
-        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+        guard let (data, _) = try? await CloudflareChallengeService.shared.data(from: url) else {
+            return nil
+        }
 
         guard let metadata = try? JsPluginModel.Metadata.decoded(from: data),
             let plugin = fromMetadata(metadata, sourceId: sourceId)

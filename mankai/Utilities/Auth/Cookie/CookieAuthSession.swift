@@ -72,7 +72,7 @@ import Foundation
     var isValid: Bool { login.accepts(cookie) }
 
     init(cookie: Cookie, login: CookieLogin) throws {
-        let configuration = URLSessionConfiguration.ephemeral
+        let configuration = CloudflareChallengeService.sessionConfiguration()
         guard login.accepts(cookie), let httpCookie = cookie.httpCookie,
             let cookieStorage = configuration.httpCookieStorage
         else { throw MankaiErrorCode.authWebLoginRequired.makeError() }

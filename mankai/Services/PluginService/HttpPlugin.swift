@@ -170,7 +170,9 @@ class HttpPlugin: Plugin {
     static func fromUrl(_ urlString: String, sourceId: String? = nil) async -> HttpPlugin? {
         guard let configuration = PluginURLConfiguration(urlString) else { return nil }
 
-        guard let (data, _) = try? await URLSession.shared.data(from: configuration.baseURL),
+        guard
+            let (data, _) = try? await CloudflareChallengeService.shared.data(
+                from: configuration.baseURL),
             let metadata = try? HttpPluginModel.Metadata.decoded(from: data),
             let plugin = fromMetadata(
                 baseUrl: configuration.baseURL.absoluteString, metadata: metadata)
@@ -268,7 +270,7 @@ class HttpPlugin: Plugin {
             guard let metaUrl = metaUrl else {
                 throw MankaiErrorCode.pluginHttpInvalidUrl.makeError()
             }
-            let (metaData, _) = try await URLSession.shared.data(from: metaUrl)
+            let (metaData, _) = try await CloudflareChallengeService.shared.data(from: metaUrl)
             let metadata = try HttpPluginModel.Metadata.decoded(from: metaData)
             _ = try metadata.authentication?.loginURL(serverURL: baseUrl)
 
@@ -424,7 +426,8 @@ class HttpPlugin: Plugin {
                     throw MankaiErrorCode.pluginHttpInvalidUrl.makeError()
                 }
 
-                let (data, response) = try await URLSession.shared.data(from: imageURL)
+                let (data, response) = try await CloudflareChallengeService.shared.data(
+                    from: imageURL)
                 if let response = response as? HTTPURLResponse,
                     !(200...299).contains(response.statusCode)
                 {

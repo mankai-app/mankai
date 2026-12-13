@@ -8,6 +8,8 @@
 import Foundation
 
 struct CookieLogin: Sendable {
+    static let cloudflareClearanceCookieName = "cf_clearance"
+
     private enum Scope: Sendable {
         case session(serverURL: URL, key: String)
         case script([URL])
@@ -28,6 +30,15 @@ struct CookieLogin: Sendable {
     init(url: URL, homeURL: URL?) {
         self.url = url
         scope = .script([url] + (homeURL.map { [$0] } ?? []))
+    }
+
+    private init(url: URL, scope: Scope) {
+        self.url = url
+        self.scope = scope
+    }
+
+    static func cloudflareChallenge(url: URL) -> Self {
+        Self(url: url, scope: .session(serverURL: url, key: cloudflareClearanceCookieName))
     }
 
     func accepts(_ cookie: CookieAuthSession.Cookie) -> Bool {

@@ -129,7 +129,7 @@ import WebKit
     }
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
-        try await bridge.session.data(for: request)
+        try await bridge.data(for: request)
     }
 
     private static func jsonString(_ value: Any) throws -> String {
@@ -206,7 +206,8 @@ import WebKit
     }
 
     let pluginID: String
-    let session = URLSession(configuration: .ephemeral)
+    private let session = URLSession(
+        configuration: CloudflareChallengeService.sessionConfiguration())
 
     private lazy var s2tConverter: OpenCC.ChineseConverter? = try? OpenCC.ChineseConverter(
         options: .traditionalize)
@@ -219,6 +220,10 @@ import WebKit
     }
 
     deinit { session.invalidateAndCancel() }
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        try await CloudflareChallengeService.shared.data(for: request, using: session)
+    }
 
     private func handleFetch(_ params: [String: Any]) async throws -> [String: Any] {
         let url = params["url"] as? String ?? "unknown"
@@ -243,7 +248,7 @@ import WebKit
 
         if let body = params["body"] as? String { request.httpBody = body.data(using: .utf8) }
 
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await data(for: request)
 
         guard let httpResponse = response as? HTTPURLResponse else {
             throw MankaiErrorCode.pluginJavascriptInvalidResponseType.makeError()

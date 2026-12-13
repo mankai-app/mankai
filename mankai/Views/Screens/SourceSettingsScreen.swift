@@ -36,6 +36,12 @@ struct SourceSettingsScreen: View {
                 title: String(localized: "sources"),
                 description: String(localized: "sourcesDescription"))
 
+            Section {
+                NavigationLink(value: SettingsTab.Destination.sourceVerification) {
+                    Label("sourceVerification", systemImage: "checkmark.shield.fill")
+                }
+            }
+
             ForEach(sortedPlugins) { plugin in
                 NavigationLink(value: SettingsTab.Destination.source(plugin.id)) {
                     PluginListItemView(plugin: plugin)

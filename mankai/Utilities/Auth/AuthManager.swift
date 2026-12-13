@@ -12,6 +12,7 @@ import Foundation
 
     private let saveSession: SaveSession
     private let onAuthenticationRequired: (@MainActor () -> Void)?
+    let handlesCloudflareChallenges: Bool
     private var _serverUrl: String?
     private(set) var session: (any AuthSession)?
     private(set) var sessionVersion = 0
@@ -32,10 +33,12 @@ import Foundation
 
     init(
         serverURL: String? = nil, session: (any AuthSession)? = nil,
+        handlesCloudflareChallenges: Bool = false,
         onAuthenticationRequired: (@MainActor () -> Void)? = nil, saveSession: @escaping SaveSession
     ) {
         _serverUrl = serverURL
         self.session = session
+        self.handlesCloudflareChallenges = handlesCloudflareChallenges
         self.onAuthenticationRequired = onAuthenticationRequired
         self.saveSession = saveSession
     }
@@ -189,11 +192,18 @@ import Foundation
     private func send(_ request: URLRequest, through transport: URLSession, version: Int)
         async throws -> (Data, HTTPURLResponse)
     {
-        let (data, response) = try await transport.data(for: request)
+        let (data, response) =
+            if handlesCloudflareChallenges {
+                try await CloudflareChallengeService.shared.data(for: request, using: transport)
+            } else { try await transport.data(for: request) }
         guard version == sessionVersion else { throw CancellationError() }
         guard let httpResponse = response as? HTTPURLResponse else {
             Logger.authManager.error("AuthManager invalid response type")
             throw MankaiErrorCode.authInvalidResponse.makeError()
+        }
+        if handlesCloudflareChallenges, CloudflareChallengeService.isChallenge(httpResponse) {
+            throw MankaiErrorCode.authRequestFailed.makeError(
+                additionalUserInfo: MankaiErrorUserInfoKey.httpResponseInfo(httpResponse))
         }
         return (data, httpResponse)
     }

@@ -12,6 +12,7 @@ struct SettingsTab: View {
         case sync(UUID? = nil)
         case sources
         case source(String)
+        case sourceVerification
     }
 
     @Binding var requestedDestination: Destination?
@@ -88,6 +89,7 @@ struct SettingsTab: View {
             .navigationDestination(for: Destination.self) { destination in
                 switch destination { case .sync(let requestID): SyncSettingsScreen().id(requestID)
                     case .sources: SourceSettingsScreen()
+                    case .sourceVerification: SourceVerificationScreen()
                     case .source(let id):
                         if let plugin = PluginService.shared.getPlugin(id) {
                             SourceInfoScreen(plugin: plugin)
@@ -106,10 +108,8 @@ struct SettingsTab: View {
         }
         .onChange(of: requestedDestination, initial: true) { _, destination in
             guard let destination else { return }
-            if case .source = destination {
-                path = [.sources, destination]
-            } else {
-                path = [destination]
+            switch destination { case .source, .sourceVerification: path = [.sources, destination]
+                case .sources, .sync: path = [destination]
             }
             requestedDestination = nil
         }

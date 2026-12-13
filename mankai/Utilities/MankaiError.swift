@@ -133,6 +133,7 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case authRequestFailed
     case authWebLoginRequired
     case authSignInRequired
+    case authDatabaseNotAvailable
 
     case browseInvalidPlugin
     case browseArchiveNoImagesFoundInArchive
@@ -314,6 +315,8 @@ enum MankaiErrorCode: CaseIterable, Hashable {
         .authRequestFailed: .init(domain: .auth, code: 12, messageKey: "httpRequestFailed"),
         .authWebLoginRequired: .init(domain: .auth, code: 13, messageKey: "webSignInRequired"),
         .authSignInRequired: .init(domain: .auth, code: 14, messageKey: "sourceSignInRequired"),
+        .authDatabaseNotAvailable: .init(
+            domain: .auth, code: 15, messageKey: "databaseNotAvailable"),
 
         .browseInvalidPlugin: .init(domain: .browse, code: 1, messageKey: "invalidShare"),
         .browseArchiveNoImagesFoundInArchive: .init(

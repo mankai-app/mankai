@@ -42,6 +42,7 @@ import GRDB
                 try ProgressModel.createTable(db)
                 try SyncQueueModel.createTable(db)
                 try ImageCacheModel.createTable(db)
+                try CloudflareClearanceCookieModel.createTable(db)
 
                 let hasImageProcessorTable = try db.tableExists(
                     ImageProcessorModel.databaseTableName)

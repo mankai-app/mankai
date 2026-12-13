@@ -158,10 +158,10 @@ struct OAuthLogin: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.httpBody = Data(body.utf8)
 
-        let session = URLSession(
-            configuration: .ephemeral, delegate: TokenExchangeDelegate(), delegateQueue: nil)
+        let session = URLSession(configuration: CloudflareChallengeService.sessionConfiguration())
         defer { session.finishTasksAndInvalidate() }
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await CloudflareChallengeService.shared.data(
+            for: request, using: session, followsRedirects: false)
         guard let response = response as? HTTPURLResponse else {
             throw MankaiErrorCode.authInvalidResponse.makeError()
         }
@@ -190,12 +190,4 @@ struct OAuthLogin: Sendable {
         data.base64EncodedString().replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
-}
-
-private final class TokenExchangeDelegate: NSObject, URLSessionTaskDelegate, Sendable {
-    func urlSession(
-        _ session: URLSession, task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
-        completionHandler: @escaping @Sendable (URLRequest?) -> Void
-    ) { completionHandler(nil) }
 }

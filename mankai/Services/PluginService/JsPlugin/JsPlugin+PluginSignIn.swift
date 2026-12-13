@@ -50,7 +50,7 @@ extension JsPlugin: PluginSignIn {
         guard accepted else { throw MankaiErrorCode.authInvalidCredentials.makeError() }
 
         try save()
-        NotificationService.shared.sourceDidSignIn(id)
+        clearSignInNotification()
     }
 
     func makeBrowserLogin(save: @escaping @MainActor () throws -> Void) throws -> BrowserLogin {
@@ -109,7 +109,7 @@ extension JsPlugin: PluginSignIn {
             guard accepted else { return false }
 
             try save()
-            NotificationService.shared.sourceDidSignIn(self.id)
+            self.clearSignInNotification()
             self.objectWillChange.send()
 
             return true
@@ -135,7 +135,7 @@ extension JsPlugin: PluginSignIn {
             guard accepted else { throw MankaiErrorCode.authInvalidCredentials.makeError() }
 
             try save()
-            NotificationService.shared.sourceDidSignIn(self.id)
+            self.clearSignInNotification()
             self.objectWillChange.send()
         }
     }

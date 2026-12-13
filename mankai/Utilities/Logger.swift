@@ -23,6 +23,7 @@ enum LogCategory: String {
     case pdfExporter = "PdfExporter"
     case browseService = "BrowseService"
     case imageProcessingService = "ImageProcessingService"
+    case cloudflareChallengeService = "CloudflareChallengeService"
 
     // UI
     case ui = "UI"
@@ -192,6 +193,7 @@ extension Logger {
     static let pdfExporter = Logger(category: .pdfExporter)
     static let browseService = Logger(category: .browseService)
     static let imageProcessingService = Logger(category: .imageProcessingService)
+    static let cloudflareChallengeService = Logger(category: .cloudflareChallengeService)
 
     // UI
     static let ui = Logger(category: .ui)

@@ -15,6 +15,7 @@ import SwiftUI
         Exporter.clearTemporaryFiles()
 
         _ = DbService.shared.appDb
+        _ = CloudflareChallengeService.shared
 
         Task {
             do { try await DownloadService.shared.start() } catch {

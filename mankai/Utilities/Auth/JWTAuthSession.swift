@@ -21,13 +21,15 @@ import Foundation
 
     let credentials: Credentials
     private(set) var tokens: Tokens
+    private let handlesCloudflareChallenges: Bool
     private var refreshTask: Task<Void, Error>?
 
     var transport: URLSession { .shared }
 
-    init(credentials: Credentials, tokens: Tokens) {
+    init(credentials: Credentials, tokens: Tokens, handlesCloudflareChallenges: Bool = false) {
         self.credentials = credentials
         self.tokens = tokens
+        self.handlesCloudflareChallenges = handlesCloudflareChallenges
     }
 
     convenience init?(defaults: UserDefaults, id: String) {
@@ -51,7 +53,9 @@ import Foundation
 
     static func signIn(_ credentials: Credentials, using manager: AuthManager) async throws {
         let version = manager.sessionVersion
-        let session = try await signIn(credentials, serverURL: manager.serverUrl)
+        let session = try await signIn(
+            credentials, serverURL: manager.serverUrl,
+            handlesCloudflareChallenges: manager.handlesCloudflareChallenges)
         guard version == manager.sessionVersion else {
             if (manager.session as? JWTAuthSession)?.credentials == credentials { return }
             throw CancellationError()
@@ -59,16 +63,20 @@ import Foundation
         manager.setSession(session)
     }
 
-    static func signIn(_ credentials: Credentials, serverURL: String?) async throws
-        -> JWTAuthSession
-    {
+    static func signIn(
+        _ credentials: Credentials, serverURL: String?, handlesCloudflareChallenges: Bool = false
+    ) async throws -> JWTAuthSession {
         guard let serverURL, !credentials.identifier.isEmpty, !credentials.password.isEmpty else {
             throw MankaiErrorCode.authMissingCredentialsOrServerUrl.makeError()
         }
 
-        let tokens = try await fetchTokens(credentials, serverURL: serverURL)
+        let tokens = try await fetchTokens(
+            credentials, serverURL: serverURL,
+            handlesCloudflareChallenges: handlesCloudflareChallenges)
         try Task.checkCancellation()
-        return JWTAuthSession(credentials: credentials, tokens: tokens)
+        return JWTAuthSession(
+            credentials: credentials, tokens: tokens,
+            handlesCloudflareChallenges: handlesCloudflareChallenges)
     }
 
     func prepare(_ request: inout URLRequest) -> String {
@@ -99,7 +107,8 @@ import Foundation
             defer { self.refreshTask = nil }
             do {
                 let renewed = try await Self.renew(
-                    self.tokens.refresh, credentials: self.credentials, serverURL: serverURL)
+                    self.tokens.refresh, credentials: self.credentials, serverURL: serverURL,
+                    handlesCloudflareChallenges: self.handlesCloudflareChallenges)
                 try Task.checkCancellation()
                 self.tokens = renewed
                 onChange(.updated)
@@ -114,15 +123,16 @@ import Foundation
 
     func cancel() { refreshTask?.cancel() }
 
-    private static func fetchTokens(_ credentials: Credentials, serverURL: String) async throws
-        -> Tokens
-    {
+    private static func fetchTokens(
+        _ credentials: Credentials, serverURL: String, handlesCloudflareChallenges: Bool
+    ) async throws -> Tokens {
         let url = try credentials.settings.loginURL(serverURL: serverURL)
         let body = [
             credentials.settings.identifierKey: credentials.identifier,
             "password": credentials.password
         ]
-        let (data, response) = try await post(to: url, body: body)
+        let (data, response) = try await post(
+            to: url, body: body, handlesCloudflareChallenges: handlesCloudflareChallenges)
 
         if response.statusCode == 401 || response.statusCode == 403 {
             throw MankaiErrorCode.authInvalidCredentials.makeError(
@@ -139,32 +149,41 @@ import Foundation
             throw MankaiErrorCode.authNoRefreshTokenInResponse.makeError()
         }
 
-        return try await refreshTokens(using: refreshToken, serverURL: serverURL)
+        return try await refreshTokens(
+            using: refreshToken, serverURL: serverURL,
+            handlesCloudflareChallenges: handlesCloudflareChallenges)
     }
 
-    private static func renew(_ refreshToken: String, credentials: Credentials, serverURL: String)
-        async throws -> Tokens
-    {
-        do { return try await refreshTokens(using: refreshToken, serverURL: serverURL) } catch let
-            error where MankaiErrorCode.authRefreshFailed.matches(error)
-        {
+    private static func renew(
+        _ refreshToken: String, credentials: Credentials, serverURL: String,
+        handlesCloudflareChallenges: Bool
+    ) async throws -> Tokens {
+        do {
+            return try await refreshTokens(
+                using: refreshToken, serverURL: serverURL,
+                handlesCloudflareChallenges: handlesCloudflareChallenges)
+        } catch let error where MankaiErrorCode.authRefreshFailed.matches(error) {
             let status = (error as NSError).userInfo[MankaiErrorUserInfoKey.httpStatusCode] as? Int
 
             guard status == 401 || status == 403 else { throw error }
 
-            return try await fetchTokens(credentials, serverURL: serverURL)
+            return try await fetchTokens(
+                credentials, serverURL: serverURL,
+                handlesCloudflareChallenges: handlesCloudflareChallenges)
         }
     }
 
-    private static func refreshTokens(using refreshToken: String, serverURL: String) async throws
-        -> Tokens
-    {
+    private static func refreshTokens(
+        using refreshToken: String, serverURL: String, handlesCloudflareChallenges: Bool
+    ) async throws -> Tokens {
         guard let base = URL.normalizedHTTPURL(serverURL, ensuresTrailingSlash: true) else {
             throw MankaiErrorCode.authInvalidServerUrl.makeError()
         }
 
         let url = base.appendingPathComponent("auth").appendingPathComponent("refresh")
-        let (data, response) = try await post(to: url, body: ["refreshToken": refreshToken])
+        let (data, response) = try await post(
+            to: url, body: ["refreshToken": refreshToken],
+            handlesCloudflareChallenges: handlesCloudflareChallenges)
 
         guard response.statusCode == 200 else {
             throw MankaiErrorCode.authRefreshFailed.makeError(
@@ -193,19 +212,26 @@ import Foundation
         return result
     }
 
-    private static func post(to url: URL, body: [String: String]) async throws -> (
-        Data, HTTPURLResponse
-    ) {
+    private static func post(to url: URL, body: [String: String], handlesCloudflareChallenges: Bool)
+        async throws -> (Data, HTTPURLResponse)
+    {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.httpShouldHandleCookies = false
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) =
+            if handlesCloudflareChallenges {
+                try await CloudflareChallengeService.shared.data(for: request)
+            } else { try await URLSession.shared.data(for: request) }
 
         guard let response = response as? HTTPURLResponse else {
             throw MankaiErrorCode.authInvalidResponse.makeError()
+        }
+        if handlesCloudflareChallenges, CloudflareChallengeService.isChallenge(response) {
+            throw MankaiErrorCode.authRequestFailed.makeError(
+                additionalUserInfo: MankaiErrorUserInfoKey.httpResponseInfo(response))
         }
 
         return (data, response)

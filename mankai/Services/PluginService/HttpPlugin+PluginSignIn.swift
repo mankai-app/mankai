@@ -12,6 +12,11 @@ import GRDB
 extension HttpPlugin: PluginSignIn {
     var authentication: AuthSettings? { loginState.authentication }
 
+    var signInNotificationState: SignInNotificationState {
+        get { loginState.notification }
+        set { loginState.notification = newValue }
+    }
+
     var configuredIdentifier: String {
         loginState.configValues.first { $0.key == authentication?.identifierKey }?.value as? String
             ?? ""
@@ -39,7 +44,8 @@ extension HttpPlugin: PluginSignIn {
             identifier: identifier.trimmingCharacters(in: .whitespacesAndNewlines),
             password: password, settings: authentication)
 
-        let session = try await JWTAuthSession.signIn(credentials, serverURL: baseUrl)
+        let session = try await JWTAuthSession.signIn(
+            credentials, serverURL: baseUrl, handlesCloudflareChallenges: true)
         try saveAuthentication(
             session,
             configValues: [
@@ -127,7 +133,7 @@ extension HttpPlugin: PluginSignIn {
 
         if let session {
             manager.setSession(session)
-            NotificationService.shared.sourceDidSignIn(id)
+            clearSignInNotification()
         } else {
             cancelSetup()
             manager.clearAuthentication()
@@ -140,6 +146,7 @@ extension HttpPlugin {
         fileprivate var authentication: AuthSettings?
         fileprivate var configValues: [ConfigValue] = []
         fileprivate var persistedSession: SavedSession?
+        fileprivate var notification: SignInNotificationState = .idle
 
         init(authentication: AuthSettings?) { self.authentication = authentication }
     }
@@ -174,7 +181,7 @@ extension HttpPlugin {
 
     func makeAuthManager() -> AuthManager {
         AuthManager(
-            serverURL: baseUrl, session: restoreSession(),
+            serverURL: baseUrl, session: restoreSession(), handlesCloudflareChallenges: true,
             onAuthenticationRequired: { [weak self] in self?.showSignInNotification() }
         ) { [weak self] session, _ in
             guard let self else { return }
@@ -195,7 +202,7 @@ extension HttpPlugin {
 
             if (authManager.session as? JWTAuthSession)?.credentials != credentials {
                 try await JWTAuthSession.signIn(credentials, using: authManager)
-                NotificationService.shared.sourceDidSignIn(id)
+                clearSignInNotification()
             }
             case .web:
                 guard (authManager.session as? CookieAuthSession)?.isValid == true else {
@@ -267,7 +274,8 @@ extension HttpPlugin {
             guard let credentials = configuredCredentials, !credentials.identifier.isEmpty,
                 !credentials.password.isEmpty
             else { return nil }
-            return JWTAuthSession(credentials: credentials, tokens: tokens)
+            return JWTAuthSession(
+                credentials: credentials, tokens: tokens, handlesCloudflareChallenges: true)
             case .cookie(let cookie):
                 return try? CookieAuthSession(cookie: cookie, login: makeCookieLogin())
             case .oauth(let token): return OAuthAuthSession(token: token)

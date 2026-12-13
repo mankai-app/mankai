@@ -9,18 +9,16 @@ import SwiftUI
 
 struct NotificationView: View {
     let notification: AppNotification
-    let onDismiss: () -> Void
+    let dismiss: @MainActor (NotificationService.DismissalReason) -> Void
 
-    @Environment(\.openSettingsDestination) private var openSettingsDestination
-    @Environment(\.presentWebLogin) private var presentWebLogin
+    @Environment(\.self) private var environment
     @State private var dragOffset: CGFloat = 0
 
     var body: some View {
         HStack(spacing: 0) {
-            if let sourceID = notification.sourceSignInID {
+            if let onTap = notification.onTap {
                 Button {
-                    onDismiss()
-                    signIn(to: sourceID)
+                    onTap(environment) { dismiss(.automatic) }
                 } label: {
                     message
                 }
@@ -30,7 +28,7 @@ struct NotificationView: View {
             }
 
             Button {
-                onDismiss()
+                dismiss(.manual)
             } label: {
                 Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     .font(.system(size: 18)).padding(.horizontal, 16).padding(.vertical, 12)
@@ -47,11 +45,7 @@ struct NotificationView: View {
                 }
                 .onEnded { gesture in
                     if gesture.translation.height > 50 {
-                        withAnimation(.easeOut(duration: 0.3)) { dragOffset = 300 }
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(300))
-                            onDismiss()
-                        }
+                        dismiss(.manual)
                     } else {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                             dragOffset = 0
@@ -69,25 +63,6 @@ struct NotificationView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.leading, 16).padding(.vertical, 12).contentShape(Rectangle())
-    }
-
-    private func signIn(to id: String) {
-        guard let plugin = PluginService.shared.getPlugin(id),
-            let source = plugin.interactiveSignIn, let prompt = source.signInPrompt
-        else { return }
-
-        switch prompt { case .password: openSettingsDestination(.source(id)) case .browser:
-            do {
-                let login = try source.makeBrowserLogin {
-                    guard PluginService.shared.getPlugin(id) === plugin else {
-                        throw MankaiErrorCode.browseInvalidPlugin.makeError()
-                    }
-                    try PluginService.shared.savePlugin(plugin)
-                    (plugin as? CacheWrapper)?.clearAllCache()
-                }
-                presentWebLogin(.init(login: login))
-            } catch { NotificationService.shared.showError(error.localizedDescription) }
-        }
     }
 
     private var iconName: String {
@@ -128,9 +103,9 @@ struct NotificationContainerView: View {
     var body: some View {
         VStack(spacing: 8) {
             ForEach(notificationService.notifications) { notification in
-                NotificationView(notification: notification) {
+                NotificationView(notification: notification) { reason in
                     withAnimation(.easeOut(duration: 0.3)) {
-                        notificationService.dismiss(notification.id)
+                        notificationService.dismiss(notification.id, reason: reason)
                     }
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -138,6 +113,7 @@ struct NotificationContainerView: View {
         }
         .frame(maxWidth: .infinity, alignment: .bottom).padding(.bottom)
         .animation(
-            .spring(response: 0.3, dampingFraction: 0.8), value: notificationService.notifications)
+            .spring(response: 0.3, dampingFraction: 0.8),
+            value: notificationService.notifications.map(\.id))
     }
 }

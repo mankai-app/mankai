@@ -10,6 +10,7 @@ import Foundation
 struct BrowserLogin: Identifiable {
     enum Capture {
         case cookie(CookieLogin, @MainActor ([HTTPCookie]) async throws -> Bool)
+        case challenge(CookieLogin, @MainActor ([HTTPCookie], String) async throws -> Bool)
         case oauth(OAuthLogin, @MainActor (OAuthLogin.Result) async throws -> Void)
     }
 
@@ -23,6 +24,14 @@ struct BrowserLogin: Identifiable {
     ) {
         self.sourceName = sourceName
         capture = .cookie(cookie, complete)
+    }
+
+    init(
+        challenge: CookieLogin, sourceName: String,
+        complete: @escaping @MainActor ([HTTPCookie], String) async throws -> Bool
+    ) {
+        self.sourceName = sourceName
+        capture = .challenge(challenge, complete)
     }
 
     init(
