@@ -30,8 +30,11 @@ enum ComicArchiveSupport {
         return imageExtensions.contains(ext)
     }
 
-    static func detailedManga(info: ComicInfo?, coverPath: String?) -> DetailedManga {
+    static func detailedManga(info: ComicInfo?, coverPath: String, imagePaths: [String]) throws
+        -> DetailedManga
+    {
         var manga = DetailedManga()
+        var chapterTitle: String?
 
         if let info {
             let series = info.series?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -44,7 +47,7 @@ enum ComicArchiveSupport {
             }
 
             // Chapter title: the issue Title, or the manga title if absent.
-            let chapterTitle: String? = (titleField?.isEmpty == false) ? titleField : manga.title
+            chapterTitle = (titleField?.isEmpty == false) ? titleField : manga.title
 
             let summary = info.summary?.trimmingCharacters(in: .whitespacesAndNewlines)
             manga.description = (summary?.isEmpty == false) ? summary : nil
@@ -56,7 +59,7 @@ enum ComicArchiveSupport {
             ]
             var authors: [String] = []
             for field in creditFields {
-                guard let field, !field.isEmpty else { continue }
+                guard let field else { continue }
                 authors.append(
                     contentsOf: field.split(separator: ",")
                         .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -73,16 +76,12 @@ enum ComicArchiveSupport {
                     default: break
                 }
             }
-
-            let chapter = Chapter(id: "0", title: chapterTitle)
-            manga.chapters = [ChapterGroup(title: "volume", chapters: [chapter])]
-            manga.latestChapter = chapter
-        } else {
-            let chapter = Chapter(id: "0", title: nil)
-            manga.chapters = [ChapterGroup(title: "volume", chapters: [chapter])]
-            manga.latestChapter = chapter
         }
 
+        let chapter = Chapter(id: "0", title: chapterTitle)
+        manga.chapters = [ChapterGroup(title: "volume", chapters: [chapter])]
+        manga.latestChapter = chapter
+        manga.meta = try ParserChapterMetadata(chapterId: chapter.id, pages: imagePaths).encoded()
         manga.cover = coverPath
         return manga
     }

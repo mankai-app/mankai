@@ -957,34 +957,6 @@
         }
       }
     },
-    "appIconUnavailable" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alternate app icons aren't available on this device."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデバイスでは別のアプリアイコンを使用できません。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此设备不支持备用 App 图标。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此裝置無法使用其他 App 圖示。"
-          }
-        }
-      }
-    },
     "appIconUpdateFailed" : {
       "localizations" : {
         "en" : {
@@ -5626,34 +5598,6 @@
         }
       }
     },
-    "exportNoFilesCreated" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The exporter did not create any files."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エクスポーターがファイルを作成しませんでした。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导出器未生成任何文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯出器未產生任何檔案。"
-          }
-        }
-      }
-    },
     "exportPdfOneFilePerChapter" : {
       "localizations" : {
         "en" : {
@@ -9104,34 +9048,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圖片處理器設定無效。"
-          }
-        }
-      }
-    },
-    "invalidImageProcessorOrder" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invalid image processor order."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "画像処理の順序が無効です。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "图像处理顺序无效。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "圖片處理順序無效。"
           }
         }
       }

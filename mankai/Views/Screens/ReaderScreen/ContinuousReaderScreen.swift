@@ -13,11 +13,9 @@ private let CONTINUOUS_LOADING_IMAGE_TAG = 1
 private let CONTINUOUS_ERROR_IMAGE_TAG = 2
 
 private struct ContinuousGroup: Equatable {
-    let urls: [String]
+    let pages: ReaderGroup
     var y: CGFloat = 0
     var height: CGFloat = 0
-
-    func contains(_ url: String) -> Bool { urls.contains(url) }
 }
 
 final class ContinuousReaderViewController: UIViewController, UIScrollViewDelegate {
@@ -161,7 +159,7 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
         guard force || renderedRevision != renderState.revision else { return }
         renderedRevision = renderState.revision
         renderedChapterID = renderState.chapterID
-        groups = renderState.groups.map { ContinuousGroup(urls: $0.urls) }
+        groups = renderState.groups.map { ContinuousGroup(pages: $0) }
 
         let activeURLs = Set(renderState.urls)
         let staleURLs = imageViews.keys.filter { !activeURLs.contains($0) }
@@ -290,8 +288,8 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
         }
 
         currentGroupIndex = closestIndex
-        guard let firstURL = groups[closestIndex].urls.first,
-            let page = renderState.urls.firstIndex(of: firstURL), page != currentPage
+        guard let page = renderState.urls.firstIndex(of: groups[closestIndex].pages.firstURL),
+            page != currentPage
         else { return }
 
         currentPage = page
@@ -450,13 +448,12 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
         var currentY: CGFloat = 0
 
         for index in groups.indices {
-            let groupURLs = groups[index].urls
-            guard let firstURL = groupURLs.first else { continue }
+            let pages = groups[index].pages
+            let groupURLs = pages.urls
             let isSinglePortrait =
-                configuration.defaultGroupSize != 1 && groupURLs.count == 1
-                && ratios[firstURL, default: mode] < 1
-            let effectiveWidth =
-                isSinglePortrait ? width / CGFloat(configuration.defaultGroupSize) : width
+                configuration.prefersTwoPageGroups && groupURLs.count == 1
+                && ratios[pages.firstURL, default: mode] < 1
+            let effectiveWidth = isSinglePortrait ? width / 2 : width
             let ratioSum = groupURLs.reduce(CGFloat(0)) { result, url in
                 result + ratios[url, default: mode]
             }
@@ -524,7 +521,7 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
         guard let command = pendingNavigationCommand,
             command.generation != lastAppliedNavigationGeneration,
             let targetPage = renderState.urls.firstIndex(of: command.targetURL),
-            let groupIndex = groups.firstIndex(where: { $0.contains(command.targetURL) })
+            let groupIndex = groups.firstIndex(where: { $0.pages.contains(command.targetURL) })
         else { return }
 
         let group = groups[groupIndex]

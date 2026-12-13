@@ -133,7 +133,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
     private var usesNativeDoublePage: Bool {
         configuration.pageTransition == .pageCurl
             && configuration.navigationOrientation == .horizontal
-            && (configuration.defaultGroupSize == 2
+            && (configuration.prefersTwoPageGroups
                 || renderState.groups.contains(where: { $0.urls.count == 2 }))
     }
 
@@ -197,7 +197,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
             self.configuration.navigationOrientation != configuration.navigationOrientation
             || self.configuration.readingDirection != configuration.readingDirection
             || self.configuration.pageTransition != configuration.pageTransition
-            || self.configuration.defaultGroupSize != configuration.defaultGroupSize
+            || self.configuration.prefersTwoPageGroups != configuration.prefersTwoPageGroups
 
         renderState = state
         self.configuration = configuration
@@ -665,8 +665,8 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
 
         guard let page = visibleController as? PageContentViewController,
             renderState.groups.indices.contains(page.pageIndex),
-            let firstURL = renderState.groups[page.pageIndex].urls.first,
-            let rawPage = renderState.urls.firstIndex(of: firstURL)
+            let rawPage = renderState.urls.firstIndex(
+                of: renderState.groups[page.pageIndex].firstURL)
         else { return }
 
         currentGroup = page.pageIndex

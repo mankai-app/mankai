@@ -8,6 +8,7 @@
 import Foundation
 
 typealias ExportProgressHandler = @Sendable (Double) async -> Void
+typealias DownloadedExportChapter = (chapter: Chapter, pages: [String])
 
 enum Exporter: String, CaseIterable, Identifiable, Sendable {
     case mma
@@ -25,24 +26,52 @@ enum Exporter: String, CaseIterable, Identifiable, Sendable {
     }
 
     static func clearTemporaryFiles() {
-        do { try FileUtilities.clearDirectoryIfPresent(at: temporaryDirectory) } catch {
+        do { try FileUtilities.removeIfPresent(at: temporaryDirectory) } catch {
             Logger.general.error("Failed to clear temporary export files", error: error)
         }
     }
 
     /// Returns all completed files produced by the selected exporter.
-    func export(
+    @MainActor func export(
         manga: DetailedManga, downloadMangaId: String, chapters: ChapterGroups,
         progress: @escaping ExportProgressHandler
     ) async throws -> [URL] {
+        try Task.checkCancellation()
+        await progress(0)
+
+        let selectedChapters = chapters.flatMap(\.chapters)
+        guard !selectedChapters.isEmpty else {
+            throw MankaiErrorCode.exportNoChaptersSelected.makeError()
+        }
+        let selectedIds = Set(selectedChapters.map(\.id))
+
+        let plugin = DownloadPlugin.shared
+        let downloadedManga = try await plugin.getDetailedManga(downloadMangaId)
+        try Task.checkCancellation()
+        guard downloadedManga.id == manga.id else {
+            throw MankaiErrorCode.pluginDownloadMangaNotFound.makeError()
+        }
+        let downloadedChapterIds = Set(
+            downloadedManga.chapters.flatMap(\.chapters).filter { $0.locked != true }.map(\.id))
+        guard selectedIds.isSubset(of: downloadedChapterIds) else {
+            throw MankaiErrorCode.exportChaptersNotDownloaded.makeError()
+        }
+
+        var downloadedChapters: [DownloadedExportChapter] = []
+        for chapter in selectedChapters {
+            try Task.checkCancellation()
+            let pages = try await plugin.getChapter(manga: downloadedManga, chapter: chapter)
+            downloadedChapters.append((chapter, pages))
+        }
+        try Task.checkCancellation()
+
         switch self { case .mma:
             return try await MmaExporter.shared.export(
-                manga: manga, downloadMangaId: downloadMangaId, chapters: chapters,
-                progress: progress)
+                manga: manga, chapters: chapters, downloadedManga: downloadedManga,
+                downloadedChapters: downloadedChapters, progress: progress)
             case .pdf:
                 return try await PdfExporter.shared.export(
-                    manga: manga, downloadMangaId: downloadMangaId, chapters: chapters,
-                    progress: progress)
+                    manga: manga, chapters: downloadedChapters, progress: progress)
         }
     }
 }

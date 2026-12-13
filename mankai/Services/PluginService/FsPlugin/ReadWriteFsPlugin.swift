@@ -104,9 +104,7 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
         let fileManager = FileManager.default
         let mangaDir = url.appendingPathComponent(mangaId)
 
-        if fileManager.fileExists(atPath: mangaDir.path) {
-            try? fileManager.removeItem(at: mangaDir)
-        }
+        try? fileManager.removeItem(at: mangaDir)
 
         objectWillChange.send()
     }
@@ -125,9 +123,7 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
         let coverFileName = "cover.\(imageInfo.format)"
         let coverId = "cover-\(mangaId)"
 
-        if !fileManager.fileExists(atPath: mangaCoverDir.path) {
-            try fileManager.createDirectory(at: mangaCoverDir, withIntermediateDirectories: true)
-        }
+        try fileManager.createDirectory(at: mangaCoverDir, withIntermediateDirectories: true)
 
         let coverPath = mangaCoverDir.appendingPathComponent(coverFileName)
         let relativeCoverPath = "\(mangaId)/\(coverFileName)"
@@ -136,9 +132,7 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
 
         if let existingCover = existingCover {
             let oldCoverPath = url.appendingPathComponent(existingCover.path)
-            if fileManager.fileExists(atPath: oldCoverPath.path) {
-                try fileManager.removeItem(at: oldCoverPath)
-            }
+            try FileUtilities.removeIfPresent(at: oldCoverPath)
         }
 
         try image.write(to: coverPath)
@@ -209,9 +203,7 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
             let chapterDir = url.appendingPathComponent(mangaId).appendingPathComponent("chapters")
                 .appendingPathComponent(String(chapterId))
 
-            if fileManager.fileExists(atPath: chapterDir.path) {
-                try? fileManager.removeItem(at: chapterDir)
-            }
+            try? fileManager.removeItem(at: chapterDir)
         }
 
         // Delete the chapter group (cascade deletes chapters)
@@ -299,15 +291,12 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
 
         _ = try await db.write { db in try FsChapterModel.filter(key: intId).deleteAll(db) }
 
-        // Delete chapter directory if it exists
         if let mangaId = mangaId {
             let fileManager = FileManager.default
             let chapterDir = url.appendingPathComponent(mangaId).appendingPathComponent("chapters")
                 .appendingPathComponent(id)
 
-            if fileManager.fileExists(atPath: chapterDir.path) {
-                try? fileManager.removeItem(at: chapterDir)
-            }
+            try? fileManager.removeItem(at: chapterDir)
         }
 
         objectWillChange.send()
@@ -342,9 +331,11 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
         }
 
         // Look up mangaId from chapter -> chapterGroup
+        guard let chapterIdInt = Int(chapterId) else {
+            throw MankaiErrorCode.pluginFilesystemChapterNotFound.makeError()
+        }
         let mangaId: String = try await db.read { db in
-            guard let chapterIdInt = Int(chapterId),
-                let chapter = try FsChapterModel.fetchOne(db, key: chapterIdInt),
+            guard let chapter = try FsChapterModel.fetchOne(db, key: chapterIdInt),
                 let group = try FsChapterGroupModel.fetchOne(db, key: chapter.chapterGroupId)
             else { throw MankaiErrorCode.pluginFilesystemChapterNotFound.makeError() }
             return group.mangaId
@@ -354,9 +345,7 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
         let chapterDir = url.appendingPathComponent(mangaId).appendingPathComponent("chapters")
             .appendingPathComponent(chapterId)
 
-        if !fileManager.fileExists(atPath: chapterDir.path) {
-            try fileManager.createDirectory(at: chapterDir, withIntermediateDirectories: true)
-        }
+        try fileManager.createDirectory(at: chapterDir, withIntermediateDirectories: true)
 
         var writtenFiles: [URL] = []
         var imagePaths: [(String, String, Int, Int)] = []
@@ -377,23 +366,18 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
 
             let pathsToInsert = imagePaths
             try await db.write { db in
-                // Get the current max sequence for this chapter
-                if let chapterIdInt = Int(chapterId) {
-                    let maxSequence =
-                        try
-                        (FsImageModel.filter(Column("chapterId") == chapterIdInt)
-                        .select(max(Column("sequence"))).asRequest(of: Int?.self).fetchOne(db)
-                        ?? nil) ?? -1
+                let maxSequence =
+                    try
+                    (FsImageModel.filter(Column("chapterId") == chapterIdInt)
+                    .select(max(Column("sequence"))).asRequest(of: Int?.self).fetchOne(db) ?? nil)
+                    ?? -1
 
-                    var currentSequence = maxSequence + 1
-
-                    for (relativeImagePath, imageId, width, height) in pathsToInsert {
-                        let imageModel = FsImageModel(
-                            id: imageId, path: relativeImagePath, width: width, height: height,
-                            mangaId: nil, chapterId: chapterIdInt, sequence: currentSequence)
-                        try imageModel.insert(db)
-                        currentSequence += 1
-                    }
+                for (index, image) in pathsToInsert.enumerated() {
+                    let (relativeImagePath, imageId, width, height) = image
+                    let imageModel = FsImageModel(
+                        id: imageId, path: relativeImagePath, width: width, height: height,
+                        mangaId: nil, chapterId: chapterIdInt, sequence: maxSequence + 1 + index)
+                    try imageModel.insert(db)
                 }
             }
         } catch {
@@ -418,9 +402,7 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
 
         for imageModel in imageModels {
             let imagePath = url.appendingPathComponent(imageModel.path)
-            if fileManager.fileExists(atPath: imagePath.path) {
-                try? fileManager.removeItem(at: imagePath)
-            }
+            try? fileManager.removeItem(at: imagePath)
         }
 
         _ = try await db.write { db in try FsImageModel.filter(keys: ids).deleteAll(db) }

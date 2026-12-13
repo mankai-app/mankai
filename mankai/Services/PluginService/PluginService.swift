@@ -83,7 +83,7 @@ enum PluginAddConflictResolution: Equatable {
         }
 
         if updated {
-            _plugins[sourceId] = wrap(plugin)
+            _plugins[sourceId] = PluginWrapper.wrapping(plugin)
             objectWillChange.send()
         }
     }
@@ -116,20 +116,8 @@ enum PluginAddConflictResolution: Equatable {
         for pluginType in Self.pluginTypes {
             let plugins = pluginType.loadPlugins()
             Logger.pluginService.info("Loaded \(plugins.count) plugins from \(pluginType)")
-            for plugin in plugins { _plugins[plugin.id] = wrap(plugin) }
+            for plugin in plugins { _plugins[plugin.id] = PluginWrapper.wrapping(plugin) }
         }
-    }
-
-    private func wrap(_ plugin: Plugin) -> Plugin {
-        var wrappedPlugin = plugin
-
-        if plugin.cooldown != nil { wrappedPlugin = CooldownWrapper.wrapping(wrappedPlugin) }
-
-        if plugin.typeCapabilities.contains(.cache) {
-            wrappedPlugin = CacheWrapper.wrapping(wrappedPlugin)
-        }
-
-        return wrappedPlugin
     }
 
     /// Retrieves a plugin by its identifier.
@@ -188,7 +176,7 @@ enum PluginAddConflictResolution: Equatable {
         do {
             if let existingPlugin { try removePlugin(existingPlugin.id) }
             try savePlugin(plugin)
-            let installed = wrap(plugin)
+            let installed = PluginWrapper.wrapping(plugin)
             _plugins[plugin.id] = installed
 
             objectWillChange.send()

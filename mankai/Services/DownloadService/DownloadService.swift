@@ -522,13 +522,17 @@ enum DownloadState: Equatable {
     private func download(_ task: ChapterDownload, in download: MangaDownload) async throws {
         try checkCurrent(task, in: download)
 
-        guard let storedPlugin = PluginService.shared.getPlugin(download.manga.pluginId) else {
+        guard let plugin = PluginService.shared.getPlugin(download.manga.pluginId) else {
             throw MankaiErrorCode.downloadPluginNotFound.makeError()
         }
 
-        let plugin = (storedPlugin as? CacheWrapper)?.plugin ?? storedPlugin
-
         guard plugin.supportsDownloads else { throw MankaiErrorCode.downloadDisabled.makeError() }
+
+        // Use fresh requests and share the source's cooldown with the reader.
+        let source = plugin.underlyingPlugin
+        let wrapper = plugin as? PluginWrapper
+        let loadChapter = wrapper.map { $0.getUncachedChapter } ?? source.getChapter
+        let loadImage = wrapper.map { $0.getUncachedImage } ?? source.getImage
 
         let manga = download.manga.sourceSnapshot
         let chapter =
@@ -563,7 +567,7 @@ enum DownloadState: Equatable {
                 }
 
                 if !cover.completed {
-                    let data = try await plugin.getImage(coverUrl)
+                    let data = try await loadImage(coverUrl)
                     try checkCurrent(task, in: download)
                     try await DownloadPlugin.shared.saveImage(cover, data: data)
                     DownloadPlugin.shared.objectWillChange.send()
@@ -582,7 +586,7 @@ enum DownloadState: Equatable {
 
         if images.isEmpty || task.refreshManifest {
             beginOperation(task)
-            let urls = try await plugin.getChapter(manga: manga, chapter: chapter)
+            let urls = try await loadChapter(manga, chapter)
             try checkCurrent(task, in: download)
 
             guard !urls.isEmpty else { throw MankaiErrorCode.downloadEmptyChapter.makeError() }
@@ -630,7 +634,7 @@ enum DownloadState: Equatable {
 
             if !image.completed {
                 beginOperation(task, pageIndex: image.pageIndex)
-                let data = try await plugin.getImage(image.url)
+                let data = try await loadImage(image.url)
                 try checkCurrent(task, in: download)
                 try await DownloadPlugin.shared.saveImage(image, data: data)
                 try checkCurrent(task, in: download)

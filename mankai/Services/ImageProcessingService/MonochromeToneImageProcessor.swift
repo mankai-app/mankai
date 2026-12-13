@@ -71,7 +71,7 @@ final class MonochromeToneImageProcessor: ImageProcessor, @unchecked Sendable {
             }
             colorOverride = color
             case "intensity":
-                guard let value = value as? Double, value.isFinite, (0...1).contains(value) else {
+                guard let value = value as? Double, (0...1).contains(value) else {
                     throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
                 }
                 strength = value
@@ -108,7 +108,7 @@ final class MonochromeToneImageProcessor: ImageProcessor, @unchecked Sendable {
         } else {
             colorOverride = nil
         }
-        guard strength.isFinite, (0...1).contains(strength) else {
+        guard (0...1).contains(strength) else {
             throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
         }
 
@@ -118,7 +118,7 @@ final class MonochromeToneImageProcessor: ImageProcessor, @unchecked Sendable {
     func process(image: CIImage, pointSize: CGSize) async throws -> CIImage {
         try Task.checkCancellation()
         let (color, strength) = await MainActor.run { (color, strength) }
-        guard let tone = RGB(hex: color), strength.isFinite, (0...1).contains(strength) else {
+        guard let tone = RGB(hex: color) else {
             throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
         }
 

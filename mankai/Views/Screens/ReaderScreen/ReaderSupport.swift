@@ -63,8 +63,13 @@ enum ReaderImageState {
 
 struct ReaderGroup: Identifiable, Hashable {
     var id: [String] { urls }
+    var firstURL: String { urls[0] }
 
     let urls: [String]
+
+    init(_ firstURL: String, _ secondURL: String? = nil) {
+        urls = secondURL.map { [firstURL, $0] } ?? [firstURL]
+    }
 
     func contains(_ url: String) -> Bool { urls.contains(url) }
 }
@@ -271,7 +276,7 @@ struct ReaderRenderConfiguration: Equatable {
     // Common
     let contentSafeAreaInsets: UIEdgeInsets
     let readingDirection: ReadingDirection
-    let defaultGroupSize: Int
+    let prefersTwoPageGroups: Bool
     let matchImageBackground: Bool
 
     /// Dependent

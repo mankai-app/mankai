@@ -14,37 +14,26 @@ struct PdfExporter: Sendable {
 
     private init() {}
 
-    private struct Content: Sendable {
-        let chapter: Chapter
-        let pages: [String]
-    }
-
     @MainActor func export(
-        manga: DetailedManga, downloadMangaId: String, chapters: ChapterGroups,
+        manga: DetailedManga, chapters: [DownloadedExportChapter],
         progress: @escaping ExportProgressHandler
     ) async throws -> [URL] {
-        try Task.checkCancellation()
-        await progress(0)
-        let content = try await loadContent(
-            manga: manga, downloadMangaId: downloadMangaId, chapters: chapters)
-        try Task.checkCancellation()
-
         let exportRoot = Exporter.temporaryDirectory.appendingPathComponent(
             "pdf", isDirectory: true)
         let directory = exportRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let title = manga.title ?? manga.id
         let authors = manga.authors.joined(separator: ", ")
 
-        Logger.pdfExporter.info("Exporting \(content.count) chapters as separate PDFs")
+        Logger.pdfExporter.info("Exporting \(chapters.count) chapters as separate PDFs")
         let worker = Task.detached(priority: .userInitiated) {
             try Task.checkCancellation()
             try FileManager.default.createDirectory(
                 at: directory, withIntermediateDirectories: true)
 
-            let totalPages = content.reduce(0) { $0 + $1.pages.count }
+            let totalPages = chapters.reduce(0) { $0 + $1.pages.count }
             var completedPages = 0
             var urls: [URL] = []
-            for (index, item) in content.enumerated() {
+            for (index, item) in chapters.enumerated() {
                 try Task.checkCancellation()
                 let chapterTitle = item.chapter.title ?? item.chapter.id
                 // A leading sequence keeps filenames unique even after sanitizing or truncating.
@@ -54,7 +43,7 @@ struct PdfExporter: Sendable {
                 let url = directory.appendingPathComponent(filename)
                 let previousPages = completedPages
                 try await self.writeChapter(
-                    item, to: url, title: "\(title) - \(chapterTitle)", authors: authors
+                    item.pages, to: url, title: "\(title) - \(chapterTitle)", authors: authors
                 ) { pageCount in
                     await progress(Double(previousPages + pageCount) / Double(totalPages))
                 }
@@ -79,14 +68,14 @@ struct PdfExporter: Sendable {
             Logger.pdfExporter.info("Export completed: \(urls.count) PDF files")
             return urls
         } catch {
-            try? FileUtilities.clearDirectoryIfPresent(at: directory)
+            try? FileUtilities.removeIfPresent(at: directory)
             throw error
         }
     }
 
     /// Writes one page at a time to disk instead of retaining a chapter's decoded images.
     private func writeChapter(
-        _ content: Content, to url: URL, title: String, authors: String,
+        _ pages: [String], to url: URL, title: String, authors: String,
         progress: @escaping @Sendable (Int) async -> Void
     ) async throws {
         let metadata: [String: Any] = [
@@ -98,7 +87,7 @@ struct PdfExporter: Sendable {
         else { throw MankaiErrorCode.exportFailedToCreatePdf.makeError() }
         defer { context.closePDF() }
 
-        for (index, path) in content.pages.enumerated() {
+        for (index, path) in pages.enumerated() {
             try Task.checkCancellation()
             let data = try await DownloadPlugin.shared.getImage(path)
             try Task.checkCancellation()
@@ -138,42 +127,4 @@ struct PdfExporter: Sendable {
         context.draw(image, in: bounds)
         context.endPDFPage()
     }
-
-    @MainActor private func loadContent(
-        manga: DetailedManga, downloadMangaId: String, chapters: ChapterGroups
-    ) async throws -> [Content] {
-        let selectedChapters = chapters.flatMap(\.chapters)
-        guard !selectedChapters.isEmpty else {
-            throw MankaiErrorCode.exportNoChaptersSelected.makeError()
-        }
-        let selectedIds = Set(selectedChapters.map(\.id))
-        guard selectedIds.count == selectedChapters.count, !selectedIds.contains("") else {
-            throw MankaiErrorCode.exportInvalidSelection.makeError()
-        }
-
-        let plugin = DownloadPlugin.shared
-        let downloadedManga = try await plugin.getDetailedManga(downloadMangaId)
-        try Task.checkCancellation()
-        guard downloadedManga.id == manga.id else {
-            throw MankaiErrorCode.pluginDownloadMangaNotFound.makeError()
-        }
-        let downloadedChapterIds = Set(
-            downloadedManga.chapters.flatMap(\.chapters).filter { $0.locked != true }.map(\.id))
-        guard selectedIds.isSubset(of: downloadedChapterIds) else {
-            throw MankaiErrorCode.exportChaptersNotDownloaded.makeError()
-        }
-
-        var content: [Content] = []
-        for chapter in selectedChapters {
-            try Task.checkCancellation()
-            let paths = try await plugin.getChapter(manga: downloadedManga, chapter: chapter)
-            try Task.checkCancellation()
-            guard !paths.isEmpty else {
-                throw MankaiErrorCode.exportChaptersNotDownloaded.makeError()
-            }
-            content.append(Content(chapter: chapter, pages: paths))
-        }
-        return content
-    }
-
 }

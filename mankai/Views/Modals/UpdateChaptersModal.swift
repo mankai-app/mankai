@@ -7,13 +7,21 @@
 
 import SwiftUI
 
-struct UpdateChaptersModal: View {
+struct ChapterEditorRoute: Identifiable, Hashable {
+    let id = UUID()
     let plugin: any Editable
     let manga: DetailedManga
-    let chapterGroupIndex: Int
-    var isRootOfSheet: Bool
+    let chapterGroupId: String
+    let chapterGroupTitle: String
 
-    private let chapterGroupTitle: String?
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+struct UpdateChaptersModal: View {
+    let route: ChapterEditorRoute
+    var isRootOfSheet = false
 
     @State private var chapters: [Chapter] = []
     @State private var showingAddAlert = false
@@ -23,33 +31,12 @@ struct UpdateChaptersModal: View {
     @State private var showingDeleteConfirmation = false
     @State private var chapterIdsToDelete: [String] = []
 
-    @State private var chapterGroupId: String? = nil
-
     @Environment(\.dismiss) private var dismiss
 
-    init(
-        plugin: any Editable, manga: DetailedManga, chapterGroupIndex: Int,
-        isRootOfSheet: Bool = false
-    ) {
-        self.plugin = plugin
-        self.manga = manga
-        self.chapterGroupIndex = chapterGroupIndex
-        self.isRootOfSheet = isRootOfSheet
-        chapterGroupTitle =
-            manga.chapters.indices.contains(chapterGroupIndex)
-            ? manga.chapters[chapterGroupIndex].title : nil
-    }
-
-    private func fetchChapters() {
-        guard let groupId = chapterGroupId else { return }
-        Task {
-            do {
-                let fetchedChapters = try await plugin.getChapters(groupId: groupId)
-                chapters = fetchedChapters
-            } catch {
-                errorMessage = error.localizedDescription
-                showingErrorAlert = true
-            }
+    private func fetchChapters() async {
+        do { chapters = try await route.plugin.getChapters(groupId: route.chapterGroupId) } catch {
+            errorMessage = error.localizedDescription
+            showingErrorAlert = true
         }
     }
 
@@ -60,9 +47,9 @@ struct UpdateChaptersModal: View {
         Task {
             do {
                 let ids = currentChapters.map { $0.id }
-                try await plugin.arrangeChapterOrder(ids: ids)
+                try await route.plugin.arrangeChapterOrder(ids: ids)
 
-                fetchChapters()
+                await fetchChapters()
             } catch {
                 errorMessage = error.localizedDescription
                 showingErrorAlert = true
@@ -70,17 +57,13 @@ struct UpdateChaptersModal: View {
         }
     }
 
-    private func renameChapter(for chapterId: String, to newTitle: String) {
+    private func saveChapter(id: String?, title: String) {
         Task {
             do {
-                guard let groupId = chapterGroupId else {
-                    throw MankaiErrorCode.chapterGroupNotFound.makeError()
-                }
+                try await route.plugin.upsertChapter(
+                    EditableChapter(id: id, title: title, chapterGroupId: route.chapterGroupId))
 
-                try await plugin.upsertChapter(
-                    EditableChapter(id: chapterId, title: newTitle, chapterGroupId: groupId))
-
-                fetchChapters()
+                await fetchChapters()
             } catch {
                 errorMessage = error.localizedDescription
                 showingErrorAlert = true
@@ -96,8 +79,8 @@ struct UpdateChaptersModal: View {
                 ForEach(chapters, id: \.id) { chapter in
                     NavigationLink(destination: {
                         UpdateChapterModal(
-                            plugin: plugin, manga: manga, chapter: chapter,
-                            onRename: { id, title in renameChapter(for: id, to: title) })
+                            plugin: route.plugin, manga: route.manga, chapter: chapter,
+                            onRename: { id, title in saveChapter(id: id, title: title) })
                     }) {
                         Text((chapter.title ?? chapter.id).localizedChapterLabel)
                             .foregroundColor(.primary)
@@ -124,7 +107,7 @@ struct UpdateChaptersModal: View {
                 chapterList.navigationTitleWithSubtitle(
                     title: Text("editChapters"),
                     subtitle: Text(
-                        LocalizedStringKey((chapterGroupTitle ?? "").localizedChapterLabel))
+                        LocalizedStringKey(route.chapterGroupTitle.localizedChapterLabel))
                 )
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("close") { dismiss() } }
@@ -137,24 +120,7 @@ struct UpdateChaptersModal: View {
             TextField("chapterTitle", text: $newChapterName)
             Button("add") {
                 let trimmedName = newChapterName.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmedName.isEmpty {
-                    Task {
-                        do {
-                            guard let groupId = chapterGroupId else {
-                                throw MankaiErrorCode.chapterGroupNotFound.makeError()
-                            }
-
-                            try await plugin.upsertChapter(
-                                EditableChapter(
-                                    id: nil, title: trimmedName, chapterGroupId: groupId))
-
-                            fetchChapters()
-                        } catch {
-                            errorMessage = error.localizedDescription
-                            showingErrorAlert = true
-                        }
-                    }
-                }
+                if !trimmedName.isEmpty { saveChapter(id: nil, title: trimmedName) }
                 newChapterName = ""
             }
             Button("cancel", role: .cancel) { newChapterName = "" }
@@ -175,8 +141,8 @@ struct UpdateChaptersModal: View {
                 chapters.removeAll { idsToDelete.contains($0.id) }
                 Task {
                     do {
-                        for id in idsToDelete { try await plugin.deleteChapter(id: id) }
-                        fetchChapters()
+                        for id in idsToDelete { try await route.plugin.deleteChapter(id: id) }
+                        await fetchChapters()
                     } catch {
                         errorMessage = error.localizedDescription
                         showingErrorAlert = true
@@ -190,24 +156,8 @@ struct UpdateChaptersModal: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitleWithSubtitle(
             title: Text("editChapters"),
-            subtitle: Text(LocalizedStringKey((chapterGroupTitle ?? "").localizedChapterLabel))
+            subtitle: Text(LocalizedStringKey(route.chapterGroupTitle.localizedChapterLabel))
         )
-        .task {
-            do {
-                guard chapterGroupTitle != nil else {
-                    dismiss()
-                    return
-                }
-
-                guard let groupId = manga.chapters[chapterGroupIndex].id else {
-                    throw MankaiErrorCode.chapterGroupNotFound.makeError()
-                }
-                self.chapterGroupId = groupId
-                fetchChapters()
-            } catch {
-                errorMessage = error.localizedDescription
-                showingErrorAlert = true
-            }
-        }
+        .task { await fetchChapters() }
     }
 }

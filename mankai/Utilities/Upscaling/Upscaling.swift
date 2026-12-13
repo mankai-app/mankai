@@ -319,8 +319,6 @@ actor Upscaling {
     private func scheduleUnloadIfNeeded() {
         guard runtime != nil else { return }
 
-        cancelScheduledUnload()
-
         Logger.upscaling.debug(
             "Scheduling upscaling model unload after 60 seconds without upscales")
 
@@ -339,10 +337,10 @@ actor Upscaling {
     }
 
     private func cancelScheduledUnload() {
-        guard pendingUnloadTask != nil else { return }
+        guard let pendingUnloadTask else { return }
 
-        pendingUnloadTask?.cancel()
-        pendingUnloadTask = nil
+        pendingUnloadTask.cancel()
+        self.pendingUnloadTask = nil
         Logger.upscaling.debug("Cancelled scheduled upscaling model unload")
     }
 

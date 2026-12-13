@@ -23,7 +23,7 @@ final class CbzParser: Parser {
         Logger.cbzParser.debug("Parsing archive: \(file.fileName)")
 
         let fileName = file.fileName
-        let parsed: (imagePaths: [String], info: ComicInfo?, coverPath: String?) =
+        let parsed: (imagePaths: [String], info: ComicInfo?, coverPath: String) =
             try await archiveReader.withReadLock(for: file) { archive in
                 let imageEntries =
                     archive.compactMap { entry -> Entry? in
@@ -33,7 +33,7 @@ final class CbzParser: Parser {
                     }
                     .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
 
-                guard !imageEntries.isEmpty else {
+                guard let firstImage = imageEntries.first else {
                     Logger.cbzParser.error("No supported images found in archive: \(fileName)")
                     throw MankaiErrorCode.browseArchiveNoImagesFoundInArchive.makeError()
                 }
@@ -59,20 +59,15 @@ final class CbzParser: Parser {
                 let coverEntry =
                     info?.frontCoverIndex
                     .flatMap { idx -> Entry? in
-                        guard idx >= 0, idx < imageEntries.count else { return nil }
+                        guard imageEntries.indices.contains(idx) else { return nil }
                         return imageEntries[idx]
-                    } ?? imageEntries.first
+                    } ?? firstImage
 
-                return (imageEntries.map(\.path), info, coverEntry?.path)
+                return (imageEntries.map(\.path), info, coverEntry.path)
             }
 
-        var manga = ComicArchiveSupport.detailedManga(
-            info: parsed.info, coverPath: parsed.coverPath)
-        if let chapter = manga.latestChapter {
-            manga.meta = try ParserChapterMetadata(chapterId: chapter.id, pages: parsed.imagePaths)
-                .encoded()
-        }
-
+        let manga = try ComicArchiveSupport.detailedManga(
+            info: parsed.info, coverPath: parsed.coverPath, imagePaths: parsed.imagePaths)
         Logger.cbzParser.debug("Parsed \(parsed.imagePaths.count) images")
         return manga
     }

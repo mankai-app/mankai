@@ -110,7 +110,6 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case imageProcessingFailedToSave
     case imageProcessingUnknownProcessorType
     case imageProcessingInvalidConfiguration
-    case imageProcessingInvalidOrder
     case imageProcessingInvalidInputImage
     case imageProcessingFailed
     case imageProcessingFailedToRender
@@ -177,7 +176,6 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case downloadInvalidImage
     case exportNoChaptersSelected
     case exportChaptersNotDownloaded
-    case exportNoFilesCreated
     case exportInvalidSelection
     case exportFailedToCreatePdf
     case historyFailedToUpdateHistoryRecord
@@ -280,8 +278,6 @@ enum MankaiErrorCode: CaseIterable, Hashable {
             domain: .imageProcessing, code: 4, messageKey: "unknownImageProcessorType"),
         .imageProcessingInvalidConfiguration: .init(
             domain: .imageProcessing, code: 5, messageKey: "invalidImageProcessorConfiguration"),
-        .imageProcessingInvalidOrder: .init(
-            domain: .imageProcessing, code: 6, messageKey: "invalidImageProcessorOrder"),
         .imageProcessingInvalidInputImage: .init(
             domain: .imageProcessing, code: 7, messageKey: "invalidInputImage"),
         .imageProcessingFailed: .init(
@@ -390,7 +386,6 @@ enum MankaiErrorCode: CaseIterable, Hashable {
             domain: .export, code: 1, messageKey: "exportNoChaptersSelected"),
         .exportChaptersNotDownloaded: .init(
             domain: .export, code: 2, messageKey: "exportChaptersNotDownloaded"),
-        .exportNoFilesCreated: .init(domain: .export, code: 3, messageKey: "exportNoFilesCreated"),
         .exportInvalidSelection: .init(
             domain: .export, code: 4, messageKey: "exportInvalidSelection"),
         .exportFailedToCreatePdf: .init(

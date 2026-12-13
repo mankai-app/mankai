@@ -20,7 +20,7 @@ import Foundation
 
     private struct Persistence {
         let libraryItem: LibraryModel?
-        let manga: MangaModel?
+        let manga: MangaModel
     }
 
     /// The shared singleton instance of UpdateService.
@@ -42,30 +42,20 @@ import Foundation
     /// Triggers the update process to check for new manga chapters.
     /// - Throws: An error if the update process fails.
     func update() async throws {
-        let task: Task<Void, Error>
-        let wasAlreadyRunning: Bool
-        if let current = updateTask {
-            task = current
-            wasAlreadyRunning = true
-        } else {
-            progress = UpdateProgress(completed: 0, total: 0)
-            let newTask = Task {
-                defer {
-                    self.progress = nil
-                    self.updateTask = nil
-                }
-                try await self.internalUpdate()
-            }
-            updateTask = newTask
-            task = newTask
-            wasAlreadyRunning = false
-        }
-
-        if wasAlreadyRunning {
+        guard updateTask == nil else {
             Logger.updateService.debug("Update already in progress, skipping")
             return
         }
 
+        progress = UpdateProgress(completed: 0, total: 0)
+        let task = Task {
+            defer {
+                self.progress = nil
+                self.updateTask = nil
+            }
+            try await self.internalUpdate()
+        }
+        updateTask = task
         Logger.updateService.debug("Starting update process")
 
         do { try await task.value } catch is CancellationError {
@@ -112,13 +102,7 @@ import Foundation
             "Found \(libraryItems.count) library mangas to check for updates")
 
         // Group library items by pluginId
-        var libraryItemsByPlugin: [String: [LibraryModel]] = [:]
-        for libraryItem in libraryItems {
-            if libraryItemsByPlugin[libraryItem.pluginId] == nil {
-                libraryItemsByPlugin[libraryItem.pluginId] = []
-            }
-            libraryItemsByPlugin[libraryItem.pluginId]!.append(libraryItem)
-        }
+        let libraryItemsByPlugin = Dictionary(grouping: libraryItems, by: \.pluginId)
 
         // Process each plugin's library mangas
         var updatedLibraryItemCount = 0
@@ -338,15 +322,14 @@ import Foundation
     private func persist(_ batch: [Persistence]) async throws -> Int {
         guard !batch.isEmpty else { return 0 }
 
-        let mangas = batch.compactMap(\.manga)
-        if !mangas.isEmpty { try await MangaSnapshotService.shared.batchUpsert(mangas) }
+        try await MangaSnapshotService.shared.batchUpsert(batch.map(\.manga))
 
         let libraryItems = batch.compactMap(\.libraryItem)
         if !libraryItems.isEmpty {
             _ = try await LibraryService.shared.batchSave(libraryItems: libraryItems)
         }
 
-        return mangas.count
+        return batch.count
     }
 
     private func advanceProgress(by count: Int = 1) async {

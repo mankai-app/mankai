@@ -8,6 +8,7 @@
 import Combine
 import CoreImage
 import GRDB
+import SwiftUI
 import UIKit
 
 struct ImageProcessorInstance: Identifiable {
@@ -165,19 +166,14 @@ struct ImageProcessorInstance: Identifiable {
         }
     }
 
-    /// Persists the complete execution order. Callers must supply each known ID once.
-    func setOrder(_ ids: [String]) {
-        guard ids.count == processors.count, Set(ids) == Set(processors.map(\.id)) else {
-            report(.imageProcessingInvalidOrder, context: "Changing image processor order")
-            return
-        }
-        let byID = Dictionary(uniqueKeysWithValues: processors.map { ($0.id, $0) })
-        let reordered = ids.enumerated()
-            .compactMap { index, id -> ImageProcessorInstance? in
-                guard var instance = byID[id] else { return nil }
-                instance.order = index
-                return instance
-            }
+    func moveProcessors(from offsets: IndexSet, to destination: Int) {
+        guard offsets.allSatisfy(processors.indices.contains),
+            (0...processors.count).contains(destination)
+        else { return }
+
+        var reordered = processors
+        reordered.move(fromOffsets: offsets, toOffset: destination)
+        for index in reordered.indices { reordered[index].order = index }
         do {
             let dbPool = database
             guard !persistsProcessors || dbPool != nil else {

@@ -17,8 +17,7 @@ struct ChaptersModal: View {
     let allowEditing: Bool
     let onNavigateToChapter: (Chapter, Int?, Int?) -> Void
 
-    private let chapterGroupTitle: String
-    private let chapters: [Chapter]
+    private let chapterGroup: ChapterGroup?
 
     init(
         plugin: Plugin, manga: DetailedManga, chapterGroupIndex: Int,
@@ -35,20 +34,17 @@ struct ChaptersModal: View {
         self.allowEditing = allowEditing
         self.onNavigateToChapter = onNavigateToChapter
 
-        if manga.chapters.indices.contains(chapterGroupIndex) {
-            let chapterGroup = manga.chapters[chapterGroupIndex]
-            chapterGroupTitle = chapterGroup.title
-            chapters = chapterGroup.chapters
-        } else {
-            chapterGroupTitle = ""
-            chapters = []
-        }
+        chapterGroup =
+            manga.chapters.indices.contains(chapterGroupIndex)
+            ? manga.chapters[chapterGroupIndex] : nil
     }
 
     @Environment(\.dismiss) var dismiss
     @State private var isReversed = true
+    @State private var chapterEditorRoute: ChapterEditorRoute?
 
     var body: some View {
+        let chapters = chapterGroup?.chapters ?? []
         NavigationStack {
             ScrollViewReader { proxy in
                 List {
@@ -100,12 +96,18 @@ struct ChaptersModal: View {
                                 Image(systemName: isReversed ? "arrow.up" : "arrow.down")
                             }
 
-                            if allowEditing, plugin is Editable, manga.editable ?? true {
-                                NavigationLink(destination: {
-                                    UpdateChaptersModal(
-                                        plugin: plugin as! any Editable, manga: manga,
-                                        chapterGroupIndex: chapterGroupIndex)
-                                }) { Image(systemName: "pencil") }
+                            if allowEditing, manga.editable ?? true,
+                                let editablePlugin = plugin as? any Editable, let chapterGroup,
+                                let chapterGroupId = chapterGroup.id
+                            {
+                                Button {
+                                    chapterEditorRoute = ChapterEditorRoute(
+                                        plugin: editablePlugin, manga: manga,
+                                        chapterGroupId: chapterGroupId,
+                                        chapterGroupTitle: chapterGroup.title)
+                                } label: {
+                                    Image(systemName: "pencil")
+                                }
                             }
                         }
                     }
@@ -113,11 +115,14 @@ struct ChaptersModal: View {
                     ToolbarItem(placement: .confirmationAction) { Button("close") { dismiss() } }
                 }
                 .navigationTitleWithSubtitle(
-                    title: Text(LocalizedStringKey(chapterGroupTitle)),
+                    title: Text(LocalizedStringKey(chapterGroup?.title ?? "")),
                     subtitle: Text(
                         String.localizedStringWithFormat(
                             String(localized: "chapterCountFormat"), chapters.count))
                 )
+                .navigationDestination(item: $chapterEditorRoute) { route in
+                    UpdateChaptersModal(route: route)
+                }
                 .onAppear {
                     if let progress = progress {
                         proxy.scrollTo(progress.chapterId, anchor: .center)

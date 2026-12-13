@@ -123,11 +123,6 @@ struct AppearanceSettingsScreen: View {
     }
 
     private func select(_ icon: AppIconOption) {
-        guard UIApplication.shared.supportsAlternateIcons else {
-            errorMessage = String(localized: "appIconUnavailable")
-            return
-        }
-
         guard selectedIcon != icon else { return }
 
         pendingIcon = icon

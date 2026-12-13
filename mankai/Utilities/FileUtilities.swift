@@ -73,10 +73,9 @@ enum FileUtilities {
         return result
     }
 
-    static func clearDirectoryIfPresent(at directory: URL) throws {
-        let fileManager = FileManager.default
-        if fileManager.fileExists(atPath: directory.path(percentEncoded: false)) {
-            try fileManager.removeItem(at: directory)
-        }
+    static func removeIfPresent(at url: URL) throws {
+        do { try FileManager.default.removeItem(at: url) } catch let error as CocoaError
+            where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile
+        { return }
     }
 }

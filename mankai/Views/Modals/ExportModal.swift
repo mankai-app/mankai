@@ -31,9 +31,14 @@ struct ExportModal: View {
     @State private var showingError = false
 
     private var availableGroups: ChapterGroups {
-        chapterGroups.compactMap { group in
+        // Exports use one entry per chapter ID, even when groups repeat it.
+        var seenIds: Set<String> = []
+        return chapterGroups.compactMap { group in
             var group = group
-            group.chapters = group.chapters.filter { downloadedChapterIds.contains($0.id) }
+            group.chapters = group.chapters.filter {
+                !$0.id.isEmpty && downloadedChapterIds.contains($0.id)
+                    && seenIds.insert($0.id).inserted
+            }
             return group.chapters.isEmpty ? nil : group
         }
     }
@@ -46,25 +51,8 @@ struct ExportModal: View {
         }
     }
 
-    private var chapterSelection: Binding<Set<ChapterSelection>> {
-        Binding(
-            get: {
-                Set(
-                    availableGroups.enumerated()
-                        .flatMap { groupIndex, group in
-                            group.chapters.filter { selectedChapterIds.contains($0.id) }
-                                .map { ChapterSelection(groupIndex: groupIndex, chapterId: $0.id) }
-                        })
-            },
-            set: { selection in
-                // Deselect every occurrence when a chapter appears in multiple groups.
-                let deselected = self.chapterSelection.wrappedValue.subtracting(selection)
-                selectedChapterIds = Set(selection.map(\.chapterId))
-                    .subtracting(deselected.map(\.chapterId))
-            })
-    }
-
     var body: some View {
+        let selectedCount = selectedGroups.reduce(0) { $0 + $1.chapters.count }
         NavigationStack {
             Group {
                 if isExporting || !exportURLs.isEmpty {
@@ -78,12 +66,11 @@ struct ExportModal: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationTitleWithSubtitle(
                 title: Text("export"),
-                subtitle: selectedChapterIds.isEmpty
+                subtitle: selectedCount == 0
                     ? nil
                     : Text(
                         String(
-                            format: String(localized: "selectedChapterCountFormat"),
-                            selectedChapterIds.count))
+                            format: String(localized: "selectedChapterCountFormat"), selectedCount))
             )
             .toolbar {
                 if !isExporting {
@@ -92,7 +79,7 @@ struct ExportModal: View {
                     ) { Button("close") { dismiss() } }
                     if exportURLs.isEmpty, !availableGroups.isEmpty {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("export") { startExport() }.disabled(selectedChapterIds.isEmpty)
+                            Button("export") { startExport() }.disabled(selectedCount == 0)
                         }
                     }
                 }
@@ -145,7 +132,19 @@ struct ExportModal: View {
     }
 
     private var selectionView: some View {
-        List {
+        let groups = availableGroups
+        let selection = Binding<Set<ChapterSelection>> {
+            Set(
+                groups.enumerated()
+                    .flatMap { index, group in
+                        group.chapters.filter { selectedChapterIds.contains($0.id) }
+                            .map { ChapterSelection(groupIndex: index, chapterId: $0.id) }
+                    })
+        } set: {
+            selectedChapterIds = Set($0.map(\.chapterId))
+        }
+
+        return List {
             Section {
                 Picker("exportFormat", selection: $selectedExporter) {
                     ForEach(Exporter.allCases) { exporter in Text(exporter.name).tag(exporter) }
@@ -157,8 +156,7 @@ struct ExportModal: View {
             }
 
             ChapterSelector(
-                groups: availableGroups, selection: chapterSelection,
-                footer: Text("exportDownloadedChaptersOnly")
+                groups: groups, selection: selection, footer: Text("exportDownloadedChaptersOnly")
             ) { chapter in Text(chapter.title ?? chapter.id).foregroundColor(.primary) }
         }
     }
@@ -219,9 +217,9 @@ struct ExportModal: View {
     }
 
     private func startExport() {
-        guard !isExporting, !selectedGroups.isEmpty else { return }
-        let exporter = selectedExporter
         let chapters = selectedGroups
+        guard !isExporting, !chapters.isEmpty else { return }
+        let exporter = selectedExporter
         isExporting = true
         exportProgress = 0
         exportTask = Task { @MainActor in
@@ -234,7 +232,6 @@ struct ExportModal: View {
                     manga: manga, downloadMangaId: downloadMangaId, chapters: chapters
                 ) { @MainActor value in exportProgress = value }
                 try Task.checkCancellation()
-                guard !urls.isEmpty else { throw MankaiErrorCode.exportNoFilesCreated.makeError() }
                 exportURLs = urls
             } catch is CancellationError {
                 // Each exporter handles cleanup of its unfinished files.

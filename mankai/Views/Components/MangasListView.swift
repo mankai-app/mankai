@@ -14,13 +14,21 @@ struct MangasListView: View {
         case noSavedManga
     }
 
+    private enum Items {
+        case source([Manga], Plugin)
+        case library(mangas: [String: Manga], plugins: [String: Plugin], keys: [String])
+
+        var isEmpty: Bool {
+            switch self { case .source(let mangas, _): return mangas.isEmpty
+                case .library(let mangas, let plugins, let keys):
+                    return !keys.contains { mangas[$0] != nil && plugins[$0] != nil }
+            }
+        }
+    }
+
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    let mangas: [Manga]?
-    let plugin: Plugin?
-    let mangasDict: [String: Manga]?
-    let pluginsDict: [String: Plugin]?
-    let keys: [String]?
+    private let items: Items
     let progressEntries: [String: ProgressModel]?
     let libraryItems: [String: LibraryModel]?
     let showsUnreadTag: Bool
@@ -31,29 +39,23 @@ struct MangasListView: View {
     private let errorTitle: LocalizedStringKey
     private let emptyState: EmptyState?
 
-    /// Simple initializer for single plugin case
     init(
         mangas: [Manga], plugin: Plugin, isLoading: Bool = false, errorMessage: String? = nil,
         errorTitle: LocalizedStringKey = "failedToLoadList", emptyState: EmptyState? = nil,
         onRead: @escaping (ReaderRoute) -> Void
     ) {
-        self.mangas = mangas
-        self.plugin = plugin
+        items = .source(mangas, plugin)
         self.onRead = onRead
         self.isLoading = isLoading
         self.errorMessage = errorMessage
         self.errorTitle = errorTitle
         self.emptyState = emptyState
-        mangasDict = nil
-        pluginsDict = nil
-        keys = nil
         progressEntries = nil
         libraryItems = nil
         showsUnreadTag = false
         allowUnsupportedDetailsNavigation = false
     }
 
-    /// Complex initializer for multiple plugins with progress and library states
     init(
         mangas: [String: Manga], plugins: [String: Plugin], keys: [String],
         progressEntries: [String: ProgressModel]? = nil,
@@ -61,11 +63,7 @@ struct MangasListView: View {
         allowUnsupportedDetailsNavigation: Bool = false, isLoading: Bool = false,
         emptyState: EmptyState? = nil, onRead: @escaping (ReaderRoute) -> Void
     ) {
-        self.mangas = nil
-        plugin = nil
-        mangasDict = mangas
-        pluginsDict = plugins
-        self.keys = keys
+        items = .library(mangas: mangas, plugins: plugins, keys: keys)
         self.progressEntries = progressEntries
         self.libraryItems = libraryItems
         self.showsUnreadTag = showsUnreadTag
@@ -77,14 +75,8 @@ struct MangasListView: View {
         errorTitle = "failedToLoadList"
     }
 
-    private var hasMangas: Bool {
-        if let mangas { return !mangas.isEmpty }
-        guard let keys, let mangasDict, let pluginsDict else { return false }
-        return keys.contains { mangasDict[$0] != nil && pluginsDict[$0] != nil }
-    }
-
     var body: some View {
-        if hasMangas {
+        if !items.isEmpty {
             VStack {
                 mangaGrid
                 if isLoading || errorMessage != nil { statusView }
@@ -125,22 +117,20 @@ struct MangasListView: View {
                     alignment: .top)
             ], spacing: 12
         ) {
-            if let mangas = mangas, let plugin = plugin {
-                // Simple case: array of mangas with single plugin
+            switch items { case .source(let mangas, let plugin):
                 ForEach(mangas, id: \.id) { manga in
                     MangaItemView(manga: manga, plugin: plugin, onRead: onRead)
                 }
-            } else if let mangasDict = mangasDict, let pluginsDict = pluginsDict, let keys = keys {
-                // Complex case: dictionaries with keys
-                ForEach(keys, id: \.self) { key in
-                    if let manga = mangasDict[key], let plugin = pluginsDict[key] {
-                        MangaItemView(
-                            manga: manga, plugin: plugin, progress: progressEntries?[key],
-                            libraryItem: libraryItems?[key], showsUnreadTag: showsUnreadTag,
-                            allowUnsupportedDetailsNavigation: allowUnsupportedDetailsNavigation,
-                            onRead: onRead)
+                case .library(let mangas, let plugins, let keys):
+                    ForEach(keys, id: \.self) { key in
+                        if let manga = mangas[key], let plugin = plugins[key] {
+                            MangaItemView(
+                                manga: manga, plugin: plugin, progress: progressEntries?[key],
+                                libraryItem: libraryItems?[key], showsUnreadTag: showsUnreadTag,
+                                allowUnsupportedDetailsNavigation:
+                                    allowUnsupportedDetailsNavigation, onRead: onRead)
+                        }
                     }
-                }
             }
         }
     }

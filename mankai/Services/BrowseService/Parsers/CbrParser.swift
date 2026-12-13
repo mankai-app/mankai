@@ -110,12 +110,12 @@ final class CbrParser: Parser {
         Logger.cbrParser.debug("Parsing archive: \(file.fileName)")
 
         let fileName = file.fileName
-        let parsed: (imagePaths: [String], info: ComicInfo?, coverPath: String?) =
+        let parsed: (imagePaths: [String], info: ComicInfo?, coverPath: String) =
             try await withReadLock(for: file) { cachedArchive in
                 let archive = cachedArchive.archive
                 let imagePaths = Self.sortedImagePaths(in: cachedArchive.filenames)
 
-                guard !imagePaths.isEmpty else {
+                guard let firstImage = imagePaths.first else {
                     Logger.cbrParser.error("No supported images found in archive: \(fileName)")
                     throw MankaiErrorCode.browseArchiveNoImagesFoundInArchive.makeError()
                 }
@@ -140,20 +140,15 @@ final class CbrParser: Parser {
                 let coverPath =
                     info?.frontCoverIndex
                     .flatMap { index in
-                        guard index >= 0, index < imagePaths.count else { return nil }
+                        guard imagePaths.indices.contains(index) else { return nil }
                         return imagePaths[index]
-                    } ?? imagePaths.first
+                    } ?? firstImage
 
                 return (imagePaths, info, coverPath)
             }
 
-        var manga = ComicArchiveSupport.detailedManga(
-            info: parsed.info, coverPath: parsed.coverPath)
-        if let chapter = manga.latestChapter {
-            manga.meta = try ParserChapterMetadata(chapterId: chapter.id, pages: parsed.imagePaths)
-                .encoded()
-        }
-
+        let manga = try ComicArchiveSupport.detailedManga(
+            info: parsed.info, coverPath: parsed.coverPath, imagePaths: parsed.imagePaths)
         Logger.cbrParser.debug("Parsed \(parsed.imagePaths.count) images")
         return manga
     }

@@ -41,72 +41,48 @@ private struct ReaderGroupingKey: Equatable {
 }
 
 @MainActor private enum ReaderGrouping {
-    static func defaultGroupSize(
+    static func prefersTwoPageGroups(
         readingDirection: ReadingDirection, imageLayout: ImageLayout, viewportSize: CGSize
-    ) -> Int {
-        if readingDirection == .vertical { return 1 }
+    ) -> Bool {
+        if readingDirection == .vertical { return false }
 
-        switch imageLayout { case .auto: return viewportSize.width > viewportSize.height ? 2 : 1
-            case .onePerRow: return 1
-            case .twoPerRow: return 2
+        switch imageLayout { case .auto: return viewportSize.width > viewportSize.height
+            case .onePerRow: return false
+            case .twoPerRow: return true
         }
     }
 
     static func makeGroups(
-        urls: [String], images: [String: ReaderImageState], defaultGroupSize: Int,
+        urls: [String], images: [String: ReaderImageState], prefersTwoPageGroups: Bool,
         smartGrouping: Bool, smartGroupingSensitivity: Double, adjacencyScores: [String: Double]
     ) -> [ReaderGroup] {
+        func startsSpread(at index: Int) -> Bool {
+            guard smartGrouping, index + 1 < urls.count else { return false }
+            let firstURL = urls[index]
+            let secondURL = urls[index + 1]
+            return !isWide(url: firstURL, images: images) && !isWide(url: secondURL, images: images)
+                && adjacencyScores[pairKey(firstURL, secondURL), default: 0]
+                    > (1 - smartGroupingSensitivity)
+        }
+
         var groups: [ReaderGroup] = []
         var index = 0
 
         while index < urls.count {
             let url = urls[index]
-
-            if isWide(url: url, images: images) {
-                groups.append(ReaderGroup(urls: [url]))
-                index += 1
-                continue
-            }
-
             if index + 1 < urls.count {
                 let nextURL = urls[index + 1]
-                if isSpread(
-                    url, nextURL, images: images, smartGrouping: smartGrouping,
-                    sensitivity: smartGroupingSensitivity, adjacencyScores: adjacencyScores)
+                if startsSpread(at: index)
+                    || (prefersTwoPageGroups && !isWide(url: url, images: images)
+                        && !isWide(url: nextURL, images: images) && !startsSpread(at: index + 1))
                 {
-                    groups.append(ReaderGroup(urls: [url, nextURL]))
+                    groups.append(ReaderGroup(url, nextURL))
                     index += 2
                     continue
                 }
             }
-
-            var groupURLs: [String] = []
-            var candidateIndex = index
-
-            while candidateIndex < urls.count, groupURLs.count < defaultGroupSize {
-                let candidateURL = urls[candidateIndex]
-                if isWide(url: candidateURL, images: images) { break }
-
-                if candidateIndex > index, candidateIndex + 1 < urls.count,
-                    isSpread(
-                        candidateURL, urls[candidateIndex + 1], images: images,
-                        smartGrouping: smartGrouping, sensitivity: smartGroupingSensitivity,
-                        adjacencyScores: adjacencyScores)
-                {
-                    break
-                }
-
-                groupURLs.append(candidateURL)
-                candidateIndex += 1
-            }
-
-            if groupURLs.isEmpty {
-                groupURLs.append(url)
-                candidateIndex = index + 1
-            }
-
-            groups.append(ReaderGroup(urls: groupURLs))
-            index = candidateIndex
+            groups.append(ReaderGroup(url))
+            index += 1
         }
 
         return groups
@@ -119,16 +95,6 @@ private struct ReaderGroupingKey: Equatable {
     private static func isWide(url: String, images: [String: ReaderImageState]) -> Bool {
         guard case .success(let image) = images[url] else { return false }
         return image.size.width > image.size.height
-    }
-
-    private static func isSpread(
-        _ firstURL: String, _ secondURL: String, images: [String: ReaderImageState],
-        smartGrouping: Bool, sensitivity: Double, adjacencyScores: [String: Double]
-    ) -> Bool {
-        guard smartGrouping, !isWide(url: firstURL, images: images),
-            !isWide(url: secondURL, images: images)
-        else { return false }
-        return adjacencyScores[pairKey(firstURL, secondURL), default: 0] > (1 - sensitivity)
     }
 }
 
@@ -481,8 +447,8 @@ struct ReaderScreen: View {
             })
     }
 
-    private var defaultGroupSize: Int {
-        ReaderGrouping.defaultGroupSize(
+    private var prefersTwoPageGroups: Bool {
+        ReaderGrouping.prefersTwoPageGroups(
             readingDirection: readingDirection, imageLayout: imageLayout, viewportSize: viewportSize
         )
     }
@@ -499,7 +465,7 @@ struct ReaderScreen: View {
     private var renderConfiguration: ReaderRenderConfiguration {
         ReaderRenderConfiguration(
             contentSafeAreaInsets: contentSafeAreaInsets, readingDirection: readingDirection,
-            defaultGroupSize: defaultGroupSize, matchImageBackground: matchImageBackground,
+            prefersTwoPageGroups: prefersTwoPageGroups, matchImageBackground: matchImageBackground,
 
             tapNavigation: readerType == .continuous ? continuousTapNavigation : pagedTapNavigation,
 
@@ -865,9 +831,7 @@ struct ReaderScreen: View {
             if tapNavigationAcrossChapters { stepChapter(step) }
             return
         }
-        guard let targetURL = groups[targetIndex].urls.first,
-            let page = urls.firstIndex(of: targetURL)
-        else { return }
+        guard let page = urls.firstIndex(of: groups[targetIndex].firstURL) else { return }
 
         requestPage(page, animated: true)
     }
@@ -879,7 +843,7 @@ struct ReaderScreen: View {
         var targetPage = page
         if readerType == .continuous {
             guard let group = groups.first(where: { $0.contains(urls[page]) }),
-                let firstURL = group.urls.first, let firstPage = urls.firstIndex(of: firstURL)
+                let firstPage = urls.firstIndex(of: group.firstURL)
             else { return }
             targetPage = firstPage
         }
@@ -1115,16 +1079,14 @@ struct ReaderScreen: View {
     private func regroup(keepCurrentPageVisible: Bool = false) {
         let currentURL = urls.indices.contains(currentPage) ? urls[currentPage] : nil
         let updatedGroups = ReaderGrouping.makeGroups(
-            urls: urls, images: images, defaultGroupSize: defaultGroupSize,
+            urls: urls, images: images, prefersTwoPageGroups: prefersTwoPageGroups,
             smartGrouping: smartGrouping && readingDirection != .vertical,
             smartGroupingSensitivity: smartGroupingSensitivity, adjacencyScores: adjacencyScores)
         let groupsChanged = groups != updatedGroups
         groups = updatedGroups
         contentRevision += 1
 
-        if keepCurrentPageVisible, readerType == .continuous || groupsChanged, let currentURL,
-            urls.contains(currentURL)
-        {
+        if keepCurrentPageVisible, readerType == .continuous || groupsChanged, let currentURL {
             navigationGeneration += 1
             navigationCommand = ReaderNavigationCommand(
                 generation: navigationGeneration, targetURL: currentURL, animated: false)

@@ -51,9 +51,9 @@ actor SmartGrouping {
     func predict(leftSlide: CIImage, rightSlide: CIImage) throws -> Double {
         try Task.checkCancellation()
         cancelScheduledUnload()
-        defer { scheduleUnloadIfNeeded() }
 
         let runtime = try loadRuntimeIfNeeded()
+        defer { scheduleUnload() }
 
         let targetW = Int(Self.inputSize.width)
         let targetH = Int(Self.inputSize.height)
@@ -122,11 +122,7 @@ actor SmartGrouping {
         return loadedRuntime
     }
 
-    private func scheduleUnloadIfNeeded() {
-        guard runtime != nil else { return }
-
-        cancelScheduledUnload()
-
+    private func scheduleUnload() {
         Logger.smartGrouping.debug(
             "Scheduling smart grouping model unload after 60 seconds without predictions")
 
@@ -145,10 +141,10 @@ actor SmartGrouping {
     }
 
     private func cancelScheduledUnload() {
-        guard pendingUnloadTask != nil else { return }
+        guard let pendingUnloadTask else { return }
 
-        pendingUnloadTask?.cancel()
-        pendingUnloadTask = nil
+        pendingUnloadTask.cancel()
+        self.pendingUnloadTask = nil
         Logger.smartGrouping.debug("Cancelled scheduled smart grouping model unload")
     }
 

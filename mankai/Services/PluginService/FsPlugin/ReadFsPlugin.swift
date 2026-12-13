@@ -431,16 +431,10 @@ class ReadFsPlugin: Plugin {
 
     override func getImage(_ path: String) async throws -> Data {
         Logger.fsPlugin.debug("Getting image: \(path)")
-        let fileManager = FileManager.default
-        let fullImagePath = url.appendingPathComponent(path).path
+        let imageURL = url.appendingPathComponent(path)
 
-        guard fileManager.fileExists(atPath: fullImagePath) else {
-            Logger.fsPlugin.error("Image file not found: \(fullImagePath)")
-            throw MankaiErrorCode.pluginFilesystemFailedToLoadImage.makeError()
-        }
-
-        do { return try Data(contentsOf: URL(fileURLWithPath: fullImagePath)) } catch {
-            Logger.fsPlugin.error("Failed to load image data: \(fullImagePath)", error: error)
+        do { return try Data(contentsOf: imageURL) } catch {
+            Logger.fsPlugin.error("Failed to load image data: \(imageURL.path)", error: error)
             throw MankaiErrorCode.pluginFilesystemFailedToLoadImage.makeError()
         }
     }

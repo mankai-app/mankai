@@ -191,11 +191,7 @@ final class ImageCacheManager: @unchecked Sendable {
             guard let directory = cacheDirectory else { return }
 
             do {
-                let fileManager = FileManager.default
-                if fileManager.fileExists(atPath: directory.path) {
-                    try fileManager.removeItem(at: directory)
-                }
-
+                try FileUtilities.removeIfPresent(at: directory)
                 _ = try database?.write { db in try ImageCacheModel.deleteAll(db) }
             } catch { Logger.cacheWrapper.error("Failed to clear disk image cache", error: error) }
         }

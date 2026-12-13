@@ -90,7 +90,7 @@ extension PluginSignIn where Self: Plugin {
                             throw MankaiErrorCode.browseInvalidPlugin.makeError()
                         }
                         try PluginService.shared.savePlugin(plugin)
-                        (plugin as? CacheWrapper)?.clearAllCache()
+                        (plugin as? PluginWrapper)?.clearMemoryCache()
                     }
                     environment.presentWebLogin(.init(login: login))
                 } catch { NotificationService.shared.showError(error.localizedDescription) }

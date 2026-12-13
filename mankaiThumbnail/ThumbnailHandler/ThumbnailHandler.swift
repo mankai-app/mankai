@@ -26,3 +26,37 @@ enum ThumbnailHandlers {
         return all.first { $0.supportedExtensions.contains(ext) }
     }
 }
+
+enum ComicArchiveThumbnail {
+    private static let imageExtensions: Set<String> = [
+        "jpg", "jpeg", "png", "gif", "bmp", "webp", "tiff", "tif"
+    ]
+
+    static func coverImage<Entries: Sequence>(
+        in entries: Entries, path: (Entries.Element) -> String, comicInfo: () -> Data?,
+        extract: (Entries.Element) throws -> Data
+    ) throws -> UIImage? {
+        let images = entries.filter { isImagePath(path($0)) }
+            .sorted { path($0).localizedStandardCompare(path($1)) == .orderedAscending }
+        guard let firstImage = images.first else { return nil }
+
+        let cover =
+            comicInfo().flatMap { ComicInfoCoverParser.frontCoverIndex(from: $0) }
+            .flatMap { images.indices.contains($0) ? images[$0] : nil } ?? firstImage
+        return try UIImage(data: extract(cover))
+    }
+
+    static func isComicInfoPath(_ path: String) -> Bool {
+        let normalizedPath = path.replacingOccurrences(of: "\\", with: "/")
+        return !normalizedPath.contains("__MACOSX/")
+            && (normalizedPath as NSString).lastPathComponent
+                .caseInsensitiveCompare("ComicInfo.xml") == .orderedSame
+    }
+
+    private static func isImagePath(_ path: String) -> Bool {
+        let normalizedPath = path.replacingOccurrences(of: "\\", with: "/")
+        let name = (normalizedPath as NSString).lastPathComponent
+        return !name.hasPrefix(".") && !normalizedPath.contains("__MACOSX/")
+            && imageExtensions.contains((name as NSString).pathExtension.lowercased())
+    }
+}

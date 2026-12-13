@@ -61,11 +61,7 @@ struct ImageProcessorSettingsScreen: View {
                             }
                         }
                     }
-                    .onMove { source, destination in
-                        var ids = service.processors.map(\.id)
-                        ids.move(fromOffsets: source, toOffset: destination)
-                        service.setOrder(ids)
-                    }
+                    .onMove(perform: service.moveProcessors)
                     .onDelete { offsets in
                         processorIdsToRemove = offsets.map { service.processors[$0].id }
                         showingDeleteConfirmation = true

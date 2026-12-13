@@ -43,7 +43,7 @@ struct MangaDetailsScreen: View {
     @State private var readerRoute: ReaderRoute?
 
     @State private var isUpdateMangaModalPresented = false
-    @State private var isUpdateChaptersModalPresented = false
+    @State private var chapterEditorRoute: ChapterEditorRoute?
     @State private var isSelectChaptersModalPresented = false
     @State private var isDownloadFilesModalPresented = false
     @State private var openDownloadsAfterDismiss = false
@@ -568,8 +568,16 @@ struct MangaDetailsScreen: View {
                                 }
                                 .buttonStyle(.plain)
 
-                                if plugin is Editable, detailedManga?.editable ?? true {
-                                    Button(action: { isUpdateChaptersModalPresented = true }) {
+                                if let editablePlugin = plugin as? any Editable, let detailedManga,
+                                    detailedManga.editable ?? true,
+                                    let chapterGroupId = selectedChapterGroup.id
+                                {
+                                    Button {
+                                        chapterEditorRoute = ChapterEditorRoute(
+                                            plugin: editablePlugin, manga: detailedManga,
+                                            chapterGroupId: chapterGroupId,
+                                            chapterGroupTitle: selectedChapterGroup.title)
+                                    } label: {
                                         Image(systemName: "pencil").font(.headline)
                                     }
                                     .buttonStyle(.plain)
@@ -648,20 +656,8 @@ struct MangaDetailsScreen: View {
                 UpdateMangaModal(plugin: editablePlugin, manga: detailedManga)
             }
         }
-        .sheet(isPresented: $isUpdateChaptersModalPresented) {
-            [detailedManga, selectedChapterGroupIndex] in
-            if let detailedManga = detailedManga, detailedManga.editable ?? true,
-                let selectedChapterGroupIndex = selectedChapterGroupIndex,
-                let editablePlugin = plugin as? any Editable
-            {
-                let sourceIndices = chapterGroupIndices(in: detailedManga)
-                if sourceIndices.indices.contains(selectedChapterGroupIndex) {
-                    UpdateChaptersModal(
-                        plugin: editablePlugin, manga: detailedManga,
-                        chapterGroupIndex: sourceIndices[selectedChapterGroupIndex],
-                        isRootOfSheet: true)
-                }
-            }
+        .sheet(item: $chapterEditorRoute) { route in
+            UpdateChaptersModal(route: route, isRootOfSheet: true)
         }
         .sheet(
             isPresented: $isDownloadFilesModalPresented,

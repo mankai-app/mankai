@@ -22,21 +22,20 @@ struct MmaExporter: Sendable {
     }
 
     @MainActor func export(
-        manga: DetailedManga, downloadMangaId: String, chapters: ChapterGroups,
-        progress: @escaping ExportProgressHandler
+        manga: DetailedManga, chapters: ChapterGroups, downloadedManga: DetailedManga,
+        downloadedChapters: [DownloadedExportChapter], progress: @escaping ExportProgressHandler
     ) async throws -> [URL] {
-        try Task.checkCancellation()
-        await progress(0)
-        let content = try await loadContent(
-            manga: manga, downloadMangaId: downloadMangaId, chapters: chapters)
-        try Task.checkCancellation()
+        let pages = Dictionary(
+            uniqueKeysWithValues: downloadedChapters.map { ($0.chapter.id, $0.pages) })
+        let content = makeContent(
+            manga: manga, chapters: chapters, downloadedManga: downloadedManga, pages: pages)
 
         let exportRoot = Exporter.temporaryDirectory.appendingPathComponent(id, isDirectory: true)
         let directory = exportRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let url = directory.appendingPathComponent(
             FileUtilities.filename(for: manga.title ?? manga.id, fileExtension: id))
 
-        Logger.mmaExporter.info("Exporting \(chapters.flatMap(\.chapters).count) chapters as MMA")
+        Logger.mmaExporter.info("Exporting \(downloadedChapters.count) chapters as MMA")
         let worker = Task.detached(priority: .userInitiated) {
             try Task.checkCancellation()
             try FileManager.default.createDirectory(
@@ -55,7 +54,7 @@ struct MmaExporter: Sendable {
             Logger.mmaExporter.info("Export completed: \(url.lastPathComponent)")
             return [url]
         } catch {
-            try? FileUtilities.clearDirectoryIfPresent(at: directory)
+            try? FileUtilities.removeIfPresent(at: directory)
             throw error
         }
     }
@@ -111,13 +110,12 @@ struct MmaExporter: Sendable {
                 throw MankaiErrorCode.exportInvalidSelection.makeError()
             }
             for (chapterIndex, chapter) in group.chapters.enumerated() {
-                guard let pages = content.pages[chapter.id], !pages.isEmpty else {
+                guard let pages = content.pages[chapter.id] else {
                     throw MankaiErrorCode.exportChaptersNotDownloaded.makeError()
                 }
 
                 var imagePaths: [String] = []
                 for (pageIndex, page) in pages.enumerated() {
-                    try Task.checkCancellation()
                     // Numeric paths keep source IDs and URLs out of archive filenames.
                     let path =
                         "images/\(groupIndex + 1)/\(chapterIndex + 1)/\(pageIndex + 1).\(imageExtension(for: page))"
@@ -150,9 +148,6 @@ struct MmaExporter: Sendable {
         try Task.checkCancellation()
         let data = try await DownloadPlugin.shared.getImage(path)
         try Task.checkCancellation()
-        guard !data.isEmpty else {
-            throw MankaiErrorCode.pluginDownloadFailedToLoadImage.makeError()
-        }
         return data
     }
 
@@ -178,42 +173,10 @@ struct MmaExporter: Sendable {
             ? ext : "img"
     }
 
-    /// Refreshes download availability through the plugin before preparing the archive.
-    @MainActor private func loadContent(
-        manga: DetailedManga, downloadMangaId: String, chapters: ChapterGroups
-    ) async throws -> Content {
-        let selectedChapters = chapters.flatMap(\.chapters)
-        guard !selectedChapters.isEmpty else {
-            throw MankaiErrorCode.exportNoChaptersSelected.makeError()
-        }
-        let selectedIds = Set(selectedChapters.map(\.id))
-        guard selectedIds.count == selectedChapters.count, !selectedIds.contains("") else {
-            throw MankaiErrorCode.exportInvalidSelection.makeError()
-        }
-
-        let plugin = DownloadPlugin.shared
-        let downloadedManga = try await plugin.getDetailedManga(downloadMangaId)
-        try Task.checkCancellation()
-        guard downloadedManga.id == manga.id else {
-            throw MankaiErrorCode.pluginDownloadMangaNotFound.makeError()
-        }
-        let downloadedChapterIds = Set(
-            downloadedManga.chapters.flatMap(\.chapters).filter { $0.locked != true }.map(\.id))
-        guard selectedIds.isSubset(of: downloadedChapterIds) else {
-            throw MankaiErrorCode.exportChaptersNotDownloaded.makeError()
-        }
-
-        var pages: [String: [String]] = [:]
-        for chapter in selectedChapters {
-            try Task.checkCancellation()
-            let paths = try await plugin.getChapter(manga: downloadedManga, chapter: chapter)
-            try Task.checkCancellation()
-            guard !paths.isEmpty else {
-                throw MankaiErrorCode.exportChaptersNotDownloaded.makeError()
-            }
-            pages[chapter.id] = paths
-        }
-
+    private func makeContent(
+        manga: DetailedManga, chapters: ChapterGroups, downloadedManga: DetailedManga,
+        pages: [String: [String]]
+    ) -> Content {
         var exportManga = manga
         exportManga.chapters = chapters.filter { !$0.chapters.isEmpty }
             .map { group in
@@ -232,13 +195,11 @@ struct MmaExporter: Sendable {
         exportManga.cover = nil
         exportManga.meta = nil
         exportManga.editable = nil
-        for language in exportManga.localizations?.keys.sorted() ?? [] {
-            guard var localization = exportManga.localizations?[language] else { continue }
+        for (language, original) in exportManga.localizations ?? [:] {
+            var localization = original
             localization.cover = downloadedManga.localizations?[language]?.cover
             localization.meta = nil
-            if let latestChapter = localization.latestChapter,
-                !selectedIds.contains(latestChapter.id)
-            {
+            if let latestChapter = localization.latestChapter, pages[latestChapter.id] == nil {
                 localization.latestChapter = nil
             }
             localization.latestChapter?.locked = nil
