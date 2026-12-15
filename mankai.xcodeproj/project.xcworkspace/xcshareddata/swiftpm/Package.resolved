@@ -32,8 +32,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/reers/ReerCodable",
       "state" : {
-        "revision" : "cf8027e1a1d93f5fbfb3d8b692113e28fbfbe3a7",
-        "version" : "1.8.1"
+        "revision" : "f46dbdd18e9b598e297ca65911e150f6fbecd40e",
+        "version" : "1.8.2"
       }
     },
     {
