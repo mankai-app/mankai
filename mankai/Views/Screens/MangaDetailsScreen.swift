@@ -62,7 +62,7 @@ struct MangaDetailsScreen: View {
     @Environment(\.openFilesDestination) private var openFilesDestination
 
     @State private var progress: ProgressModel? = nil
-    @State private var libraryItem: LibraryModel? = nil
+    @State private var libraryItem: SavedMangaModel? = nil
 
     /// Offline access
     private var downloadMangaId: String {
@@ -159,7 +159,7 @@ struct MangaDetailsScreen: View {
     }
 
     private func updateLibraryItem() {
-        libraryItem = LibraryService.shared.get(mangaId: manga.id, pluginId: plugin.id)
+        libraryItem = CollectionService.shared.get(mangaId: manga.id, pluginId: plugin.id)
     }
 
     private func navigateToChapter(
@@ -253,10 +253,10 @@ struct MangaDetailsScreen: View {
         Task {
             do {
                 if libraryItem != nil {
-                    let _ = try await LibraryService.shared.remove(
+                    let _ = try await CollectionService.shared.remove(
                         mangaId: manga.id, pluginId: plugin.id)
                 } else {
-                    let newLibraryItem = LibraryModel(
+                    let newLibraryItem = SavedMangaModel(
                         mangaId: manga.id, pluginId: plugin.id, datetime: Date(), updates: false,
                         latestChapter: manga.latestChapter, shouldSync: plugin.supports(.sync))
 
@@ -266,7 +266,7 @@ struct MangaDetailsScreen: View {
                         try await MangaSnapshotService.shared.upsert(mangaModel)
                     }
 
-                    let _ = try await LibraryService.shared.save(libraryItem: newLibraryItem)
+                    let _ = try await CollectionService.shared.save(libraryItem: newLibraryItem)
                 }
             } catch { Logger.ui.error("Failed to delete or create library item") }
         }
@@ -828,7 +828,7 @@ struct MangaDetailsScreen: View {
         .onReceive(DownloadPlugin.shared.objectWillChange) {
             Task { do { try await loadDownloadManga() } catch { handleMangaLoadError(error) } }
         }
-        .onReceive(LibraryService.shared.objectWillChange) { updateLibraryItem() }
+        .onReceive(CollectionService.shared.objectWillChange) { updateLibraryItem() }
         .onReceive(ProgressService.shared.objectWillChange) { updateProgress() }
         .onChange(of: selectedLanguage) {
             selectedChapterGroupIndex = nil

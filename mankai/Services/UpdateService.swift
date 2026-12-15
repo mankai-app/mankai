@@ -19,7 +19,7 @@ import Foundation
     }
 
     private struct Persistence {
-        let libraryItem: LibraryModel?
+        let libraryItem: SavedMangaModel?
         let manga: MangaModel
     }
 
@@ -96,7 +96,7 @@ import Foundation
         }
 
         // Get all library mangas
-        let libraryItems = LibraryService.shared.getAll()
+        let libraryItems = CollectionService.shared.getAll()
         progress = UpdateProgress(completed: 0, total: libraryItems.count)
         Logger.updateService.debug(
             "Found \(libraryItems.count) library mangas to check for updates")
@@ -303,7 +303,7 @@ import Foundation
     }
 
     private func makePersistence(
-        manga: Manga, mangaId: String, libraryItem: LibraryModel, pluginId: String,
+        manga: Manga, mangaId: String, libraryItem: SavedMangaModel, pluginId: String,
         hasUpdate: Bool = false
     ) -> Persistence {
         var libraryItem = libraryItem
@@ -326,7 +326,7 @@ import Foundation
 
         let libraryItems = batch.compactMap(\.libraryItem)
         if !libraryItems.isEmpty {
-            _ = try await LibraryService.shared.batchSave(libraryItems: libraryItems)
+            _ = try await CollectionService.shared.batchSave(libraryItems: libraryItems)
         }
 
         return batch.count

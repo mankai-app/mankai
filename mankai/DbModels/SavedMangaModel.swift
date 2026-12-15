@@ -1,5 +1,5 @@
 //
-//  LibraryModel.swift
+//  SavedMangaModel.swift
 //  mankai
 //
 //  Created by Travis XU on 19/7/2025.
@@ -8,7 +8,7 @@
 import Foundation
 import GRDB
 
-struct LibraryModel {
+struct SavedMangaModel {
     var mangaId: String
     var pluginId: String
     var datetime: Date
@@ -18,7 +18,7 @@ struct LibraryModel {
     var shouldSync: Bool = true
 
     static func createTable(_ db: Database) throws {
-        try db.create(table: LibraryModel.databaseTableName, ifNotExists: true) {
+        try db.create(table: SavedMangaModel.databaseTableName, ifNotExists: true) {
             $0.primaryKey(["mangaId", "pluginId"])
 
             $0.column("mangaId", .text).notNull()
@@ -32,6 +32,6 @@ struct LibraryModel {
     }
 }
 
-extension LibraryModel: TableRecord { static let databaseTableName = "library" }
+extension SavedMangaModel: TableRecord { static let databaseTableName = "savedmanga" }
 
-extension LibraryModel: Codable, FetchableRecord, PersistableRecord {}
+extension SavedMangaModel: Codable, FetchableRecord, PersistableRecord {}

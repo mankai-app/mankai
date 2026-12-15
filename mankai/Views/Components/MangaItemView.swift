@@ -11,7 +11,7 @@ struct MangaItemView: View {
     private let sourceManga: Manga
     let plugin: Plugin
     var progress: ProgressModel? = nil
-    var libraryItem: LibraryModel? = nil
+    var libraryItem: SavedMangaModel? = nil
     var showsUnreadTag: Bool = false
     var allowUnsupportedDetailsNavigation: Bool = false
     var onRead: (ReaderRoute) -> Void
@@ -20,7 +20,7 @@ struct MangaItemView: View {
 
     init(
         manga: Manga, plugin: Plugin, progress: ProgressModel? = nil,
-        libraryItem: LibraryModel? = nil, showsUnreadTag: Bool = false,
+        libraryItem: SavedMangaModel? = nil, showsUnreadTag: Bool = false,
         allowUnsupportedDetailsNavigation: Bool = false, onRead: @escaping (ReaderRoute) -> Void
     ) {
         sourceManga = manga

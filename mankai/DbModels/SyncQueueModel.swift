@@ -11,7 +11,7 @@ import GRDB
 /// One pending mutation per key. Uploaded operations are deleted by operation ID.
 struct SyncQueueModel {
     var type: SyncMutation.Kind
-    var sourceId: String
+    var pluginId: String
     var mangaId: String
     var datetime: Int64
     var operationId: String
@@ -19,7 +19,7 @@ struct SyncQueueModel {
 
     init(_ mutation: SyncMutation) {
         type = mutation.type
-        sourceId = mutation.sourceId ?? ""
+        pluginId = mutation.pluginId ?? ""
         mangaId = mutation.mangaId ?? ""
         datetime = mutation.datetime
         operationId = mutation.operationId ?? UUID().uuidString
@@ -30,19 +30,19 @@ struct SyncQueueModel {
     static func request(for mutation: SyncMutation) -> QueryInterfaceRequest<Self> {
         filter(
             Column("type") == mutation.type.rawValue
-                && Column("sourceId") == (mutation.sourceId ?? "")
+                && Column("pluginId") == (mutation.pluginId ?? "")
                 && Column("mangaId") == (mutation.mangaId ?? ""))
     }
 
     static var progressClear: QueryInterfaceRequest<Self> {
-        filter(Column("type") == "progress" && Column("sourceId") == "")
+        filter(Column("type") == "progress" && Column("pluginId") == "")
     }
 
     static func createTable(_ db: Database) throws {
         try db.create(table: databaseTableName, ifNotExists: true) {
-            $0.primaryKey(["type", "sourceId", "mangaId"])
+            $0.primaryKey(["type", "pluginId", "mangaId"])
             $0.column("type", .text).notNull()
-            $0.column("sourceId", .text).notNull()
+            $0.column("pluginId", .text).notNull()
             $0.column("mangaId", .text).notNull()
             $0.column("datetime", .integer).notNull()
             $0.column("operationId", .text).notNull()
@@ -51,6 +51,6 @@ struct SyncQueueModel {
     }
 }
 
-extension SyncQueueModel: TableRecord { static let databaseTableName = "syncQueue" }
+extension SyncQueueModel: TableRecord { static let databaseTableName = "syncQueueV3" }
 
 extension SyncQueueModel: Codable, FetchableRecord, PersistableRecord {}

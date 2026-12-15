@@ -120,16 +120,16 @@ enum BrowsePluginAddConflictResolution {
     func getPlugin(_ id: String) -> BrowsablePlugin? { return _plugins[id] }
 
     /// Reconstructs a downloaded folder configuration without contacting its server or requeueing it.
-    func updatePlugin(url: String, type: String, sourceId: String, datetime: Date) async throws {
-        if let plugin = _plugins[sourceId] {
+    func updatePlugin(data: String, type: String, pluginId: String, datetime: Date) async throws {
+        if let plugin = _plugins[pluginId] {
             guard plugin.supports(.urlEncoding) else {
                 throw MankaiErrorCode.browseInvalidPlugin.makeError()
             }
-            if plugin.syncType == type, plugin.encodeURL() == url { return }
+            if plugin.syncType == type, plugin.encodeURL() == data { return }
         }
         let mutation = SyncMutation(
             entry: .browsableplugin(
-                key: .init(sourceId: sourceId), payload: .init(url: url, type: type)),
+                key: .init(pluginId: pluginId), payload: .init(data: data, type: type)),
             date: datetime)
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.syncInvalidResponse.makeError()
@@ -140,7 +140,8 @@ enum BrowsePluginAddConflictResolution {
         guard
             let pluginType = Self.pluginTypes.first(where: {
                 $0.syncType == type && $0.typeCapabilities.contains(.urlDecoding)
-            }), let plugin = await pluginType.decodeURL(url, sourceId: sourceId) as? BrowsablePlugin
+            }),
+            let plugin = await pluginType.decodeURL(data, sourceId: pluginId) as? BrowsablePlugin
         else { throw MankaiErrorCode.browseInvalidPlugin.makeError() }
         try Task.checkCancellation()
         try update(plugin: plugin, mutation: mutation)
@@ -169,7 +170,7 @@ enum BrowsePluginAddConflictResolution {
             throw MankaiErrorCode.syncInvalidResponse.makeError()
         }
         let mutation = SyncMutation(
-            entry: .browsableplugin(key: .init(sourceId: sourceId), payload: nil), action: .delete,
+            entry: .browsableplugin(key: .init(pluginId: sourceId), payload: nil), action: .delete,
             date: datetime)
         let deleted = try appDb.write { db in
             guard try SyncService.shouldApply(mutation, in: db) else { return false }
@@ -286,7 +287,7 @@ enum BrowsePluginAddConflictResolution {
                         throw MankaiErrorCode.syncInvalidResponse.makeError()
                     }
                     let mutation = SyncMutation(
-                        entry: .browsableplugin(key: .init(sourceId: id), payload: nil),
+                        entry: .browsableplugin(key: .init(pluginId: id), payload: nil),
                         action: .delete)
                     _ = try appDb.write { try SyncService.enqueue(mutation, in: $0) }
                     SyncService.shared.scheduleSync()

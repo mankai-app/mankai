@@ -116,7 +116,7 @@ struct FilesScreen: View {
     let color: Color?
 
     @Environment(\.setTabBarHidden) private var setTabBarHidden
-    @ObservedObject private var libraryService = LibraryService.shared
+    @ObservedObject private var collectionService = CollectionService.shared
 
     @AppStorage(SettingsKey.filesViewMode.rawValue) private var viewModeRawValue = SettingsDefaults
         .filesViewMode.rawValue
@@ -311,7 +311,9 @@ struct FilesScreen: View {
         let mangas = selected.compactMap(\.manga)
         let allBookmarked =
             !selected.isEmpty && mangas.count == selected.count
-            && mangas.allSatisfy { libraryService.get(mangaId: $0.id, pluginId: share.id) != nil }
+            && mangas.allSatisfy {
+                collectionService.get(mangaId: $0.id, pluginId: share.id) != nil
+            }
 
         if isSelecting {
             ToolbarItem(placement: .topBarLeading) {
@@ -468,15 +470,15 @@ struct FilesScreen: View {
                         if let deletableShare { try await deletableShare.deleteFile(path: item.id) }
                     case .bookmark:
                         if let manga = item.manga,
-                            libraryService.get(mangaId: manga.id, pluginId: share.id) == nil
+                            collectionService.get(mangaId: manga.id, pluginId: share.id) == nil
                         {
                             try await bookmark(manga)
                         }
                     case .removeBookmark:
                         if let manga = item.manga,
-                            libraryService.get(mangaId: manga.id, pluginId: share.id) != nil
+                            collectionService.get(mangaId: manga.id, pluginId: share.id) != nil
                         {
-                            _ = try await libraryService.remove(
+                            _ = try await collectionService.remove(
                                 mangaId: manga.id, pluginId: share.id)
                         }
                     case .removeRecords:
@@ -503,10 +505,10 @@ struct FilesScreen: View {
         let snapshot = MangaSnapshotService.shared.makeSnapshot(
             for: manga.toManga(), pluginId: share.id)
         try await MangaSnapshotService.shared.upsert(snapshot)
-        let libraryItem = LibraryModel(
+        let libraryItem = SavedMangaModel(
             mangaId: manga.id, pluginId: share.id, datetime: Date(), updates: false,
             latestChapter: manga.latestChapter, shouldSync: share.supports(.sync))
-        _ = try await libraryService.save(libraryItem: libraryItem)
+        _ = try await collectionService.save(libraryItem: libraryItem)
     }
 
     private func openInFilesApp() {

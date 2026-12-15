@@ -143,7 +143,7 @@ class MutationSyncEngine: SyncEngine {
     }
 
     private func apply(_ changes: [SyncMutation]) async throws {
-        var libraryItems: [LibraryModel] = []
+        var libraryItems: [SavedMangaModel] = []
         var progressEntries: [ProgressModel] = []
 
         for change in changes {
@@ -159,33 +159,37 @@ class MutationSyncEngine: SyncEngine {
             switch change.entry { case .plugin(let key, let payload):
                 Logger.syncEngine.debug("Applying plugin \(change.action.rawValue)")
                 if change.action == .delete {
-                    try PluginService.shared.deletePlugin(key.sourceId, datetime: change.date)
+                    try PluginService.shared.deletePlugin(key.pluginId, datetime: change.date)
                 } else if let payload {
                     try await PluginService.shared.updatePlugin(
-                        url: payload.url, type: payload.type, sourceId: key.sourceId,
+                        url: payload.url, type: payload.type, pluginId: key.pluginId,
                         datetime: change.date)
                 }
 
                 case .browsableplugin(let key, let payload):
                     Logger.syncEngine.debug("Applying browsable plugin \(change.action.rawValue)")
                     if change.action == .delete {
-                        try BrowseService.shared.deletePlugin(key.sourceId, datetime: change.date)
+                        try BrowseService.shared.deletePlugin(key.pluginId, datetime: change.date)
                     } else if let payload {
                         try await BrowseService.shared.updatePlugin(
-                            url: payload.url, type: payload.type, sourceId: key.sourceId,
+                            data: payload.data, type: payload.type, pluginId: key.pluginId,
                             datetime: change.date)
                     }
 
-                case .library(let key, let payload):
+                case .savedManga(let key, let payload):
                     if change.action == .delete {
                         Logger.syncEngine.debug("Applying library deletion")
-                        _ = try await LibraryService.shared.deleteLocal(
-                            mangaId: key.mangaId, pluginId: key.sourceId, datetime: change.date)
+                        _ = try await CollectionService.shared.deleteLocal(
+                            mangaId: key.mangaId, pluginId: key.pluginId, datetime: change.date)
                     } else if let payload {
                         libraryItems.append(
-                            LibraryModel(
-                                mangaId: key.mangaId, pluginId: key.sourceId, datetime: change.date,
-                                updates: payload.updates, latestChapter: payload.latestChapter))
+                            SavedMangaModel(
+                                mangaId: key.mangaId, pluginId: key.pluginId, datetime: change.date,
+                                updates: payload.updates,
+                                latestChapter: Chapter(
+                                    id: payload.latestChapter.id,
+                                    title: payload.latestChapter.title,
+                                    locked: payload.latestChapter.locked)))
                     }
 
                 case .progress(let key, let payload):
@@ -196,11 +200,11 @@ class MutationSyncEngine: SyncEngine {
                         if change.action == .delete {
                             Logger.syncEngine.debug("Applying progress deletion")
                             _ = try await ProgressService.shared.deleteLocal(
-                                mangaId: key.mangaId, pluginId: key.sourceId, datetime: change.date)
+                                mangaId: key.mangaId, pluginId: key.pluginId, datetime: change.date)
                         } else if let payload {
                             progressEntries.append(
                                 ProgressModel(
-                                    mangaId: key.mangaId, pluginId: key.sourceId,
+                                    mangaId: key.mangaId, pluginId: key.pluginId,
                                     datetime: change.date, chapterId: payload.chapterId,
                                     chapterTitle: payload.chapterTitle, page: payload.page))
                         }
@@ -211,13 +215,13 @@ class MutationSyncEngine: SyncEngine {
         try await applyUpdates(libraryItems: libraryItems, progressEntries: progressEntries)
     }
 
-    private func applyUpdates(libraryItems: [LibraryModel], progressEntries: [ProgressModel])
+    private func applyUpdates(libraryItems: [SavedMangaModel], progressEntries: [ProgressModel])
         async throws
     {
         if !libraryItems.isEmpty {
             try Task.checkCancellation()
             Logger.syncEngine.debug("Applying library update batch: \(libraryItems.count) items")
-            let updated = try await LibraryService.shared.batchUpdateLocal(
+            let updated = try await CollectionService.shared.batchUpdateLocal(
                 libraryItems: libraryItems)
             Logger.syncEngine.debug("Library update batch finished (changed: \(updated))")
         }

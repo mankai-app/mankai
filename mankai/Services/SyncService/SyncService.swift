@@ -271,8 +271,8 @@ import GRDB
 
         let mutations = try await appDb.write { db in
             var current = plugins.filter(\.isValid)
-            current += try LibraryModel.filter(Column("shouldSync") == true).fetchAll(db)
-                .compactMap { SyncMutation(library: $0) }.filter(\.isValid)
+            current += try SavedMangaModel.filter(Column("shouldSync") == true).fetchAll(db)
+                .compactMap { SyncMutation(savedManga: $0) }.filter(\.isValid)
             current += try ProgressModel.filter(Column("shouldSync") == true).fetchAll(db)
                 .map { SyncMutation(progress: $0) }.filter(\.isValid)
 
@@ -329,7 +329,7 @@ import GRDB
     {
         let deleted =
             try SyncQueueModel.filter(
-                Column("type") == "progress" && Column("sourceId") != ""
+                Column("type") == "progress" && Column("pluginId") != ""
                     && Column("datetime") <= datetime
             )
             .deleteAll(db)
@@ -359,16 +359,16 @@ import GRDB
         }
 
         // Acknowledged operations leave the queue, so also check the current row's timestamp.
-        switch mutation.entry { case .library(let key, _):
-            if let current = try LibraryModel.fetchOne(
-                db, key: ["mangaId": key.mangaId, "pluginId": key.sourceId])
+        switch mutation.entry { case .savedManga(let key, _):
+            if let current = try SavedMangaModel.fetchOne(
+                db, key: ["mangaId": key.mangaId, "pluginId": key.pluginId])
             {
                 mutation.datetime = max(
                     mutation.datetime, SyncMutation.milliseconds(current.datetime) + 1)
             }
             case .progress(let key?, _):
                 if let current = try ProgressModel.fetchOne(
-                    db, key: ["mangaId": key.mangaId, "pluginId": key.sourceId])
+                    db, key: ["mangaId": key.mangaId, "pluginId": key.pluginId])
                 {
                     mutation.datetime = max(
                         mutation.datetime, SyncMutation.milliseconds(current.datetime) + 1)
@@ -385,25 +385,27 @@ import GRDB
         return mutation
     }
 
-    nonisolated static func enqueue(_ library: LibraryModel, in db: Database) throws -> LibraryModel
+    nonisolated static func enqueue(_ savedManga: SavedMangaModel, in db: Database) throws
+        -> SavedMangaModel
     {
-        var library = library
-        guard library.shouldSync, let mutation = SyncMutation(library: library) else {
-            return library
+        var savedManga = savedManga
+        guard savedManga.shouldSync, let mutation = SyncMutation(savedManga: savedManga) else {
+            return savedManga
         }
 
-        if let current = try LibraryModel.fetchOne(
-            db, key: ["mangaId": library.mangaId, "pluginId": library.pluginId]),
-            current.updates == library.updates, current.latestChapter == library.latestChapter,
-            current.datetime >= library.datetime
+        if let current = try SavedMangaModel.fetchOne(
+            db, key: ["mangaId": savedManga.mangaId, "pluginId": savedManga.pluginId]),
+            current.updates == savedManga.updates,
+            current.latestChapter == savedManga.latestChapter,
+            current.datetime >= savedManga.datetime
         {
             Logger.syncService.debug("Skipping unchanged library sync state")
-            library.datetime = current.datetime
-            return library
+            savedManga.datetime = current.datetime
+            return savedManga
         }
 
-        library.datetime = try enqueue(mutation, in: db).date
-        return library
+        savedManga.datetime = try enqueue(mutation, in: db).date
+        return savedManga
     }
 
     nonisolated static func enqueue(_ progress: ProgressModel, in db: Database) throws
@@ -419,12 +421,11 @@ import GRDB
         id: String, url: String?, type: String, browsable: Bool = false, in db: Database
     ) throws {
         guard let url else { return }
-        let key = SyncMutation.SourceKey(sourceId: id)
-        let payload = SyncMutation.PluginPayload(url: url, type: type)
+        let key = SyncMutation.PluginKey(pluginId: id)
         let mutation = SyncMutation(
             entry: browsable
-                ? .browsableplugin(key: key, payload: payload) : .plugin(key: key, payload: payload)
-        )
+                ? .browsableplugin(key: key, payload: .init(data: url, type: type))
+                : .plugin(key: key, payload: .init(url: url, type: type)))
         if let queued = try SyncQueueModel.request(for: mutation).fetchOne(db),
             queued.mutation.action == .upsert, queued.mutation.entry == mutation.entry
         {

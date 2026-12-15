@@ -24,7 +24,7 @@ private struct HomeLibraryState {
     var mangas: [String: Manga] = [:]
     var plugins: [String: Plugin] = [:]
     var progressEntries: [String: ProgressModel] = [:]
-    var libraryItems: [String: LibraryModel] = [:]
+    var libraryItems: [String: SavedMangaModel] = [:]
     var orders: [String] = []
     var filteredOrders: [String] = []
 }
@@ -192,7 +192,7 @@ struct HomeTab: View {
                 initializeShowPlugins()
                 if !isDownloadsMode { updateLibrary() }
             }
-            .onReceive(LibraryService.shared.changes) { change in
+            .onReceive(CollectionService.shared.changes) { change in
                 if !isDownloadsMode { applyLibraryChange(change) }
             }
             .onReceive(MangaSnapshotService.shared.changes) { change in
@@ -277,7 +277,7 @@ struct HomeTab: View {
     private func updateLibrary() {
         var next = HomeLibraryState()
 
-        let libraryItems: [LibraryModel] = LibraryService.shared.getAll()
+        let libraryItems: [SavedMangaModel] = CollectionService.shared.getAll()
         for libraryItem in libraryItems {
             let key = "\(libraryItem.pluginId)+\(libraryItem.mangaId)"
 
@@ -302,7 +302,7 @@ struct HomeTab: View {
         library = next
     }
 
-    private func applyLibraryChange(_ change: LibraryService.Change) {
+    private func applyLibraryChange(_ change: CollectionService.Change) {
         switch change { case .upserted(let changedLibraryItems):
             updateLibraryItems(changedLibraryItems)
             case .deleted(let mangaId, let pluginId):
@@ -310,7 +310,7 @@ struct HomeTab: View {
         }
     }
 
-    private func updateLibraryItems(_ changedLibraryItems: [LibraryModel]) {
+    private func updateLibraryItems(_ changedLibraryItems: [SavedMangaModel]) {
         guard !changedLibraryItems.isEmpty else { return }
         var next = library
 
@@ -359,7 +359,7 @@ struct HomeTab: View {
                 let key = "\(snapshot.pluginId)+\(snapshot.manga.id)"
 
                 if next.libraryItems[key] == nil {
-                    next.libraryItems[key] = LibraryService.shared.get(
+                    next.libraryItems[key] = CollectionService.shared.get(
                         mangaId: snapshot.manga.id, pluginId: snapshot.pluginId)
                 }
 
@@ -387,7 +387,7 @@ struct HomeTab: View {
                 next.progressEntries[key] = progress
 
                 if !isDownloadsMode {
-                    next.libraryItems[key] = LibraryService.shared.get(
+                    next.libraryItems[key] = CollectionService.shared.get(
                         mangaId: progress.mangaId, pluginId: progress.pluginId)
                 }
             }

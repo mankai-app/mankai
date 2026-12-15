@@ -40,7 +40,7 @@ struct MangaItemContextMenu: ViewModifier {
     private struct Records {
         let key: RecordKey
         var progress: ProgressModel?
-        var libraryItem: LibraryModel?
+        var libraryItem: SavedMangaModel?
     }
 
     @State private var loadedRecords: Records?
@@ -241,7 +241,7 @@ struct MangaItemContextMenu: ViewModifier {
             refreshRecords()
         }
         .onReceive(ProgressService.shared.changes, perform: updateProgress)
-        .onReceive(LibraryService.shared.changes, perform: updateLibraryItem)
+        .onReceive(CollectionService.shared.changes, perform: updateLibraryItem)
         .task(id: recordKey) { if needsDownloadMetadata { await loadDownloadManga() } }
         .onReceive(DownloadPlugin.shared.objectWillChange) {
             if needsDownloadMetadata { Task { await loadDownloadManga() } }
@@ -256,7 +256,7 @@ struct MangaItemContextMenu: ViewModifier {
         loadedRecords = Records(
             key: recordKey,
             progress: ProgressService.shared.get(mangaId: manga.id, pluginId: plugin.id),
-            libraryItem: LibraryService.shared.get(mangaId: manga.id, pluginId: plugin.id))
+            libraryItem: CollectionService.shared.get(mangaId: manga.id, pluginId: plugin.id))
     }
 
     private func updateProgress(_ change: ProgressService.Change) {
@@ -279,7 +279,7 @@ struct MangaItemContextMenu: ViewModifier {
         loadedRecords = updated
     }
 
-    private func updateLibraryItem(_ change: LibraryService.Change) {
+    private func updateLibraryItem(_ change: CollectionService.Change) {
         var updated = records
         switch change { case .upserted(let entries):
             guard
@@ -319,16 +319,17 @@ struct MangaItemContextMenu: ViewModifier {
     private func toggleBookmark() {
         guard let manga else { return }
         perform {
-            if LibraryService.shared.get(mangaId: manga.id, pluginId: plugin.id) != nil {
-                _ = try await LibraryService.shared.remove(mangaId: manga.id, pluginId: plugin.id)
+            if CollectionService.shared.get(mangaId: manga.id, pluginId: plugin.id) != nil {
+                _ = try await CollectionService.shared.remove(
+                    mangaId: manga.id, pluginId: plugin.id)
             } else {
                 let snapshot = MangaSnapshotService.shared.makeSnapshot(
                     for: detailedManga?.toManga() ?? manga, pluginId: plugin.id)
                 try await MangaSnapshotService.shared.upsert(snapshot)
-                let newLibraryItem = LibraryModel(
+                let newLibraryItem = SavedMangaModel(
                     mangaId: manga.id, pluginId: plugin.id, datetime: Date(), updates: false,
                     latestChapter: manga.latestChapter, shouldSync: plugin.supports(.sync))
-                _ = try await LibraryService.shared.save(libraryItem: newLibraryItem)
+                _ = try await CollectionService.shared.save(libraryItem: newLibraryItem)
             }
             if loadedRecords?.key == recordKey { refreshRecords() }
         }

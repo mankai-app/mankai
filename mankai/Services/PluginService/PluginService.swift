@@ -46,14 +46,14 @@ enum PluginAddConflictResolution: Equatable {
     }
 
     /// Reconstruct and save a downloaded plugin without queueing it again.
-    func updatePlugin(url: String, type: String, sourceId: String, datetime: Date) async throws {
-        if let plugin = _plugins[sourceId], plugin.syncType == type, plugin.supports(.urlEncoding),
+    func updatePlugin(url: String, type: String, pluginId: String, datetime: Date) async throws {
+        if let plugin = _plugins[pluginId], plugin.syncType == type, plugin.supports(.urlEncoding),
             plugin.encodeURL() == url
         {
             return
         }
         let mutation = SyncMutation(
-            entry: .plugin(key: .init(sourceId: sourceId), payload: .init(url: url, type: type)),
+            entry: .plugin(key: .init(pluginId: pluginId), payload: .init(url: url, type: type)),
             date: datetime)
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.syncHttpInvalidResponse.makeError()
@@ -61,7 +61,7 @@ enum PluginAddConflictResolution: Equatable {
         let shouldApply = try await appDb.read { try SyncService.shouldApply(mutation, in: $0) }
         guard shouldApply else { return }
 
-        let decodedPlugin = await decodeURL(url, type: type, sourceId: sourceId)
+        let decodedPlugin = await decodeURL(url, type: type, sourceId: pluginId)
         try Task.checkCancellation()
         guard let plugin = decodedPlugin, plugin.typeCapabilities.contains(.urlDecoding) else {
             throw MankaiErrorCode.browseInvalidPlugin.makeError()
@@ -94,7 +94,7 @@ enum PluginAddConflictResolution: Equatable {
             throw MankaiErrorCode.syncHttpInvalidResponse.makeError()
         }
         let mutation = SyncMutation(
-            entry: .plugin(key: .init(sourceId: sourceId), payload: nil), action: .delete,
+            entry: .plugin(key: .init(pluginId: sourceId), payload: nil), action: .delete,
             date: datetime)
         let deleted = try appDb.write { db in
             guard try SyncService.shouldApply(mutation, in: db) else { return false }
@@ -212,7 +212,7 @@ enum PluginAddConflictResolution: Equatable {
                         throw MankaiErrorCode.syncHttpInvalidResponse.makeError()
                     }
                     let mutation = SyncMutation(
-                        entry: .plugin(key: .init(sourceId: id), payload: nil), action: .delete)
+                        entry: .plugin(key: .init(pluginId: id), payload: nil), action: .delete)
                     _ = try appDb.write { db in try SyncService.enqueue(mutation, in: db) }
                     SyncService.shared.scheduleSync()
                 }

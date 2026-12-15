@@ -30,7 +30,7 @@ struct MangasListView: View {
 
     private let items: Items
     let progressEntries: [String: ProgressModel]?
-    let libraryItems: [String: LibraryModel]?
+    let libraryItems: [String: SavedMangaModel]?
     let showsUnreadTag: Bool
     let allowUnsupportedDetailsNavigation: Bool
     let onRead: (ReaderRoute) -> Void
@@ -59,7 +59,7 @@ struct MangasListView: View {
     init(
         mangas: [String: Manga], plugins: [String: Plugin], keys: [String],
         progressEntries: [String: ProgressModel]? = nil,
-        libraryItems: [String: LibraryModel]? = nil, showsUnreadTag: Bool = false,
+        libraryItems: [String: SavedMangaModel]? = nil, showsUnreadTag: Bool = false,
         allowUnsupportedDetailsNavigation: Bool = false, isLoading: Bool = false,
         emptyState: EmptyState? = nil, onRead: @escaping (ReaderRoute) -> Void
     ) {

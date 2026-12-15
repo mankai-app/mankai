@@ -44,15 +44,15 @@ import GRDB
         }
     }
 
-    /// Saves and queues a local edit, then lets LibraryService clear the update badge.
+    /// Saves and queues a local edit, then lets CollectionService clear the update badge.
     func save(progress: ProgressModel) async throws -> Bool {
         let result = try await update(progress: progress, queueSync: true)
-        if var libraryItem = LibraryService.shared.get(
+        if var libraryItem = CollectionService.shared.get(
             mangaId: progress.mangaId, pluginId: progress.pluginId), libraryItem.updates
         {
             libraryItem.updates = false
             libraryItem.datetime = Date()
-            _ = try await LibraryService.shared.save(libraryItem: libraryItem)
+            _ = try await CollectionService.shared.save(libraryItem: libraryItem)
         }
         return result
     }
@@ -114,7 +114,7 @@ import GRDB
             throw MankaiErrorCode.historyFailedToUpdateHistoryRecord.makeError()
         }
         let mutation = SyncMutation(
-            entry: .progress(key: .init(sourceId: pluginId, mangaId: mangaId), payload: nil),
+            entry: .progress(key: .init(pluginId: pluginId, mangaId: mangaId), payload: nil),
             action: .delete, date: datetime ?? Date())
         let deleted = try await appDb.write { db in
             let key = ["mangaId": mangaId, "pluginId": pluginId]
