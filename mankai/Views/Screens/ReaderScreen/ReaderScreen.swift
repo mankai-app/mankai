@@ -41,6 +41,8 @@ private struct ReaderGroupingKey: Equatable {
 }
 
 @MainActor private enum ReaderGrouping {
+    private static let maxAspectRatioFactor: CGFloat = 1.2
+
     static func prefersTwoPageGroups(
         readingDirection: ReadingDirection, imageLayout: ImageLayout, viewportSize: CGSize
     ) -> Bool {
@@ -56,11 +58,29 @@ private struct ReaderGroupingKey: Equatable {
         urls: [String], images: [String: ReaderImageState], prefersTwoPageGroups: Bool,
         smartGrouping: Bool, smartGroupingSensitivity: Double, adjacencyScores: [String: Double]
     ) -> [ReaderGroup] {
+        func imageSize(for url: String) -> CGSize? {
+            guard case .success(let image) = images[url] else { return nil }
+            return image.size
+        }
+
+        func canGroup(_ firstURL: String, _ secondURL: String) -> Bool {
+            let firstSize = imageSize(for: firstURL)
+            let secondSize = imageSize(for: secondURL)
+            if let firstSize, firstSize.width > firstSize.height { return false }
+            if let secondSize, secondSize.width > secondSize.height { return false }
+
+            guard smartGrouping, let firstSize, let secondSize else { return true }
+            let firstRatio = firstSize.width / firstSize.height
+            let secondRatio = secondSize.width / secondSize.height
+            return max(firstRatio, secondRatio) <= min(firstRatio, secondRatio)
+                * maxAspectRatioFactor
+        }
+
         func startsSpread(at index: Int) -> Bool {
             guard smartGrouping, index + 1 < urls.count else { return false }
             let firstURL = urls[index]
             let secondURL = urls[index + 1]
-            return !isWide(url: firstURL, images: images) && !isWide(url: secondURL, images: images)
+            return canGroup(firstURL, secondURL)
                 && adjacencyScores[pairKey(firstURL, secondURL), default: 0]
                     > (1 - smartGroupingSensitivity)
         }
@@ -73,8 +93,8 @@ private struct ReaderGroupingKey: Equatable {
             if index + 1 < urls.count {
                 let nextURL = urls[index + 1]
                 if startsSpread(at: index)
-                    || (prefersTwoPageGroups && !isWide(url: url, images: images)
-                        && !isWide(url: nextURL, images: images) && !startsSpread(at: index + 1))
+                    || (prefersTwoPageGroups && canGroup(url, nextURL)
+                        && !startsSpread(at: index + 1))
                 {
                     groups.append(ReaderGroup(url, nextURL))
                     index += 2
@@ -90,11 +110,6 @@ private struct ReaderGroupingKey: Equatable {
 
     static func pairKey(_ firstURL: String, _ secondURL: String) -> String {
         "\(firstURL)|\(secondURL)"
-    }
-
-    private static func isWide(url: String, images: [String: ReaderImageState]) -> Bool {
-        guard case .success(let image) = images[url] else { return false }
-        return image.size.width > image.size.height
     }
 }
 
