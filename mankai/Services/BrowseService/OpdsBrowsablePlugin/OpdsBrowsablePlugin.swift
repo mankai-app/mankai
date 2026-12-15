@@ -136,7 +136,9 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
         self.configuration = configuration
         self.session = session ?? OpdsSession(configuration: configuration)
 
-        let allParsers: [Parser] = [CbzParser(), CbrParser(), PdfParser(), EpubParser()]
+        let allParsers: [Parser] = [
+            CbzParser(), CbrParser(), Cb7Parser(), PdfParser(), EpubParser()
+        ]
         var parsers: [String: Parser] = [:]
         for parser in allParsers {
             for ext in parser.supportedExtensions { parsers[ext.lowercased()] = parser }

@@ -1,5 +1,5 @@
 {
-  "originHash" : "ca3af85f285d19004f636696a32ad8e44504e294cdc8a0669657a9930fc6186e",
+  "originHash" : "65007a01bbc5424088e5413a9fb2e156774ce363e2c2e507d7278dbf70d121ff",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -34,6 +34,15 @@
       "state" : {
         "revision" : "f46dbdd18e9b598e297ca65911e150f6fbecd40e",
         "version" : "1.8.2"
+      }
+    },
+    {
+      "identity" : "sevenzip.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/mtgto/SevenZip.swift",
+      "state" : {
+        "revision" : "0cd5222205c685f300d817bcedfc879e4083deaa",
+        "version" : "0.5.0"
       }
     },
     {

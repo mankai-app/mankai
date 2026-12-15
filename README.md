@@ -40,7 +40,7 @@ Built with SwiftUI and UIKit, Mankai brings local books, network libraries, and 
 ## Features
 
 - **Flexible sources** — JavaScript, file system, Mankai Compatible, Komga Server, Kavita Server, and Suwayomi Server sources, plus OPDS catalogs and SMB, FTP, SFTP, FTPS, NFS, and WebDAV shares.
-- **Local books** — Read MMA, CBZ, CBR, EPUB, and PDF files from your device or connected shares.
+- **Local books** — Read MMA, CBZ, CBR, CB7, EPUB, and PDF files from your device or connected shares.
 - **Reader controls** — Paged and continuous layouts, horizontal and vertical navigation, and page-curl transitions.
 - **Image processing** — [Automatic spread grouping](#smart-grouping), optional [on-device 4× AI upscaling](#real-esrgan-upscaling), and configurable remote image processors.
 - **Collections and downloads** — Bookmark titles, track reading history, and download chapters for offline reading.
@@ -76,6 +76,7 @@ Built with SwiftUI and UIKit, Mankai brings local books, network libraries, and 
 - [x] **EPUB** - Digital book format.
 - [x] **PDF** - Portable Document Format.
 - [x] **CBR** - Comic Book RAR archive.
+- [x] **CB7** - Comic Book 7-Zip archive.
 - [x] **Mankai Custom Format** - ZIP archives with manga metadata and chapter images.
 
 ### AI Features

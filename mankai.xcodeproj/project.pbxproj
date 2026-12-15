@@ -24,6 +24,8 @@
 		E464751330239A9C003786FA /* ReerCodable in Frameworks */ = {isa = PBXBuildFile; productRef = E464751230239A9C003786FA /* ReerCodable */; };
 		E4840F002F42418F0029353D /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E4840EFF2F42418F0029353D /* InfoPlist.xcstrings */; };
 		E4957CDC304191BB001BC491 /* NFSKit in Frameworks */ = {isa = PBXBuildFile; productRef = E4957CDB304191BB001BC491 /* NFSKit */; };
+		E4C19D1130D2095900934705 /* SevenZip in Frameworks */ = {isa = PBXBuildFile; productRef = E4C19D1030D2095900934705 /* SevenZip */; };
+		E4C19D1330D2096200934705 /* SevenZip in Frameworks */ = {isa = PBXBuildFile; productRef = E4C19D1230D2096200934705 /* SevenZip */; };
 		E4C616472E0DA05400AC484A /* WrappingHStack in Frameworks */ = {isa = PBXBuildFile; productRef = E4C616462E0DA05400AC484A /* WrappingHStack */; };
 		E4CAEFFC3006797500208FB4 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = E4CAEFFB3006797500208FB4 /* ZIPFoundation */; };
 		E4ED565F303371BB00F0499C /* WebDAV in Frameworks */ = {isa = PBXBuildFile; productRef = E4ED565E303371BB00F0499C /* WebDAV */; };
@@ -121,6 +123,7 @@
 				E435FD9E30B83A4600DA79C4 /* CoreFoundation.framework in Frameworks */,
 				E435F44E30B73A4D00DA79C4 /* SwiftSMB in Frameworks */,
 				E435942E3074B91000D2CB2C /* Supabase in Frameworks */,
+				E4C19D1130D2095900934705 /* SevenZip in Frameworks */,
 				E43513D130B9C75500DA79C4 /* Unrar in Frameworks */,
 				E435F62330B81F8100DA79C4 /* curl.xcframework in Frameworks */,
 				E435FDA030B83A4D00DA79C4 /* Network.framework in Frameworks */,
@@ -134,6 +137,7 @@
 				E4ED56673033735F00F0499C /* SWXMLHash in Frameworks */,
 				E43513D430B9C77100DA79C4 /* Unrar in Frameworks */,
 				E427B77D3007F96E003649A2 /* QuickLookThumbnailing.framework in Frameworks */,
+				E4C19D1330D2096200934705 /* SevenZip in Frameworks */,
 				E427B8743007F9E2003649A2 /* ZIPFoundation in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -209,6 +213,7 @@
 				E435050930B883E800DA79C4 /* GRDB */,
 				E43513D030B9C75500DA79C4 /* Unrar */,
 				E43515B030B9CF1C00DA79C4 /* OpenCC */,
+				E4C19D1030D2095900934705 /* SevenZip */,
 			);
 			productName = mankai;
 			productReference = E40C6B342E05A95700AF2FC9 /* mankai.app */;
@@ -234,6 +239,7 @@
 				E427B8733007F9E2003649A2 /* ZIPFoundation */,
 				E4ED56663033735F00F0499C /* SWXMLHash */,
 				E43513D330B9C77100DA79C4 /* Unrar */,
+				E4C19D1230D2096200934705 /* SevenZip */,
 			);
 			productName = mankaiThumbnail;
 			productReference = E427B77B3007F96E003649A2 /* mankaiThumbnail.appex */;
@@ -282,6 +288,7 @@
 				E435050830B883E800DA79C4 /* XCRemoteSwiftPackageReference "GRDB" */,
 				E43513CF30B9C75500DA79C4 /* XCRemoteSwiftPackageReference "Unrar" */,
 				E43515AF30B9CF1C00DA79C4 /* XCRemoteSwiftPackageReference "SwiftyOpenCC" */,
+				E4C19D0F30D2095900934705 /* XCRemoteSwiftPackageReference "SevenZip" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E40C6B352E05A95700AF2FC9 /* Products */;
@@ -479,7 +486,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = SakuraColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 232;
+				CURRENT_PROJECT_VERSION = 233;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				ENABLE_PREVIEWS = YES;
@@ -526,7 +533,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = SakuraColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 232;
+				CURRENT_PROJECT_VERSION = 233;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				ENABLE_PREVIEWS = YES;
@@ -569,7 +576,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 232;
+				CURRENT_PROJECT_VERSION = 233;
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = mankaiThumbnail/Info.plist;
@@ -602,7 +609,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 232;
+				CURRENT_PROJECT_VERSION = 233;
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = mankaiThumbnail/Info.plist;
@@ -728,6 +735,14 @@
 				revision = ec63d055b9ee08d609d3c6cb32f42c07edc7bdf7;
 			};
 		};
+		E4C19D0F30D2095900934705 /* XCRemoteSwiftPackageReference "SevenZip" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/mtgto/SevenZip.swift";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.5.0;
+			};
+		};
 		E4C616452E0DA05400AC484A /* XCRemoteSwiftPackageReference "WrappingHStack" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/dkk/WrappingHStack";
@@ -817,6 +832,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E4957CDA304191BB001BC491 /* XCRemoteSwiftPackageReference "NFSKit" */;
 			productName = NFSKit;
+		};
+		E4C19D1030D2095900934705 /* SevenZip */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E4C19D0F30D2095900934705 /* XCRemoteSwiftPackageReference "SevenZip" */;
+			productName = SevenZip;
+		};
+		E4C19D1230D2096200934705 /* SevenZip */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E4C19D0F30D2095900934705 /* XCRemoteSwiftPackageReference "SevenZip" */;
+			productName = SevenZip;
 		};
 		E4C616462E0DA05400AC484A /* WrappingHStack */ = {
 			isa = XCSwiftPackageProductDependency;

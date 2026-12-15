@@ -27,6 +27,34 @@
       },
       "shouldTranslate" : false
     },
+    "Comic Book 7-Zip" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comic Book 7-Zip"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7-Zip形式のコミック"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7-Zip 漫画归档"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7-Zip 漫畫封存檔"
+          }
+        }
+      }
+    },
     "Comic Book RAR" : {
       "localizations" : {
         "en" : {

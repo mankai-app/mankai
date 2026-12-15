@@ -18,7 +18,7 @@ protocol ThumbnailHandler: Sendable {
 
 enum ThumbnailHandlers {
     static let all: [ThumbnailHandler] = [
-        CbzThumbnailHandler(), CbrThumbnailHandler(), MmaThumbnailHandler()
+        CbzThumbnailHandler(), CbrThumbnailHandler(), Cb7ThumbnailHandler(), MmaThumbnailHandler()
     ]
 
     static func handler(forExtension ext: String) -> ThumbnailHandler? {

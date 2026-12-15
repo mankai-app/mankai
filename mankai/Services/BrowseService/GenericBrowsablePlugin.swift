@@ -219,12 +219,13 @@ where Session: BrowsableSession, Session.Config == Config {
         } else {
             let cbzParser = CbzParser()
             let cbrParser = CbrParser()
+            let cb7Parser = Cb7Parser()
             let pdfParser = PdfParser()
             let epubParser = EpubParser()
             let mmaParser = MmaParser()
             self.parsers = [
-                cbzParser.id: cbzParser, cbrParser.id: cbrParser, pdfParser.id: pdfParser,
-                epubParser.id: epubParser, mmaParser.id: mmaParser
+                cbzParser.id: cbzParser, cbrParser.id: cbrParser, cb7Parser.id: cb7Parser,
+                pdfParser.id: pdfParser, epubParser.id: epubParser, mmaParser.id: mmaParser
             ]
         }
 
