@@ -3,57 +3,87 @@
 set -eu
 
 project="mankai.xcodeproj/project.pbxproj"
-swift_format_config=".swift-format"
 
-# Git normally invokes hooks from the repository root, but resolve it
-# explicitly so this hook also works when it is run manually.
+# Git normally invokes hooks from the repository root, but resolve it explicitly so this hook also works when it is run manually.
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
+export GIT_OPTIONAL_LOCKS=0
 
 if [ ! -f "$project" ]; then
     echo "pre-commit: cannot find $project" >&2
     exit 1
 fi
 
-# Staging the whole project file below must not sweep unrelated edits into the
-# commit. Ask the developer to make an explicit staging decision first.
 if ! git diff --quiet -- "$project"; then
     echo "pre-commit: $project has unstaged changes." >&2
     echo "Stage or stash them before committing." >&2
     exit 1
 fi
 
-# Reuse the same NUL-delimited paths for validation, formatting, and staging.
-staged_swift_files="$(mktemp "${TMPDIR:-/tmp}/mankai-staged-swift.XXXXXX")"
-trap 'rm -f "$staged_swift_files"' EXIT
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/mankai-pre-commit.XXXXXX")"
+trap 'rm -rf "$scratch"' EXIT
+staged_swift_files="$scratch/swift-files"
 git diff --cached --name-only --diff-filter=ACMR -z -- '*.swift' > "$staged_swift_files"
 
+# Prepare the patch from copies so a blocked index leaves the worktree intact.
+mkdir -p "$scratch/a/${project%/*}"
+cp -p "$project" "$scratch/a/$project"
 if [ -s "$staged_swift_files" ]; then
-    # Formatting and staging a partially staged file would include unstaged edits.
     xargs -0 sh -c '
+        original_tree=$1
+        shift
         if ! git --literal-pathspecs diff --quiet -- "$@"; then
             echo "pre-commit: staged Swift files have unstaged changes:" >&2
             git --literal-pathspecs diff --name-only -- "$@" >&2
             echo "Stage or stash them before committing." >&2
             exit 255
         fi
-    ' sh < "$staged_swift_files"
+        for file do
+            destination="$original_tree/$file"
+            mkdir -p "${destination%/*}" && cp -pP -- "$file" "$destination" || exit 255
+        done
+    ' sh "$scratch/a" < "$staged_swift_files"
+fi
+cp -Rp "$scratch/a" "$scratch/b"
 
-    set -- xcrun swift-format format --in-place -p
-    if [ -f "$swift_format_config" ]; then
-        set -- "$@" --configuration "$swift_format_config"
-    fi
-    xargs -0 "$@" -- < "$staged_swift_files"
-
-    # Take the index lock once for all formatted files.
-    git --literal-pathspecs add --pathspec-from-file="$staged_swift_files" --pathspec-file-nul
+if [ -s "$staged_swift_files" ]; then
+    (
+        cd "$scratch/b"
+        set -- xcrun swift-format format --in-place -p
+        if [ -f "$repo_root/.swift-format" ]; then
+            set -- "$@" --configuration "$repo_root/.swift-format"
+        fi
+        xargs -0 "$@" -- < "$staged_swift_files"
+    )
 fi
 
-# agvtool updates CURRENT_PROJECT_VERSION for every target in the project.
-xcrun agvtool next-version -all
+# Xcode generates CFBundleVersion from CURRENT_PROJECT_VERSION for both targets.
+if ! (cd "$scratch/b" && xcrun agvtool -noscm next-version) > "$scratch/version.log"; then
+    cat "$scratch/version.log" >&2
+    exit 1
+fi
 
-# The parent .xcodeproj directory is ignored, but project.pbxproj is already a
-# tracked file. Update tracked paths only so Git does not reject the ignored
-# parent directory.
-git add --update -- "$project"
+diff_status=0
+git -C "$scratch" diff --no-index --no-prefix --binary --no-renames \
+    --no-ext-diff --no-textconv --no-color -- a b > "$scratch/updates.patch" || diff_status=$?
+if [ "$diff_status" -ne 1 ] || [ ! -s "$scratch/updates.patch" ]; then
+    echo "pre-commit: could not prepare the build number update." >&2
+    exit 1
+fi
+
+# Git locks the commit index before applying or staging the patch.
+# Allow the patch context to match after Git normalizes CRLF checkouts.
+retries=0
+until LC_ALL=C git apply --index --ignore-space-change --whitespace=nowarn \
+    "$scratch/updates.patch" 2>"$scratch/apply.err"; do
+    if [ "$retries" -ge 5 ] ||
+        ! grep -Eq "^fatal: Unable to create '.*\.lock': File exists\.$" "$scratch/apply.err"; then
+        cat "$scratch/apply.err" >&2
+        exit 1
+    fi
+    retries=$((retries + 1))
+    sleep 1
+done
+
+cat "$scratch/version.log"
 echo "pre-commit: formatted staged Swift files and incremented the build number"

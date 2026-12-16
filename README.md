@@ -167,7 +167,7 @@ Performance benchmarks on **iPhone 15**:
 
 **Automatic Build Numbers**
 
-The repository includes a pre-commit hook that formats all staged Swift files in parallel with `xcrun swift-format` and increments Xcode's `CURRENT_PROJECT_VERSION` for every target with `xcrun agvtool next-version -all`. The app and thumbnail extension build numbers stay synchronized.
+The pre-commit hook formats staged Swift files in parallel with `xcrun swift-format` and increments Xcode's `CURRENT_PROJECT_VERSION` with `xcrun agvtool -noscm next-version`. Xcode uses that setting as the build number for both the app and the thumbnail extension.
 
 Enable the version-controlled hooks once after cloning:
 
@@ -175,7 +175,7 @@ Enable the version-controlled hooks once after cloning:
 git config core.hooksPath .githooks
 ```
 
-The hook stages formatter output and the updated Xcode project file automatically. If a staged Swift file or the project file has unstaged changes, the commit stops so unrelated edits are not staged silently, stage or stash those changes and retry the commit.
+The hook applies and stages both updates together. If another process holds the Git index lock, the hook retries for up to five seconds. If the lock persists or a Swift file being committed or the project file has unstaged changes, the hook stops before applying its updates.
 
 **Performance with Debugger Attached (e.g., from Xcode):**
 
