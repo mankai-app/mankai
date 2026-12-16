@@ -16,9 +16,6 @@
 		E43515B130B9CF1C00DA79C4 /* OpenCC in Frameworks */ = {isa = PBXBuildFile; productRef = E43515B030B9CF1C00DA79C4 /* OpenCC */; };
 		E435942E3074B91000D2CB2C /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = E435942D3074B91000D2CB2C /* Supabase */; };
 		E435F44E30B73A4D00DA79C4 /* SwiftSMB in Frameworks */ = {isa = PBXBuildFile; productRef = E435F44D30B73A4D00DA79C4 /* SwiftSMB */; };
-		E435F62330B81F8100DA79C4 /* curl.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = E435F62230B81F8100DA79C4 /* curl.xcframework */; };
-		E435FD9E30B83A4600DA79C4 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E435FD9D30B83A4600DA79C4 /* CoreFoundation.framework */; };
-		E435FDA030B83A4D00DA79C4 /* Network.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E435FD9F30B83A4D00DA79C4 /* Network.framework */; };
 		E46452943020E344003786FA /* SwiftPackageListUI in Frameworks */ = {isa = PBXBuildFile; productRef = E46452933020E344003786FA /* SwiftPackageListUI */; };
 		E46452A13020F123003786FA /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = E46452A03020F123003786FA /* LICENSE */; };
 		E464751330239A9C003786FA /* ReerCodable in Frameworks */ = {isa = PBXBuildFile; productRef = E464751230239A9C003786FA /* ReerCodable */; };
@@ -26,6 +23,7 @@
 		E4957CDC304191BB001BC491 /* NFSKit in Frameworks */ = {isa = PBXBuildFile; productRef = E4957CDB304191BB001BC491 /* NFSKit */; };
 		E4C19D1130D2095900934705 /* SevenZip in Frameworks */ = {isa = PBXBuildFile; productRef = E4C19D1030D2095900934705 /* SevenZip */; };
 		E4C19D1330D2096200934705 /* SevenZip in Frameworks */ = {isa = PBXBuildFile; productRef = E4C19D1230D2096200934705 /* SevenZip */; };
+		E4C1B72C30D28D3D00934705 /* SwiftFTP in Frameworks */ = {isa = PBXBuildFile; productRef = E4C1B72B30D28D3D00934705 /* SwiftFTP */; };
 		E4C616472E0DA05400AC484A /* WrappingHStack in Frameworks */ = {isa = PBXBuildFile; productRef = E4C616462E0DA05400AC484A /* WrappingHStack */; };
 		E4CAEFFC3006797500208FB4 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = E4CAEFFB3006797500208FB4 /* ZIPFoundation */; };
 		E4ED565F303371BB00F0499C /* WebDAV in Frameworks */ = {isa = PBXBuildFile; productRef = E4ED565E303371BB00F0499C /* WebDAV */; };
@@ -62,9 +60,6 @@
 		E40C6B342E05A95700AF2FC9 /* mankai.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = mankai.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E427B77B3007F96E003649A2 /* mankaiThumbnail.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = mankaiThumbnail.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E427B77C3007F96E003649A2 /* QuickLookThumbnailing.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuickLookThumbnailing.framework; path = System/Library/Frameworks/QuickLookThumbnailing.framework; sourceTree = SDKROOT; };
-		E435F62230B81F8100DA79C4 /* curl.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = curl.xcframework; path = Frameworks/curl.xcframework; sourceTree = "<group>"; };
-		E435FD9D30B83A4600DA79C4 /* CoreFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreFoundation.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk/System/Library/Frameworks/CoreFoundation.framework; sourceTree = DEVELOPER_DIR; };
-		E435FD9F30B83A4D00DA79C4 /* Network.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Network.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk/System/Library/Frameworks/Network.framework; sourceTree = DEVELOPER_DIR; };
 		E46452A03020F123003786FA /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
 		E4840EFF2F42418F0029353D /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		E4FD1E762E0AC5C6000E430F /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -116,17 +111,15 @@
 				E46452943020E344003786FA /* SwiftPackageListUI in Frameworks */,
 				E4957CDC304191BB001BC491 /* NFSKit in Frameworks */,
 				E464751330239A9C003786FA /* ReerCodable in Frameworks */,
+				E4C1B72C30D28D3D00934705 /* SwiftFTP in Frameworks */,
 				E4ED565F303371BB00F0499C /* WebDAV in Frameworks */,
 				E435050A30B883E800DA79C4 /* GRDB in Frameworks */,
 				E4C616472E0DA05400AC484A /* WrappingHStack in Frameworks */,
 				E4CAEFFC3006797500208FB4 /* ZIPFoundation in Frameworks */,
-				E435FD9E30B83A4600DA79C4 /* CoreFoundation.framework in Frameworks */,
 				E435F44E30B73A4D00DA79C4 /* SwiftSMB in Frameworks */,
 				E435942E3074B91000D2CB2C /* Supabase in Frameworks */,
 				E4C19D1130D2095900934705 /* SevenZip in Frameworks */,
 				E43513D130B9C75500DA79C4 /* Unrar in Frameworks */,
-				E435F62330B81F8100DA79C4 /* curl.xcframework in Frameworks */,
-				E435FDA030B83A4D00DA79C4 /* Network.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -170,9 +163,6 @@
 		E4958E132F2FB386004F2F4D /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				E435FD9F30B83A4D00DA79C4 /* Network.framework */,
-				E435FD9D30B83A4600DA79C4 /* CoreFoundation.framework */,
-				E435F62230B81F8100DA79C4 /* curl.xcframework */,
 				E427B77C3007F96E003649A2 /* QuickLookThumbnailing.framework */,
 			);
 			name = Frameworks;
@@ -193,7 +183,6 @@
 			buildRules = (
 			);
 			dependencies = (
-				E46452963020E357003786FA /* PBXTargetDependency */,
 				E427B7833007F96E003649A2 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
@@ -214,6 +203,7 @@
 				E43513D030B9C75500DA79C4 /* Unrar */,
 				E43515B030B9CF1C00DA79C4 /* OpenCC */,
 				E4C19D1030D2095900934705 /* SevenZip */,
+				E4C1B72B30D28D3D00934705 /* SwiftFTP */,
 			);
 			productName = mankai;
 			productReference = E40C6B342E05A95700AF2FC9 /* mankai.app */;
@@ -289,6 +279,7 @@
 				E43513CF30B9C75500DA79C4 /* XCRemoteSwiftPackageReference "Unrar" */,
 				E43515AF30B9CF1C00DA79C4 /* XCRemoteSwiftPackageReference "SwiftyOpenCC" */,
 				E4C19D0F30D2095900934705 /* XCRemoteSwiftPackageReference "SevenZip" */,
+				E4C1B72A30D28D3D00934705 /* XCRemoteSwiftPackageReference "swift-ftp" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E40C6B352E05A95700AF2FC9 /* Products */;
@@ -343,10 +334,6 @@
 			isa = PBXTargetDependency;
 			target = E427B77A3007F96E003649A2 /* mankaiThumbnail */;
 			targetProxy = E427B7823007F96E003649A2 /* PBXContainerItemProxy */;
-		};
-		E46452963020E357003786FA /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			productRef = E46452953020E357003786FA /* SwiftPackageListPlugin */;
 		};
 /* End PBXTargetDependency section */
 
@@ -486,7 +473,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = SakuraColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 233;
+				CURRENT_PROJECT_VERSION = 234;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				ENABLE_PREVIEWS = YES;
@@ -519,7 +506,6 @@
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_OBJC_BRIDGING_HEADER = mankai/Services/BrowseService/FtpBrowsablePlugin/FtpCurl.h;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -533,7 +519,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = SakuraColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 233;
+				CURRENT_PROJECT_VERSION = 234;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				ENABLE_PREVIEWS = YES;
@@ -566,7 +552,6 @@
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_OBJC_BRIDGING_HEADER = mankai/Services/BrowseService/FtpBrowsablePlugin/FtpCurl.h;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -576,7 +561,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 233;
+				CURRENT_PROJECT_VERSION = 234;
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = mankaiThumbnail/Info.plist;
@@ -609,7 +594,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 233;
+				CURRENT_PROJECT_VERSION = 234;
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = mankaiThumbnail/Info.plist;
@@ -743,6 +728,14 @@
 				minimumVersion = 0.5.0;
 			};
 		};
+		E4C1B72A30D28D3D00934705 /* XCRemoteSwiftPackageReference "swift-ftp" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/nohackjustnoobb/swift-ftp";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 1.1.1;
+			};
+		};
 		E4C616452E0DA05400AC484A /* XCRemoteSwiftPackageReference "WrappingHStack" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/dkk/WrappingHStack";
@@ -818,11 +811,6 @@
 			package = E46452923020E344003786FA /* XCRemoteSwiftPackageReference "swift-package-list" */;
 			productName = SwiftPackageListUI;
 		};
-		E46452953020E357003786FA /* SwiftPackageListPlugin */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = E46452923020E344003786FA /* XCRemoteSwiftPackageReference "swift-package-list" */;
-			productName = "plugin:SwiftPackageListPlugin";
-		};
 		E464751230239A9C003786FA /* ReerCodable */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = E464751130239A9C003786FA /* XCRemoteSwiftPackageReference "ReerCodable" */;
@@ -842,6 +830,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E4C19D0F30D2095900934705 /* XCRemoteSwiftPackageReference "SevenZip" */;
 			productName = SevenZip;
+		};
+		E4C1B72B30D28D3D00934705 /* SwiftFTP */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E4C1B72A30D28D3D00934705 /* XCRemoteSwiftPackageReference "swift-ftp" */;
+			productName = SwiftFTP;
 		};
 		E4C616462E0DA05400AC484A /* WrappingHStack */ = {
 			isa = XCSwiftPackageProductDependency;

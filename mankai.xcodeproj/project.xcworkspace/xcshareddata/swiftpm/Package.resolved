@@ -1,5 +1,5 @@
 {
-  "originHash" : "65007a01bbc5424088e5413a9fb2e156774ce363e2c2e507d7278dbf70d121ff",
+  "originHash" : "e2c62cc37ec04ab958188b6aef1fb80c5f4017d9f2d5b255eedd3edc6912b505",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -97,6 +97,15 @@
       "state" : {
         "revision" : "da9d28d69ebe3894b18376c8f2395c2f37b8448f",
         "version" : "4.5.2"
+      }
+    },
+    {
+      "identity" : "swift-ftp",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/nohackjustnoobb/swift-ftp",
+      "state" : {
+        "revision" : "ac6e4a10f2be58a2f879ef317343400d4ffa97a3",
+        "version" : "1.1.1"
       }
     },
     {
