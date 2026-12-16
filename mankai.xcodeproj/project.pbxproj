@@ -23,7 +23,7 @@
 		E4957CDC304191BB001BC491 /* NFSKit in Frameworks */ = {isa = PBXBuildFile; productRef = E4957CDB304191BB001BC491 /* NFSKit */; };
 		E4C19D1130D2095900934705 /* SevenZip in Frameworks */ = {isa = PBXBuildFile; productRef = E4C19D1030D2095900934705 /* SevenZip */; };
 		E4C19D1330D2096200934705 /* SevenZip in Frameworks */ = {isa = PBXBuildFile; productRef = E4C19D1230D2096200934705 /* SevenZip */; };
-		E4C1B72C30D28D3D00934705 /* SwiftFTP in Frameworks */ = {isa = PBXBuildFile; productRef = E4C1B72B30D28D3D00934705 /* SwiftFTP */; };
+		E4C1B95830D297BE00934705 /* SwiftFTP in Frameworks */ = {isa = PBXBuildFile; productRef = E4C1B95730D297BE00934705 /* SwiftFTP */; };
 		E4C616472E0DA05400AC484A /* WrappingHStack in Frameworks */ = {isa = PBXBuildFile; productRef = E4C616462E0DA05400AC484A /* WrappingHStack */; };
 		E4CAEFFC3006797500208FB4 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = E4CAEFFB3006797500208FB4 /* ZIPFoundation */; };
 		E4ED565F303371BB00F0499C /* WebDAV in Frameworks */ = {isa = PBXBuildFile; productRef = E4ED565E303371BB00F0499C /* WebDAV */; };
@@ -111,7 +111,7 @@
 				E46452943020E344003786FA /* SwiftPackageListUI in Frameworks */,
 				E4957CDC304191BB001BC491 /* NFSKit in Frameworks */,
 				E464751330239A9C003786FA /* ReerCodable in Frameworks */,
-				E4C1B72C30D28D3D00934705 /* SwiftFTP in Frameworks */,
+				E4C1B95830D297BE00934705 /* SwiftFTP in Frameworks */,
 				E4ED565F303371BB00F0499C /* WebDAV in Frameworks */,
 				E435050A30B883E800DA79C4 /* GRDB in Frameworks */,
 				E4C616472E0DA05400AC484A /* WrappingHStack in Frameworks */,
@@ -203,7 +203,7 @@
 				E43513D030B9C75500DA79C4 /* Unrar */,
 				E43515B030B9CF1C00DA79C4 /* OpenCC */,
 				E4C19D1030D2095900934705 /* SevenZip */,
-				E4C1B72B30D28D3D00934705 /* SwiftFTP */,
+				E4C1B95730D297BE00934705 /* SwiftFTP */,
 			);
 			productName = mankai;
 			productReference = E40C6B342E05A95700AF2FC9 /* mankai.app */;
@@ -279,7 +279,7 @@
 				E43513CF30B9C75500DA79C4 /* XCRemoteSwiftPackageReference "Unrar" */,
 				E43515AF30B9CF1C00DA79C4 /* XCRemoteSwiftPackageReference "SwiftyOpenCC" */,
 				E4C19D0F30D2095900934705 /* XCRemoteSwiftPackageReference "SevenZip" */,
-				E4C1B72A30D28D3D00934705 /* XCRemoteSwiftPackageReference "swift-ftp" */,
+				E4C1B95630D297BE00934705 /* XCRemoteSwiftPackageReference "swift-ftp" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E40C6B352E05A95700AF2FC9 /* Products */;
@@ -473,7 +473,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = SakuraColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 234;
+				CURRENT_PROJECT_VERSION = 235;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				ENABLE_PREVIEWS = YES;
@@ -519,7 +519,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = SakuraColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 234;
+				CURRENT_PROJECT_VERSION = 235;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				ENABLE_PREVIEWS = YES;
@@ -561,7 +561,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 234;
+				CURRENT_PROJECT_VERSION = 235;
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = mankaiThumbnail/Info.plist;
@@ -594,7 +594,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 234;
+				CURRENT_PROJECT_VERSION = 235;
 				DEVELOPMENT_TEAM = 27YQ6QDS2R;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = mankaiThumbnail/Info.plist;
@@ -728,12 +728,12 @@
 				minimumVersion = 0.5.0;
 			};
 		};
-		E4C1B72A30D28D3D00934705 /* XCRemoteSwiftPackageReference "swift-ftp" */ = {
+		E4C1B95630D297BE00934705 /* XCRemoteSwiftPackageReference "swift-ftp" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/nohackjustnoobb/swift-ftp";
 			requirement = {
 				kind = upToNextMinorVersion;
-				minimumVersion = 1.1.1;
+				minimumVersion = 1.2.0;
 			};
 		};
 		E4C616452E0DA05400AC484A /* XCRemoteSwiftPackageReference "WrappingHStack" */ = {
@@ -831,9 +831,9 @@
 			package = E4C19D0F30D2095900934705 /* XCRemoteSwiftPackageReference "SevenZip" */;
 			productName = SevenZip;
 		};
-		E4C1B72B30D28D3D00934705 /* SwiftFTP */ = {
+		E4C1B95730D297BE00934705 /* SwiftFTP */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = E4C1B72A30D28D3D00934705 /* XCRemoteSwiftPackageReference "swift-ftp" */;
+			package = E4C1B95630D297BE00934705 /* XCRemoteSwiftPackageReference "swift-ftp" */;
 			productName = SwiftFTP;
 		};
 		E4C616462E0DA05400AC484A /* WrappingHStack */ = {

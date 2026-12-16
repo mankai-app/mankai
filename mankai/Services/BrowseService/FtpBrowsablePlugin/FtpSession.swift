@@ -94,50 +94,57 @@ final class FtpSession: BrowsableSession {
     func list(path: String) async throws -> [BrowsableSessionEntry] {
         try Self.validate(path, allowsRoot: true)
         return try await withClient { client, cancelled in
-            if self.configuration.transferProtocol != .sftp {
-                do {
-                    return try client.listDetails(path)
-                        .compactMap { entry in
-                            guard Self.isValidComponent(entry.name),
-                                let type = entry.facts["type"]?.lowercased(),
-                                type == "dir" || type == "file"
-                            else { return nil }
-                            return BrowsableSessionEntry(
-                                name: entry.name, isDirectory: type == "dir",
-                                isRegularFile: type == "file")
-                        }
-                } catch FTPClientError.transferFailed(let code, _)
-                    where code == CurlCode.couldNotRetrieve.rawValue
-                {
-                    // Some FTP servers reject MLSD.
-                } catch FTPClientError.invalidServerReply {
-                    // Some servers return a listing that cannot be parsed as MLSD.
-                }
-            }
+            let details: [FTPEntry]?
+            do { details = try client.listDetails(path) } catch FTPClientError.transferFailed(
+                let code, _) where code == CurlCode.couldNotRetrieve.rawValue
+            {
+                // Some FTP servers reject MLSD.
+                details = nil
+            } catch FTPClientError.invalidServerReply { details = nil }
 
             try Self.checkCancellation(cancelled)
 
-            // SwiftFTP returns only names for SFTP and legacy FTP listings.
-            var entries: [BrowsableSessionEntry] = []
-            for name in try client.list(path) where Self.isValidComponent(name) {
+            let candidates: [(name: String, type: String?)]
+            if let details {
+                candidates = details.map { ($0.name, $0.facts["type"]?.lowercased()) }
+            } else {
+                candidates = try client.list(path).map { ($0, nil) }
+            }
+
+            let isSFTP = self.configuration.transferProtocol == .sftp
+            return try candidates.compactMap { name, type in
+                guard Self.isValidComponent(name) else { return nil }
+                switch type { case "dir":
+                    return BrowsableSessionEntry(
+                        name: name, isDirectory: true, isRegularFile: false)
+                    case "file":
+                        return BrowsableSessionEntry(
+                            name: name, isDirectory: false, isRegularFile: true)
+                    case nil where details == nil || isSFTP, "slink" where isSFTP: break
+                    default: return nil
+                }
+
                 try Self.checkCancellation(cancelled)
                 let entryPath = PathUtilities.appending(name, to: path)
                 do {
                     _ = try client.list(entryPath)
-                    entries.append(
-                        BrowsableSessionEntry(name: name, isDirectory: true, isRegularFile: false))
-                    continue
+                    return BrowsableSessionEntry(
+                        name: name, isDirectory: true, isRegularFile: false)
                 } catch let error as FTPClientError where Self.isEntryProbeFailure(error) {}
 
+                // SFTP itemInfo reports a link's metadata without resolving its target.
+                guard type != "slink" else { return nil }
                 try Self.checkCancellation(cancelled)
                 do {
-                    _ = try client.fileInfo(entryPath)
-                    entries.append(
-                        BrowsableSessionEntry(name: name, isDirectory: false, isRegularFile: true))
-                } catch let error as FTPClientError where Self.isEntryProbeFailure(error) {}
+                    let item = try client.itemInfo(entryPath)
+                    let itemType = item.facts["type"]?.lowercased()
+                    guard itemType == nil || itemType == "file" else { return nil }
+                    return BrowsableSessionEntry(
+                        name: name, isDirectory: false, isRegularFile: true)
+                } catch let error as FTPClientError where Self.isEntryProbeFailure(error) {
+                    return nil
+                }
             }
-
-            return entries
         }
     }
 
