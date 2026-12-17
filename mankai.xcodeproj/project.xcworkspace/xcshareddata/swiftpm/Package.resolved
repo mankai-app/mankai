@@ -104,8 +104,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/nohackjustnoobb/swift-ftp",
       "state" : {
-        "revision" : "28f8d8469b80e983809a649d83d03da6d655f984",
-        "version" : "1.2.0"
+        "revision" : "fa4480f0c0ea9416fbc31d5e5e825910a96abff9",
+        "version" : "1.2.1"
       }
     },
     {
