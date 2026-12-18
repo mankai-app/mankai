@@ -1,0 +1,401 @@
+{
+  "default-configuration": "Release",
+  "configurations": [
+    "Debug",
+    "Release",
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+      "ja",
+      "zh-Hans",
+      "zh-Hant",
+    ],
+  },
+  "packages": [
+    {
+      "kind": "remote",
+      "repository": "https://github.com/dkk/WrappingHStack",
+      "version": {
+        "up-to-next-minor-version": "2.2.11",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/weichsel/ZIPFoundation",
+      "version": {
+        "up-to-next-minor-version": "0.9.20",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/FelixHerrmann/swift-package-list",
+      "version": {
+        "up-to-next-minor-version": "5.0.0",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/reers/ReerCodable",
+      "version": {
+        "up-to-next-minor-version": "1.8.2",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/nohackjustnoobb/WebDAV-Swift",
+      "version": {
+        "revision": "8bde198bda09978d38e0c2033a9e09bb6a2a1362",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/drmohundro/SWXMLHash",
+      "version": {
+        "up-to-next-minor-version": "8.1.1",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/alexiscn/NFSKit",
+      "version": {
+        "revision": "ec63d055b9ee08d609d3c6cb32f42c07edc7bdf7",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/supabase/supabase-swift.git",
+      "version": {
+        "up-to-next-minor-version": "2.55.0",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/RuiNelson/SwiftSMB",
+      "version": {
+        "up-to-next-minor-version": "5.3.0",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/groue/GRDB.swift",
+      "version": {
+        "up-to-next-minor-version": "7.12.1",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/mtgto/Unrar.swift",
+      "version": {
+        "up-to-next-minor-version": "0.5.4",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/nohackjustnoobb/SwiftyOpenCC",
+      "version": {
+        "up-to-next-minor-version": "1.4.2",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/mtgto/SevenZip.swift",
+      "version": {
+        "up-to-next-minor-version": "0.5.0",
+      },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/nohackjustnoobb/swift-ftp",
+      "version": {
+        "up-to-next-minor-version": "1.2.2",
+      },
+    },
+  ],
+  "files": [
+    { "path": "LICENSE", "target-membership": [ "mankai/resources" ] },
+    { "path": "InfoPlist.xcstrings", "target-membership": [ "mankai/resources" ] },
+    { "path": "Localizable.xcstrings", "target-membership": [ "mankai/resources" ] },
+    {
+      "kind": "folder",
+      "path": "mankai",
+      "target-membership": [
+        "mankai",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "mankai",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    }, {
+      "kind": "folder",
+      "path": "mankaiThumbnail",
+      "target-membership": [
+        "mankaiThumbnail",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "mankaiThumbnail",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Frameworks",
+      "children": [
+        { "path": "<SDK>/System/Library/Frameworks/QuickLookThumbnailing.framework", "target-membership": [ "mankaiThumbnail/frameworks" ] },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/mankai.app", "id": "E40C6B342E05A95700AF2FC9", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/mankaiThumbnail.appex", "id": "E427B77B3007F96E003649A2", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "mankai/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+      ],
+    },
+  ],
+  "targets": [
+    {
+      "name": "mankai",
+      "id": "E40C6B332E05A95700AF2FC9",
+      "product": "Products/mankai.app",
+      "product-type": "application",
+      "dependencies": [
+        "mankaiThumbnail",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
+      ],
+      "package-product-members": [
+        {
+          "package": "GRDB",
+          "product-name": "GRDB",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "NFSKit",
+          "product-name": "NFSKit",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "ReerCodable",
+          "product-name": "ReerCodable",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SWXMLHash",
+          "product-name": "SWXMLHash",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SevenZip",
+          "product-name": "SevenZip",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SwiftSMB",
+          "product-name": "SwiftSMB",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SwiftyOpenCC",
+          "product-name": "OpenCC",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "Unrar",
+          "product-name": "Unrar",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "WebDAV-Swift",
+          "product-name": "WebDAV",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "WrappingHStack",
+          "product-name": "WrappingHStack",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "ZIPFoundation",
+          "product-name": "ZIPFoundation",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "supabase-swift",
+          "product-name": "Supabase",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "swift-ftp",
+          "product-name": "SwiftFTP",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "swift-package-list",
+          "product-name": "SwiftPackageListUI",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES": "LilyIcon RoseIcon SunflowerIcon LotusIcon HydrangeaIcon",
+        "ASSETCATALOG_COMPILER_APPICON_NAME[config=Debug]": "DebugSakuraIcon",
+        "ASSETCATALOG_COMPILER_APPICON_NAME[config=Release]": "SakuraIcon",
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "SakuraColor",
+        "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": "NO",
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "240",
+        "DEVELOPMENT_ASSET_PATHS": "",
+        "DEVELOPMENT_TEAM": "27YQ6QDS2R",
+        "ENABLE_PREVIEWS": "YES",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "mankai/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "Mankai",
+        "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.books",
+        "INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace": "YES",
+        "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
+        "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
+        "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
+        "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
+        "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
+        "INFOPLIST_KEY_UISupportsDocumentBrowser": "YES",
+        "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+        ],
+        "MARKETING_VERSION": "0.11.1",
+        "OTHER_LDFLAGS": [
+          "$(inherited)",
+          "-lz",
+        ],
+        "PRODUCT_BUNDLE_IDENTIFIER": "app.mankai",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
+        "SUPPORTS_MACCATALYST": "YES",
+        "SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD": "NO",
+        "SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD": "NO",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_VERSION": "6.0",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+      },
+    }, {
+      "name": "mankaiThumbnail",
+      "id": "E427B77A3007F96E003649A2",
+      "product": "Products/mankaiThumbnail.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "package-product-members": [
+        {
+          "package": "SWXMLHash",
+          "product-name": "SWXMLHash",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "SevenZip",
+          "product-name": "SevenZip",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "Unrar",
+          "product-name": "Unrar",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "ZIPFoundation",
+          "product-name": "ZIPFoundation",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "240",
+        "DEVELOPMENT_TEAM": "27YQ6QDS2R",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "mankaiThumbnail/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "mankaiThumbnail",
+        "INFOPLIST_KEY_NSHumanReadableCopyright": "",
+        "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "MARKETING_VERSION": "0.11.1",
+        "PRODUCT_BUNDLE_IDENTIFIER": "app.mankai.thumbnail",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SKIP_INSTALL": "YES",
+        "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+        "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
+        "SUPPORTS_MACCATALYST": "YES",
+        "SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD": "NO",
+        "SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD": "NO",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "6.0",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+      },
+    },
+  ],
+  "build-settings": {
+    "ALWAYS_SEARCH_USER_PATHS": "NO",
+    "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": "YES",
+    "CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED": "YES",
+    "CLANG_ANALYZER_NONNULL": "YES",
+    "CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION": "YES_AGGRESSIVE",
+    "CLANG_CXX_LANGUAGE_STANDARD": "gnu++20",
+    "CLANG_ENABLE_MODULES": "YES",
+    "CLANG_ENABLE_OBJC_ARC": "YES",
+    "CLANG_ENABLE_OBJC_WEAK": "YES",
+    "CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING": "YES",
+    "CLANG_WARN_BOOL_CONVERSION": "YES",
+    "CLANG_WARN_COMMA": "YES",
+    "CLANG_WARN_CONSTANT_CONVERSION": "YES",
+    "CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS": "YES",
+    "CLANG_WARN_DIRECT_OBJC_ISA_USAGE": "YES_ERROR",
+    "CLANG_WARN_DOCUMENTATION_COMMENTS": "YES",
+    "CLANG_WARN_EMPTY_BODY": "YES",
+    "CLANG_WARN_ENUM_CONVERSION": "YES",
+    "CLANG_WARN_INFINITE_RECURSION": "YES",
+    "CLANG_WARN_INT_CONVERSION": "YES",
+    "CLANG_WARN_NON_LITERAL_NULL_CONVERSION": "YES",
+    "CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF": "YES",
+    "CLANG_WARN_OBJC_LITERAL_CONVERSION": "YES",
+    "CLANG_WARN_OBJC_ROOT_CLASS": "YES_ERROR",
+    "CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER": "YES",
+    "CLANG_WARN_RANGE_LOOP_ANALYSIS": "YES",
+    "CLANG_WARN_STRICT_PROTOTYPES": "YES",
+    "CLANG_WARN_SUSPICIOUS_MOVE": "YES",
+    "CLANG_WARN_UNGUARDED_AVAILABILITY": "YES_AGGRESSIVE",
+    "CLANG_WARN_UNREACHABLE_CODE": "YES",
+    "CLANG_WARN__DUPLICATE_METHOD_MATCH": "YES",
+    "COPY_PHASE_STRIP": "NO",
+    "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
+    "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
+    "DEVELOPMENT_TEAM": "27YQ6QDS2R",
+    "ENABLE_NS_ASSERTIONS[config=Release]": "NO",
+    "ENABLE_STRICT_OBJC_MSGSEND": "YES",
+    "ENABLE_TESTABILITY[config=Debug]": "YES",
+    "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
+    "GCC_C_LANGUAGE_STANDARD": "gnu17",
+    "GCC_DYNAMIC_NO_PIC[config=Debug]": "NO",
+    "GCC_NO_COMMON_BLOCKS": "YES",
+    "GCC_OPTIMIZATION_LEVEL[config=Debug]": "0",
+    "GCC_PREPROCESSOR_DEFINITIONS[config=Debug]": [
+      "DEBUG=1",
+      "$(inherited)",
+    ],
+    "GCC_WARN_64_TO_32_BIT_CONVERSION": "YES",
+    "GCC_WARN_ABOUT_RETURN_TYPE": "YES_ERROR",
+    "GCC_WARN_UNDECLARED_SELECTOR": "YES",
+    "GCC_WARN_UNINITIALIZED_AUTOS": "YES_AGGRESSIVE",
+    "GCC_WARN_UNUSED_FUNCTION": "YES",
+    "GCC_WARN_UNUSED_VARIABLE": "YES",
+    "IPHONEOS_DEPLOYMENT_TARGET": "18.2",
+    "LOCALIZATION_PREFERS_STRING_CATALOGS": "YES",
+    "MTL_ENABLE_DEBUG_INFO[config=Debug]": "INCLUDE_SOURCE",
+    "MTL_ENABLE_DEBUG_INFO[config=Release]": "NO",
+    "MTL_FAST_MATH": "YES",
+    "ONLY_ACTIVE_ARCH[config=Debug]": "YES",
+    "SDKROOT": "iphoneos",
+    "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+    "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug]": "DEBUG $(inherited)",
+    "SWIFT_COMPILATION_MODE[config=Release]": "wholemodule",
+    "SWIFT_EMIT_LOC_STRINGS": "YES",
+    "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",
+    "VALIDATE_PRODUCT[config=Release]": "YES",
+  },
+  "last-upgrade": "26.1",
+  "last-swift-update": "26.6",
+}
