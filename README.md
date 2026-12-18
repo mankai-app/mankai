@@ -167,7 +167,7 @@ Performance benchmarks on **iPhone 15**:
 
 **Automatic Build Numbers**
 
-The pre-commit hook formats staged Swift files in parallel with `xcrun swift-format` and increments Xcode's `CURRENT_PROJECT_VERSION` with `xcrun agvtool -noscm next-version`. Xcode uses that setting as the build number for both the app and the thumbnail extension.
+The pre-commit hook formats staged Swift files in parallel with `xcrun swift-format` and uses Xcode's `xcodeproj setting` CLI to increment the shared `CURRENT_PROJECT_VERSION` in `project.xcproj`. The hook updates every build configuration of the app and thumbnail extension together.
 
 Enable the version-controlled hooks once after cloning:
 

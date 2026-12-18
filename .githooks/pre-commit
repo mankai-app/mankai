@@ -2,7 +2,7 @@
 
 set -eu
 
-project="mankai.xcodeproj/project.pbxproj"
+project="mankai.xcodeproj/project.xcproj"
 
 # Git normally invokes hooks from the repository root, but resolve it explicitly so this hook also works when it is run manually.
 repo_root="$(git rev-parse --show-toplevel)"
@@ -58,10 +58,43 @@ if [ -s "$staged_swift_files" ]; then
 fi
 
 # Xcode generates CFBundleVersion from CURRENT_PROJECT_VERSION for both targets.
-if ! (cd "$scratch/b" && xcrun agvtool -noscm next-version) > "$scratch/version.log"; then
-    cat "$scratch/version.log" >&2
-    exit 1
-fi
+(
+    cd "$scratch/b"
+    set -- mankai mankaiThumbnail
+
+    for target do
+        if ! xcrun xcodeproj setting get --project "${project%/*}" \
+            CURRENT_PROJECT_VERSION --target "$target"; then
+            echo "pre-commit: could not read CURRENT_PROJECT_VERSION for $target." >&2
+            exit 1
+        fi
+    done > "$scratch/build-versions"
+
+    # The CLI prints one indented value per configuration. Require a shared build number.
+    if ! next_version=$(LC_ALL=C awk '
+        /^  / {
+            sub(/[[:blank:]]+\(xcconfig:.*\)$/, "")
+            sub(/^  .*: /, "")
+            if ($0 !~ /^\047[0-9]+(\.[0-9]+)?(\.[0-9]+)?\047$/ ||
+                (version != "" && version != $0)) {
+                invalid = 1
+            }
+            version = $0
+        }
+        END {
+            if (invalid || version == "") exit 1
+            printf "%.0f\n", int(substr(version, 2)) + 1
+        }
+    ' "$scratch/build-versions"); then
+        echo "pre-commit: CURRENT_PROJECT_VERSION must be the same numeric value in every configuration of both targets." >&2
+        exit 1
+    fi
+
+    for target do
+        xcrun xcodeproj setting set --project "${project%/*}" \
+            CURRENT_PROJECT_VERSION "$next_version" --target "$target"
+    done
+) > "$scratch/version.log"
 
 diff_status=0
 git -C "$scratch" diff --no-index --no-prefix --binary --no-renames \
