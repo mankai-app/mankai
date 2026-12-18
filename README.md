@@ -52,9 +52,7 @@ Built with SwiftUI and UIKit, Mankai brings local books, network libraries, and 
 
 - [x] **Source import links and QR codes** - Review and add one or more sources from links, QR codes, QR images, or pasted links.
 - [x] **Export** - Export and share downloaded chapters as an MMA archive or as separate PDF or CBZ files for each chapter.
-- [ ] ~~**Sharing** - Share manga as an image.~~
 - [x] **Page curl animations** - Choose realistic page-turning animations in the paged reader for a more immersive reading experience.
-- [ ] ~~**NavigationTransition (Hero Animation)** - Add smooth hero animations between related views.~~
 
 ### Sync Engines
 
@@ -82,7 +80,6 @@ Built with SwiftUI and UIKit, Mankai brings local books, network libraries, and 
 ### AI Features
 
 - [x] **AI Upscaling** - Enhance low-resolution pages for a sharper reading experience.
-- [ ] ~~**Smart Dark Mode** - Transform page images into dark-friendly versions with AI while preserving readable line art, contrast, and important details.~~
 
 ## Documentation
 
@@ -107,7 +104,7 @@ To let Mankai's HTTP plugin interact with your server, implement the [Mankai Com
 
 | Reference                                                        | Build                                                                     |
 | :--------------------------------------------------------------- | :------------------------------------------------------------------------ |
-| [Add-source links](https://mankai.app/api/source-links/)         | Import links and QR codes for adding one or more sources.                 |
+| [Deep links](https://mankai.app/api/deep-links/)                 | Links to add sources, open manga details, or configure sync.              |
 | [JavaScript plugins](https://mankai.app/api/javascript-plugins/) | A JavaScript source plugin with browsing, search, chapters, and images.   |
 | [Mankai Compatible API](https://mankai.app/api/http-api/)        | A server implementing compatible HTTP endpoints for Mankai's HTTP plugin. |
 | [Editor API](https://mankai.app/api/editor-api/)                 | Editing support for a Mankai Compatible source.                           |
