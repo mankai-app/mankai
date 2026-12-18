@@ -5318,6 +5318,34 @@
         }
       }
     },
+    "exportCbzOneFilePerChapter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each selected chapter is exported as a separate CBZ archive."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した各章は個別のCBZアーカイブとしてエクスポートされます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个所选章节将导出为单独的 CBZ 归档文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每個所選章節將匯出為獨立的 CBZ 封存檔案。"
+          }
+        }
+      }
+    },
     "exportChaptersNotDownloaded" : {
       "localizations" : {
         "en" : {
@@ -5398,6 +5426,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只能匯出完整下載的章節。"
+          }
+        }
+      }
+    },
+    "exportFailedToCreateCbz" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to create the chapter CBZ archive."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "章のCBZアーカイブを作成できませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法创建章节 CBZ 归档文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法建立章節 CBZ 封存檔案。"
           }
         }
       }
@@ -16059,58 +16115,58 @@
         }
       }
     },
-    "savedToExports" : {
+    "savedToAppDocuments" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved to Exports"
+            "value" : "Saved to App Documents"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exports に保存済み"
+            "value" : "アプリの書類フォルダに保存済み"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已保存到 Exports"
+            "value" : "已保存到应用文档"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已儲存到 Exports"
+            "value" : "已儲存到 App 文件"
           }
         }
       }
     },
-    "saveToExports" : {
+    "saveToAppDocuments" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save to Exports"
+            "value" : "Save to App Documents"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exports に保存"
+            "value" : "アプリの書類フォルダに保存"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存到 Exports"
+            "value" : "保存到应用文档"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "儲存到 Exports"
+            "value" : "儲存到 App 文件"
           }
         }
       }

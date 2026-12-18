@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import ZIPFoundation
 
 typealias ExportProgressHandler = @Sendable (Double) async -> Void
 typealias DownloadedExportChapter = (chapter: Chapter, pages: [String])
@@ -13,13 +14,11 @@ typealias DownloadedExportChapter = (chapter: Chapter, pages: [String])
 enum Exporter: String, CaseIterable, Identifiable, Sendable {
     case mma
     case pdf
+    case cbz
 
     var id: String { rawValue }
 
-    var name: String {
-        switch self { case .mma: return "MMA" case .pdf: return "PDF"
-        }
-    }
+    var name: String { rawValue.uppercased() }
 
     static var temporaryDirectory: URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("exports", isDirectory: true)
@@ -28,6 +27,21 @@ enum Exporter: String, CaseIterable, Identifiable, Sendable {
     static func clearTemporaryFiles() {
         do { try FileUtilities.removeIfPresent(at: temporaryDirectory) } catch {
             Logger.general.error("Failed to clear temporary export files", error: error)
+        }
+    }
+
+    static func addData(
+        _ data: Data, path: String, to archive: Archive,
+        compressionMethod: CompressionMethod = .none
+    ) throws {
+        try Task.checkCancellation()
+        try archive.addEntry(
+            with: path, type: .file, uncompressedSize: Int64(data.count),
+            compressionMethod: compressionMethod
+        ) { position, size in
+            try Task.checkCancellation()
+            let start = Int(position)
+            return data.subdata(in: start..<min(start + size, data.count))
         }
     }
 
@@ -69,8 +83,13 @@ enum Exporter: String, CaseIterable, Identifiable, Sendable {
             return try await MmaExporter.shared.export(
                 manga: manga, chapters: chapters, downloadedManga: downloadedManga,
                 downloadedChapters: downloadedChapters, progress: progress)
+
             case .pdf:
                 return try await PdfExporter.shared.export(
+                    manga: manga, chapters: downloadedChapters, progress: progress)
+
+            case .cbz:
+                return try await CbzExporter.shared.export(
                     manga: manga, chapters: downloadedChapters, progress: progress)
         }
     }

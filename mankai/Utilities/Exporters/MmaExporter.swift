@@ -84,7 +84,7 @@ struct MmaExporter: Sendable {
             }
             if let data {
                 let path = "covers/\(index + 1).\(imageExtension(for: cover))"
-                try addData(data, path: path, to: archive)
+                try Exporter.addData(data, path: path, to: archive)
                 coverPaths[cover] = path
             }
             completedFiles += 1
@@ -120,7 +120,7 @@ struct MmaExporter: Sendable {
                     let path =
                         "images/\(groupIndex + 1)/\(chapterIndex + 1)/\(pageIndex + 1).\(imageExtension(for: page))"
                     let data = try await loadImage(page)
-                    try addData(data, path: path, to: archive)
+                    try Exporter.addData(data, path: path, to: archive)
                     imagePaths.append(path)
                     if firstPagePath == nil { firstPagePath = path }
                     completedFiles += 1
@@ -138,7 +138,7 @@ struct MmaExporter: Sendable {
         let data = try JSONSerialization.data(
             withJSONObject: metadata, options: [.prettyPrinted, .sortedKeys])
         try Task.checkCancellation()
-        try addData(data, path: "metadata.json", to: archive, compressionMethod: .deflate)
+        try Exporter.addData(data, path: "metadata.json", to: archive, compressionMethod: .deflate)
         try Task.checkCancellation()
         await progress(1)
     }
@@ -149,21 +149,6 @@ struct MmaExporter: Sendable {
         let data = try await DownloadPlugin.shared.getImage(path)
         try Task.checkCancellation()
         return data
-    }
-
-    private func addData(
-        _ data: Data, path: String, to archive: Archive,
-        compressionMethod: CompressionMethod = .none
-    ) throws {
-        try Task.checkCancellation()
-        try archive.addEntry(
-            with: path, type: .file, uncompressedSize: Int64(data.count),
-            compressionMethod: compressionMethod
-        ) { position, size in
-            try Task.checkCancellation()
-            let start = Int(position)
-            return data.subdata(in: start..<min(start + size, data.count))
-        }
     }
 
     private func imageExtension(for path: String) -> String {

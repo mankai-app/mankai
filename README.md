@@ -51,7 +51,7 @@ Built with SwiftUI and UIKit, Mankai brings local books, network libraries, and 
 ### App Features
 
 - [x] **Source import links and QR codes** - Review and add one or more sources from links, QR codes, QR images, or pasted links.
-- [x] **Export** - Export downloaded chapters as MMA archives or separate PDF files for each chapter and share them.
+- [x] **Export** - Export and share downloaded chapters as an MMA archive or as separate PDF or CBZ files for each chapter.
 - [ ] ~~**Sharing** - Share manga as an image.~~
 - [x] **Page curl animations** - Choose realistic page-turning animations in the paged reader for a more immersive reading experience.
 - [ ] ~~**NavigationTransition (Hero Animation)** - Add smooth hero animations between related views.~~

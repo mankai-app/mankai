@@ -178,6 +178,7 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case exportChaptersNotDownloaded
     case exportInvalidSelection
     case exportFailedToCreatePdf
+    case exportFailedToCreateCbz
     case historyFailedToUpdateHistoryRecord
     case libraryFailedToUpdateSavedManga
     case libraryFailedToDeleteSavedManga
@@ -390,6 +391,8 @@ enum MankaiErrorCode: CaseIterable, Hashable {
             domain: .export, code: 4, messageKey: "exportInvalidSelection"),
         .exportFailedToCreatePdf: .init(
             domain: .export, code: 5, messageKey: "exportFailedToCreatePdf"),
+        .exportFailedToCreateCbz: .init(
+            domain: .export, code: 6, messageKey: "exportFailedToCreateCbz"),
         .historyFailedToUpdateHistoryRecord: .init(
             domain: .history, code: 1, messageKey: "failedToUpdateHistoryRecord"),
         .libraryFailedToUpdateSavedManga: .init(

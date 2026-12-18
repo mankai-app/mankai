@@ -116,7 +116,7 @@ struct ExportModal: View {
 
     private var noDownloadsView: some View {
         ContentUnavailableView {
-            Label("noDownloadedChapters", systemImage: "arrow.down.circle")
+            Label("noDownloadedChapters", image: "custom.arrow.down.slash")
         } description: {
             Text("exportDownloadedChaptersOnly")
         } actions: {
@@ -152,6 +152,7 @@ struct ExportModal: View {
             } footer: {
                 switch selectedExporter { case .mma: Text("exportMmaSingleFile") case .pdf:
                     Text("exportPdfOneFilePerChapter")
+                    case .cbz: Text("exportCbzOneFilePerChapter")
                 }
             }
 
@@ -197,12 +198,12 @@ struct ExportModal: View {
                     }
 
                     if savedURLs.count == exportURLs.count {
-                        Label("savedToExports", systemImage: "checkmark")
+                        Label("savedToAppDocuments", systemImage: "checkmark")
                             .foregroundStyle(.secondary)
                     } else {
                         Button(action: saveExports) {
                             HStack {
-                                Label("saveToExports", systemImage: "square.and.arrow.down")
+                                Label("saveToAppDocuments", systemImage: "square.and.arrow.down")
                                 if saveTask != nil {
                                     Spacer()
                                     ProgressView()
