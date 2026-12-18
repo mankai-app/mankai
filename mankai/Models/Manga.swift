@@ -60,7 +60,7 @@ struct Chapter: Codable, Equatable {
 struct ChapterLocalization: Codable, Equatable { var title: String? }
 
 /// Optional field overrides by language tag. Manga IDs remain language-independent.
-struct MangaLocalization: Codable {
+struct MangaLocalization: Codable, Equatable {
     var title: String?
     var cover: String?
     var status: Status?
@@ -73,7 +73,7 @@ struct MangaUpdateRequest: Codable {
     var latestChapter: Chapter
 }
 
-@Codable struct Manga: Identifiable {
+@Codable struct Manga: Identifiable, Equatable {
     var id: String
     var title: String?
     var cover: String?

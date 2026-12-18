@@ -109,22 +109,36 @@ import GRDB
         MangaModel(mangaId: manga.id, pluginId: pluginId, info: manga)
     }
 
-    /// Inserts or replaces a snapshot in its own database transaction.
+    /// Saves a snapshot if it is missing or differs from the stored snapshot.
     @discardableResult func upsert(_ snapshot: MangaModel) async throws -> Upsert? {
         try await batchUpsert([snapshot]).first
     }
 
-    /// Inserts or replaces multiple snapshots in their own database transaction.
-    @discardableResult func batchUpsert(_ snapshots: [MangaModel]) async throws -> [Upsert] {
+    /// Saves multiple snapshots in one transaction, skipping unchanged snapshots by default.
+    @discardableResult func batchUpsert(_ snapshots: [MangaModel], onlyIfChanged: Bool = true)
+        async throws -> [Upsert]
+    {
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.libraryFailedToUpdateSavedManga.makeError()
         }
 
         let upserts = try await appDb.write { db -> [Upsert] in
+            var current: [Key: Manga] = [:]
+            if onlyIfChanged {
+                let keys = Set(snapshots.map { Key(pluginId: $0.pluginId, mangaId: $0.mangaId) })
+                current = try Self.fetch(ids: Array(keys), in: db)
+            }
+
             var upserts: [Upsert] = []
             upserts.reserveCapacity(snapshots.count)
 
             for snapshot in snapshots {
+                if onlyIfChanged {
+                    let key = Key(pluginId: snapshot.pluginId, mangaId: snapshot.mangaId)
+                    guard current[key] != snapshot.info else { continue }
+                    current[key] = snapshot.info
+                }
+
                 try snapshot.upsert(db)
                 upserts.append(Upsert(pluginId: snapshot.pluginId, manga: snapshot.info))
             }

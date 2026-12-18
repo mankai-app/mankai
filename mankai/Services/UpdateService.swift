@@ -225,7 +225,7 @@ import Foundation
                     completedMangaIds.insert(result.id)
                 }
 
-                updatedMangaCount += try await persist(persistenceBatch)
+                updatedMangaCount += try await persist(persistenceBatch, comparedTo: snapshots)
                 await advanceProgress(by: completedMangaIds.count - completedBeforeRequest)
             }
 
@@ -251,7 +251,7 @@ import Foundation
                     completedMangaIds.insert(manga.id)
                 }
 
-                updatedMangaCount += try await persist(persistenceBatch)
+                updatedMangaCount += try await persist(persistenceBatch, comparedTo: snapshots)
                 await advanceProgress(by: completedMangaIds.count - completedBeforeRequest)
             }
 
@@ -271,7 +271,7 @@ import Foundation
                     let persistence = makePersistence(
                         manga: manga, mangaId: mangaId, libraryItem: libraryItem, pluginId: pluginId
                     )
-                    updatedMangaCount += try await persist([persistence])
+                    updatedMangaCount += try await persist([persistence], comparedTo: snapshots)
                     unresolvedHydrationIds.remove(mangaId)
                     if completedMangaIds.insert(mangaId).inserted { await advanceProgress() }
                 }
@@ -328,18 +328,31 @@ import Foundation
         return Persistence(libraryItem: libraryItemChanged ? libraryItem : nil, manga: mangaModel)
     }
 
-    /// Refreshes snapshots and saves only library entries changed by an update or hydration.
-    private func persist(_ batch: [Persistence]) async throws -> Int {
+    /// Saves new or changed snapshots and library entries changed by an update or hydration.
+    private func persist(
+        _ batch: [Persistence], comparedTo snapshots: [MangaSnapshotService.Key: Manga]
+    ) async throws -> Int {
         guard !batch.isEmpty else { return 0 }
 
-        try await MangaSnapshotService.shared.batchUpsert(batch.map(\.manga))
+        var snapshotsToSave: [MangaSnapshotService.Key: MangaModel] = [:]
+        for item in batch {
+            let snapshot = item.manga
+            let key = MangaSnapshotService.Key(
+                pluginId: snapshot.pluginId, mangaId: snapshot.mangaId)
+            snapshotsToSave[key] = snapshots[key] == snapshot.info ? nil : snapshot
+        }
+
+        if !snapshotsToSave.isEmpty {
+            try await MangaSnapshotService.shared.batchUpsert(
+                Array(snapshotsToSave.values), onlyIfChanged: false)
+        }
 
         let libraryItems = batch.compactMap(\.libraryItem)
         if !libraryItems.isEmpty {
             _ = try await CollectionService.shared.batchSave(libraryItems: libraryItems)
         }
 
-        return batch.count
+        return snapshotsToSave.count
     }
 
     private func advanceProgress(by count: Int = 1) async {
