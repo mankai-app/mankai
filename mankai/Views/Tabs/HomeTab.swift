@@ -7,15 +7,21 @@
 
 import SwiftUI
 
-private enum HomeMangaStatus: String, CaseIterable {
-    case all
+private enum HomeMangaStatus: CaseIterable, Hashable {
     case onGoing
     case completed
     case updated
     case unread
+
+    var label: Text {
+        switch self { case .onGoing: Text("onGoing") case .completed: Text("mangaCompleted")
+            case .updated: Text("updated")
+            case .unread: Text("unread")
+        }
+    }
 }
 
-private enum HomeDataSource: String, CaseIterable {
+private enum HomeDataSource {
     case collections
     case downloads
 }
@@ -52,8 +58,9 @@ struct HomeTab: View {
 
     // Filter & Search
     @State private var searchText: String = ""
-    @State private var showPlugins: [String] = []
-    @State private var status: HomeMangaStatus = .all
+    @State private var shownSourceIDs: Set<String> = []
+    @State private var shownShareIDs: Set<String> = []
+    @State private var selectedStatuses = Set(HomeMangaStatus.allCases)
     @State private var dataSource: HomeDataSource = .collections
     @State private var showingDownloads = false
     @State private var filesDestinationAfterDownloadsDismiss: FilesTab.Destination?
@@ -73,12 +80,17 @@ struct HomeTab: View {
     private var hasActiveFilters: Bool {
         if dataSource == .downloads { return false }
 
-        let allPluginIds = Set(allPlugins.keys)
-        let showSet = Set(showPlugins)
-        return showSet != allPluginIds
+        return hasStatusFilter || shownSourceIDs != sourceIDs || shownShareIDs != shareIDs
     }
 
+    private var hasStatusFilter: Bool { selectedStatuses != Set(HomeMangaStatus.allCases) }
+
     private var isDownloadsMode: Bool { dataSource == .downloads }
+
+    private var libraryEmptyState: MangasListView.EmptyState {
+        guard library.orders.isEmpty else { return .noResults }
+        return isDownloadsMode ? .noDownloadedManga : .noSavedManga
+    }
 
     private var homeNavigationSubtitle: Text {
         if syncService.isSyncing { return Text("syncing") }
@@ -104,21 +116,9 @@ struct HomeTab: View {
         return pluginsById
     }
 
-    private var availablePlugins: [Plugin] {
-        return pluginService.plugins.sorted { plugin1, plugin2 in
-            let name1 = plugin1.name ?? plugin1.id
-            let name2 = plugin2.name ?? plugin2.id
-            return name1.localizedCaseInsensitiveCompare(name2) == .orderedAscending
-        }
-    }
+    private var sourceIDs: Set<String> { Set(pluginService.plugins.map(\.id)) }
 
-    private var availableShares: [BrowsablePlugin] {
-        return browseService.plugins.sorted { share1, share2 in
-            let name1 = share1.name ?? share1.id
-            let name2 = share2.name ?? share2.id
-            return name1.localizedCaseInsensitiveCompare(name2) == .orderedAscending
-        }
-    }
+    private var shareIDs: Set<String> { Set(browseService.plugins.map(\.id)) }
 
     var body: some View {
         NavigationStack {
@@ -128,8 +128,7 @@ struct HomeTab: View {
                     progressEntries: library.progressEntries, libraryItems: library.libraryItems,
                     showsUnreadTag: true, allowUnsupportedDetailsNavigation: isDownloadsMode,
                     isLoading: isDownloadsMode && library.orders.isEmpty && isLoadingDownloads,
-                    emptyState: !isDownloadsMode && library.orders.isEmpty
-                        ? .noSavedManga : .noResults, onRead: { readerRoute = $0 })
+                    emptyState: libraryEmptyState, onRead: { readerRoute = $0 })
             }
             .scrollBounceBehavior(.always, axes: .vertical)
             .refreshable {
@@ -138,26 +137,11 @@ struct HomeTab: View {
             .navigationTitle("home").navigationSubtitleIfAvailable(homeNavigationSubtitle)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Picker("source", selection: $dataSource) {
-                            Text("collections").tag(HomeDataSource.collections)
-                            Text("downloads").tag(HomeDataSource.downloads)
-                        }
-
-                        Picker("status", selection: $status) {
-                            Text("all").tag(HomeMangaStatus.all)
-                            Text("onGoing").tag(HomeMangaStatus.onGoing)
-                            Text("mangaCompleted").tag(HomeMangaStatus.completed)
-                            Text("updated").tag(HomeMangaStatus.updated)
-                            Text("unread").tag(HomeMangaStatus.unread)
-                        }
-                        .disabled(isDownloadsMode)
-                    } label: {
-                        Text(
-                            LocalizedStringKey(
-                                isDownloadsMode || status == .all
-                                    ? dataSource.rawValue : status.rawValue))
+                    Picker("source", selection: $dataSource) {
+                        Text("collections").tag(HomeDataSource.collections)
+                        Text("downloads").tag(HomeDataSource.downloads)
                     }
+                    .pickerStyle(.menu)
                 }
 
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -175,21 +159,22 @@ struct HomeTab: View {
                     ? LocalizedStringKey("searchDownloadedManga")
                     : LocalizedStringKey("searchSavedManga")
             )
-            .onChange(of: searchText) { filterManga() }.onChange(of: status) { filterManga() }
+            .onChange(of: searchText) { filterManga() }
             .onChange(of: dataSource) {
                 Task { if isDownloadsMode { await reloadDownloads() } else { updateLibrary() } }
             }
             .onAppear {
-                initializeShowPlugins()
+                shownSourceIDs = sourceIDs
+                shownShareIDs = shareIDs
 
                 if isDownloadsMode { Task { await reloadDownloads() } } else { updateLibrary() }
             }
             .onReceive(pluginService.objectWillChange) {
-                initializeShowPlugins()
+                shownSourceIDs = sourceIDs
                 if !isDownloadsMode { updateLibrary() }
             }
             .onReceive(browseService.objectWillChange) {
-                initializeShowPlugins()
+                shownShareIDs = shareIDs
                 if !isDownloadsMode { updateLibrary() }
             }
             .onReceive(CollectionService.shared.changes) { change in
@@ -242,35 +227,53 @@ struct HomeTab: View {
     }
 
     @ViewBuilder private var filterMenuContent: some View {
-        if !availablePlugins.isEmpty {
-            Section("sources") {
-                ForEach(availablePlugins, id: \.id) { plugin in filterToggle(for: plugin) }
+        Section("status") {
+            ForEach(HomeMangaStatus.allCases, id: \.self) { status in
+                filterToggle(status.label, value: status, selection: $selectedStatuses)
             }
         }
 
-        if !availableShares.isEmpty {
-            Section("shares") {
-                ForEach(availableShares, id: \.id) { share in filterToggle(for: share) }
-            }
-        }
+        pluginFilterSection("sources", plugins: pluginService.plugins, selection: $shownSourceIDs)
+        pluginFilterSection("shares", plugins: browseService.plugins, selection: $shownShareIDs)
 
         Section { Button("reset", role: .destructive, action: resetFilters) }
     }
 
-    private func filterToggle(for plugin: Plugin) -> some View {
+    @ViewBuilder private func pluginFilterSection(
+        _ title: LocalizedStringKey, plugins: [Plugin], selection: Binding<Set<String>>
+    ) -> some View {
+        if !plugins.isEmpty {
+            let sortedPlugins = plugins.sorted { first, second in
+                let firstName = first.name ?? first.id
+                let secondName = second.name ?? second.id
+                return firstName.localizedCaseInsensitiveCompare(secondName) == .orderedAscending
+            }
+
+            Section(title) {
+                ForEach(sortedPlugins, id: \.id) { plugin in
+                    filterToggle(
+                        Text(verbatim: plugin.name ?? plugin.id), value: plugin.id,
+                        selection: selection)
+                }
+            }
+        }
+    }
+
+    private func filterToggle<Value: Hashable>(
+        _ label: Text, value: Value, selection: Binding<Set<Value>>
+    ) -> some View {
         Toggle(
-            plugin.name ?? plugin.id,
             isOn: Binding(
-                get: { showPlugins.contains(plugin.id) },
-                set: { isShown in
-                    if isShown {
-                        showPlugins.append(plugin.id)
+                get: { selection.wrappedValue.contains(value) },
+                set: { isSelected in
+                    if isSelected {
+                        selection.wrappedValue.insert(value)
                     } else {
-                        showPlugins.removeAll { $0 == plugin.id }
+                        selection.wrappedValue.remove(value)
                     }
                     filterManga()
                 })
-        )
+        ) { label }
         .menuActionDismissBehavior(.disabled)
     }
 
@@ -441,25 +444,26 @@ struct HomeTab: View {
         }
 
         if !isDownloadsMode {
-            // Filter by shown plugins
+            // Filter by shown sources and shares
             filtered = filtered.filter { key in
-                let pluginId = key.split(separator: "+").first.map(String.init) ?? ""
-                return showPlugins.contains(pluginId)
+                guard let pluginID = state.libraryItems[key]?.pluginId else { return false }
+                if pluginService.getPlugin(pluginID) != nil {
+                    return shownSourceIDs.contains(pluginID)
+                }
+                return shownShareIDs.contains(pluginID)
             }
 
             // Filter by status
-            if status != .all {
+            if hasStatusFilter {
                 filtered = filtered.filter { key in
                     guard let manga = localizedManga(for: key, in: state),
                         let libraryItem = state.libraryItems[key]
                     else { return false }
 
-                    switch status { case .all: return true case .onGoing:
-                        return manga.status == .onGoing
-                        case .completed: return manga.status == .completed
-                        case .updated: return libraryItem.updates
-                        case .unread: return state.progressEntries[key] == nil
-                    }
+                    return (selectedStatuses.contains(.onGoing) && manga.status == .onGoing)
+                        || (selectedStatuses.contains(.completed) && manga.status == .completed)
+                        || (selectedStatuses.contains(.updated) && libraryItem.updates)
+                        || (selectedStatuses.contains(.unread) && state.progressEntries[key] == nil)
                 }
             }
         }
@@ -473,17 +477,10 @@ struct HomeTab: View {
         library = next
     }
 
-    private func setStatus(_ newStatus: HomeMangaStatus) {
-        guard newStatus != status else { return }
-        status = newStatus
-        filterManga()
-    }
-
-    private func initializeShowPlugins() { showPlugins = Array(allPlugins.keys) }
-
     private func resetFilters() {
-        showPlugins = Array(allPlugins.keys)
-        status = .all
+        shownSourceIDs = sourceIDs
+        shownShareIDs = shareIDs
+        selectedStatuses = Set(HomeMangaStatus.allCases)
         filterManga()
     }
 

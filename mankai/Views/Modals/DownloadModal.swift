@@ -22,9 +22,11 @@ struct DownloadModal: View {
         NavigationStack {
             Group {
                 if downloadService.sessionDownloads.isEmpty && savedMangas.isEmpty {
-                    ContentUnavailableView(
-                        "noActiveDownloads", systemImage: "arrow.down.circle",
-                        description: Text("downloadQueueIsEmpty"))
+                    ContentUnavailableView {
+                        Label("noActiveDownloads", image: "custom.arrow.down.slash")
+                    } description: {
+                        Text("downloadQueueIsEmpty")
+                    }
                 } else {
                     List {
                         if !downloadService.sessionDownloads.isEmpty {

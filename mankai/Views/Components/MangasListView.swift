@@ -12,6 +12,7 @@ struct MangasListView: View {
         case noMangaAvailable
         case noResults
         case noSavedManga
+        case noDownloadedManga
     }
 
     private enum Items {
@@ -105,6 +106,12 @@ struct MangasListView: View {
                     ContentUnavailableView(
                         "noSavedManga", systemImage: "bookmark.slash",
                         description: Text("noSavedMangaDescription"))
+                case .noDownloadedManga:
+                    ContentUnavailableView {
+                        Label("noDownloadedManga", image: "custom.arrow.down.slash")
+                    } description: {
+                        Text("noDownloadedMangaDescription")
+                    }
             }
         }
     }
