@@ -216,26 +216,21 @@ struct HistoryItemView: View {
             PluginService.shared.getPlugin(progress.pluginId)
             ?? BrowseService.shared.getPlugin(progress.pluginId)
 
-        manga = MangaSnapshotService.shared.get(
-            mangaId: progress.mangaId, pluginId: progress.pluginId)
-
-        // If not found locally, try fetching from plugin
-        if manga == nil, let plugin = plugin,
-            plugin.supports(.batchMangas) || plugin.supports(.mangaDetails)
-        {
-            do {
-                let fetchedManga: Manga
+        let key = MangaSnapshotService.Key(pluginId: progress.pluginId, mangaId: progress.mangaId)
+        do {
+            var manga = try await MangaSnapshotService.shared.fetchSnapshots(ids: [key])[key]
+            try Task.checkCancellation()
+            if manga == nil, let plugin {
                 if plugin.supports(.batchMangas) {
-                    fetchedManga = try await plugin.getManga(id: progress.mangaId)
-                } else {
-                    fetchedManga = try await plugin.getDetailedManga(progress.mangaId).toManga()
+                    manga = try await plugin.getManga(id: progress.mangaId)
+                } else if plugin.supports(.mangaDetails) {
+                    manga = try await plugin.getDetailedManga(progress.mangaId).toManga()
                 }
-
-                try Task.checkCancellation()
-                manga = fetchedManga
-            } catch is CancellationError { return } catch {
-                Logger.ui.error("Failed to fetch manga from plugin", error: error)
             }
+            try Task.checkCancellation()
+            self.manga = manga
+        } catch is CancellationError { return } catch {
+            Logger.ui.error("Failed to fetch manga for progress", error: error)
         }
 
         isLoading = false

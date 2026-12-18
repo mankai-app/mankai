@@ -281,16 +281,15 @@ struct HomeTab: View {
         var next = HomeLibraryState()
 
         let libraryItems: [SavedMangaModel] = CollectionService.shared.getAll()
+        let snapshots = MangaSnapshotService.shared.cachedSnapshots(
+            ids: libraryItems.map { .init(pluginId: $0.pluginId, mangaId: $0.mangaId) })
         for libraryItem in libraryItems {
             let key = "\(libraryItem.pluginId)+\(libraryItem.mangaId)"
 
             if let plugin = allPlugins[libraryItem.pluginId] { next.plugins[key] = plugin }
 
-            if let manga = MangaSnapshotService.shared.get(
-                mangaId: libraryItem.mangaId, pluginId: libraryItem.pluginId)
-            {
-                next.mangas[key] = manga
-            }
+            next.mangas[key] =
+                snapshots[.init(pluginId: libraryItem.pluginId, mangaId: libraryItem.mangaId)]
 
             next.libraryItems[key] = libraryItem
         }
@@ -317,14 +316,16 @@ struct HomeTab: View {
         guard !changedLibraryItems.isEmpty else { return }
         var next = library
 
+        let snapshots = MangaSnapshotService.shared.cachedSnapshots(
+            ids: changedLibraryItems.map { .init(pluginId: $0.pluginId, mangaId: $0.mangaId) })
         let changedKeys = changedLibraryItems.map { libraryItem in
             let key = "\(libraryItem.pluginId)+\(libraryItem.mangaId)"
 
             next.libraryItems[key] = libraryItem
             next.plugins[key] = allPlugins[libraryItem.pluginId]
             if next.mangas[key] == nil {
-                next.mangas[key] = MangaSnapshotService.shared.get(
-                    mangaId: libraryItem.mangaId, pluginId: libraryItem.pluginId)
+                next.mangas[key] =
+                    snapshots[.init(pluginId: libraryItem.pluginId, mangaId: libraryItem.mangaId)]
             }
 
             return key

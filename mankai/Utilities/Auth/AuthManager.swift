@@ -72,23 +72,26 @@ import Foundation
         (error as NSError).userInfo[MankaiErrorUserInfoKey.httpStatusCode] as? Int == 413
     }
 
-    func postSplittingOn413<Item>(
-        path: String, items: [Item], encode: ([Item]) throws -> Data,
+    func requestSplittingOn413<Item>(
+        method: String = "POST", path: String, items: [Item], encode: ([Item]) throws -> Data,
         onResponse: (Data) throws -> Void
     ) async throws {
         try Task.checkCancellation()
+        let version = sessionVersion
         let data: Data
         do {
             let body = try encode(items)
-            (data, _) = try await post(path: path, body: body)
+            (data, _) = try await request(method: method, path: path, body: body)
         } catch  where items.count > 1 && Self.isContentTooLarge(error) {
+            guard version == sessionVersion else { throw CancellationError() }
             let midpoint = items.count / 2
-            try await postSplittingOn413(
-                path: path, items: Array(items[..<midpoint]), encode: encode, onResponse: onResponse
-            )
-            try await postSplittingOn413(
-                path: path, items: Array(items[midpoint...]), encode: encode, onResponse: onResponse
-            )
+            try await requestSplittingOn413(
+                method: method, path: path, items: Array(items[..<midpoint]), encode: encode,
+                onResponse: onResponse)
+            guard version == sessionVersion else { throw CancellationError() }
+            try await requestSplittingOn413(
+                method: method, path: path, items: Array(items[midpoint...]), encode: encode,
+                onResponse: onResponse)
             return
         }
         try onResponse(data)

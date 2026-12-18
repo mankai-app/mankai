@@ -238,7 +238,7 @@ struct MainScreen: View {
         }
 
         let manga =
-            MangaSnapshotService.shared.get(mangaId: mangaId, pluginId: pluginId)
+            MangaSnapshotService.shared.cachedSnapshot(mangaId: mangaId, pluginId: pluginId)
             ?? Manga(
                 id: mangaId, title: nil, cover: nil, status: nil, latestChapter: nil, updates: nil,
                 meta: nil)

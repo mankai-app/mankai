@@ -394,9 +394,9 @@ class HttpPlugin: Plugin {
     {
         try await setup()
         var mangas: [Manga] = []
-        try await authManager.postSplittingOn413(
-            path: path, items: items, encode: { try $0.encodedData() }
-        ) { data in mangas += try [Manga].decoded(from: data) }
+        try await authManager.requestSplittingOn413(
+            path: path, items: items, encode: { try $0.encodedData() },
+            onResponse: { data in mangas += try [Manga].decoded(from: data) })
         return mangas
     }
 

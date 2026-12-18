@@ -66,6 +66,23 @@ final class HttpEngine: MutationSyncEngine {
         UserDefaults.standard.removeObject(forKey: cursorKey)
     }
 
+    override func fetchMangaSnapshots(keys: [SyncMutation.MangaKey]) async throws -> [MangaSnapshot]
+    {
+        var snapshots: [MangaSnapshot] = []
+        try await authManager.requestSplittingOn413(
+            path: "/snapshot", items: keys, encode: { try JSONEncoder().encode($0) },
+            onResponse: { data in
+                snapshots += try JSONDecoder().decode([MangaSnapshot].self, from: data)
+            })
+        return snapshots
+    }
+
+    override func updateMangaSnapshots(_ snapshots: [MangaSnapshot]) async throws {
+        try await authManager.requestSplittingOn413(
+            method: "PUT", path: "/snapshot", items: snapshots,
+            encode: { try JSONEncoder().encode($0) }, onResponse: { _ in })
+    }
+
     override func sync() async throws {
         guard active else {
             Logger.httpEngine.warning("Cannot start HTTP sync without authentication")

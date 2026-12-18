@@ -8,6 +8,13 @@
 import Foundation
 
 @MainActor class SyncEngine: Identifiable, ObservableObject, Hashable {
+    nonisolated struct MangaSnapshot: Codable {
+        let pluginId: String
+        let manga: Manga
+
+        var key: SyncMutation.MangaKey { .init(pluginId: pluginId, mangaId: manga.id) }
+    }
+
     init() {}
 
     static func == (lhs: SyncEngine, rhs: SyncEngine) -> Bool { return lhs.id == rhs.id }
@@ -29,6 +36,14 @@ import Foundation
     /// Performs a synchronization operation.
     /// - Throws: An error if the synchronization fails.
     func sync() async throws { fatalError("Not Implemented") }
+
+    func fetchMangaSnapshots(keys: [SyncMutation.MangaKey]) async throws -> [MangaSnapshot] {
+        fatalError("Not Implemented")
+    }
+
+    func updateMangaSnapshots(_ snapshots: [MangaSnapshot]) async throws {
+        fatalError("Not Implemented")
+    }
 
     /// Called when the sync engine is selected by the user.
     /// - Throws: An error if the activation process fails.

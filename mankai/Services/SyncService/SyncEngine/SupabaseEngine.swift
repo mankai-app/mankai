@@ -174,6 +174,31 @@ final class SupabaseEngine: MutationSyncEngine {
     }
 
     private struct RPCRequest: Encodable, Sendable { let request: SyncRequest }
+    private struct SnapshotFetchRequest: Encodable, Sendable { let keys: [SyncMutation.MangaKey] }
+    private struct SnapshotUpdateRequest: Encodable, Sendable { let snapshots: [MangaSnapshot] }
+
+    override func fetchMangaSnapshots(keys: [SyncMutation.MangaKey]) async throws -> [MangaSnapshot]
+    {
+        guard let client = supabase, let userID = currentUser?.id else {
+            throw MankaiErrorCode.syncSupabaseNotReady.makeError()
+        }
+        let response =
+            try await client.rpc("fetch_manga_snapshots", params: SnapshotFetchRequest(keys: keys))
+            .execute()
+        guard supabase === client, currentUser?.id == userID else { throw CancellationError() }
+        return try JSONDecoder().decode([MangaSnapshot].self, from: response.data)
+    }
+
+    override func updateMangaSnapshots(_ snapshots: [MangaSnapshot]) async throws {
+        guard let client = supabase, currentUser != nil else {
+            throw MankaiErrorCode.syncSupabaseNotReady.makeError()
+        }
+        _ =
+            try await client.rpc(
+                "update_manga_snapshots", params: SnapshotUpdateRequest(snapshots: snapshots)
+            )
+            .execute()
+    }
 
     override func sync() async throws {
         guard let client = supabase, let userID = currentUser?.id else {

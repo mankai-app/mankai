@@ -106,10 +106,10 @@ final class EditableHttpPlugin: HttpPlugin, Editable {
         try await setup()
 
         let base64Images = images.map { $0.base64EncodedString() }
-        try await authManager.postSplittingOn413(
+        try await authManager.requestSplittingOn413(
             path: "/edit/chapter/\(chapterId)/images", items: base64Images,
-            encode: { try JSONSerialization.data(withJSONObject: ["images": $0]) }
-        ) { _ in objectWillChange.send() }
+            encode: { try JSONSerialization.data(withJSONObject: ["images": $0]) },
+            onResponse: { _ in objectWillChange.send() })
     }
 
     func deleteImages(ids: [String]) async throws {

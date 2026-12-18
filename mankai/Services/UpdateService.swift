@@ -101,6 +101,9 @@ import Foundation
         Logger.updateService.debug(
             "Found \(libraryItems.count) library mangas to check for updates")
 
+        let snapshots = try await MangaSnapshotService.shared.fetchSnapshots(
+            ids: libraryItems.map { .init(pluginId: $0.pluginId, mangaId: $0.mangaId) })
+
         // Group library items by pluginId
         let libraryItemsByPlugin = Dictionary(grouping: libraryItems, by: \.pluginId)
 
@@ -124,31 +127,38 @@ import Foundation
                 continue
             }
 
-            let mangaIds = pluginLibraryItems.map { $0.mangaId }
-
-            let cachedMangas = MangaSnapshotService.shared.get(
-                mangaIds: mangaIds, pluginId: pluginId)
-
             var hydrationIds: [String] = []
             var updateRequests: [MangaUpdateRequest] = []
+            var snapshotBaselines: [SavedMangaModel] = []
+            var completedMangaIds: Set<String> = []
             let usesCustomUpdates = plugin.supports(.mangaUpdates)
-            for libraryItem in pluginLibraryItems {
+            for var libraryItem in pluginLibraryItems {
+                let snapshot = snapshots[.init(pluginId: pluginId, mangaId: libraryItem.mangaId)]
                 let latestChapter = libraryItem.latestChapter
                 if let latestChapter {
                     updateRequests.append(
                         MangaUpdateRequest(id: libraryItem.mangaId, latestChapter: latestChapter))
+                } else if let latestChapter = snapshot?.latestChapter {
+                    libraryItem.latestChapter = latestChapter
+                    libraryItem.datetime = Date()
+                    snapshotBaselines.append(libraryItem)
+                    completedMangaIds.insert(libraryItem.mangaId)
+                    continue
                 }
 
-                if (usesCustomUpdates && cachedMangas[libraryItem.mangaId] == nil)
-                    || latestChapter == nil
-                {
+                if (usesCustomUpdates && snapshot == nil) || latestChapter == nil {
                     hydrationIds.append(libraryItem.mangaId)
                 }
             }
 
+            if !snapshotBaselines.isEmpty {
+                _ = try await CollectionService.shared.batchSave(libraryItems: snapshotBaselines)
+                updatedLibraryItemCount += snapshotBaselines.count
+                await advanceProgress(by: snapshotBaselines.count)
+            }
+
             var unresolvedHydrationIds = Set(hydrationIds)
             var pluginHadError = false
-            var completedMangaIds: Set<String> = []
             let libraryItemsByMangaId = Dictionary(
                 uniqueKeysWithValues: pluginLibraryItems.map { ($0.mangaId, $0) })
 
@@ -180,7 +190,7 @@ import Foundation
                         continue
                     }
 
-                    var manga = cachedMangas[result.id] ?? result
+                    var manga = snapshots[.init(pluginId: pluginId, mangaId: result.id)] ?? result
                     if let title = result.title { manga.title = title }
                     if let cover = result.cover { manga.cover = cover }
                     if let status = result.status { manga.status = status }

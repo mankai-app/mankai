@@ -14,7 +14,7 @@ import ReerCodable
 
     struct PluginKey: Codable, Equatable { var pluginId: String }
 
-    struct MangaKey: Codable, Equatable {
+    struct MangaKey: Codable, Hashable {
         var pluginId: String
         var mangaId: String
     }
