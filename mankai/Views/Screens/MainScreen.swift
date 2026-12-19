@@ -63,6 +63,7 @@ struct MainScreen: View {
     @State private var mangaDetailsRoute: MangaDetailsRoute?
     @State private var tabBarHideRequests: Set<UUID> = []
     @State private var showingFileImporter = false
+    @State private var showingURLImporter = false
     @State private var filesDestination: FilesTab.Destination?
     @State private var sourceImportRequest: SourceImportRequest?
     @State private var syncSetupRequest: SyncSetupRequest?
@@ -88,8 +89,12 @@ struct MainScreen: View {
                     .tabItem { Label("home", systemImage: "house") }
                 LibraryTab().tag(Tab.library)
                     .tabItem { Label("library", systemImage: "books.vertical.fill") }
-                FilesTab(requestedDestination: $filesDestination) { showingFileImporter = true }
-                    .tag(Tab.files).tabItem { Label("files", systemImage: "folder.fill") }
+                FilesTab(
+                    requestedDestination: $filesDestination,
+                    onImport: { showingFileImporter = true },
+                    onImportURL: { showingURLImporter = true }
+                )
+                .tag(Tab.files).tabItem { Label("files", systemImage: "folder.fill") }
                 SettingsTab(requestedDestination: $settingsDestination).tag(Tab.settings)
                     .tabItem { Label("settings", systemImage: "gearshape") }
             }
@@ -108,6 +113,7 @@ struct MainScreen: View {
                 showImportError(error)
             }
         }
+        .sheet(isPresented: $showingURLImporter) { ImportURLModal(onSave: openImports) }
         .sheet(item: $sourceImportRequest) { request in AddSourcesModal(sources: request.sources) }
         .alert(
             syncSetupTitle,
@@ -180,9 +186,14 @@ struct MainScreen: View {
             do {
                 let plugin = AppDirBrowsablePlugin.shared
                 for url in urls { try await plugin.importFile(from: url) }
-                openFilesDestination(.folder(shareID: plugin.id, entry: plugin.importsEntity))
+                openImports()
             } catch { showImportError(error) }
         }
+    }
+
+    private func openImports() {
+        let plugin = AppDirBrowsablePlugin.shared
+        openFilesDestination(.folder(shareID: plugin.id, entry: plugin.importsEntity))
     }
 
     private func setTabBarHidden(_ isHidden: Bool, for requestID: UUID) {

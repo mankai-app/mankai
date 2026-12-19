@@ -9,7 +9,7 @@ import SwiftUI
 
 struct ShareSettingsScreen: View {
     @ObservedObject private var browseService = BrowseService.shared
-    @State private var showingAddFilesModal = false
+    @State private var showingAddShareModal = false
     @State private var showingRemoveConfirmation = false
     @State private var shareIdsToRemove: [String] = []
     @State private var errorMessage: String?
@@ -44,14 +44,18 @@ struct ShareSettingsScreen: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    showingAddFilesModal = true
+                    showingAddShareModal = true
                 } label: {
-                    ToolbarIcon(systemName: "plus", legacySystemName: "plus.circle")
+                    Label {
+                        Text("addShare")
+                    } icon: {
+                        ToolbarIcon(systemName: "plus", legacySystemName: "plus.circle")
+                    }
                 }
             }
         }
         .navigationTitle("shares").navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showingAddFilesModal) { AddFilesModal() }
+        .sheet(isPresented: $showingAddShareModal) { AddShareModal() }
         .confirmationDialog(
             "removeShare", isPresented: $showingRemoveConfirmation, titleVisibility: .visible
         ) {

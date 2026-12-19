@@ -77,7 +77,7 @@ struct NfsBrowsablePluginSetupView: View {
         if discoveredExports.count == 1, let export = discoveredExports.first {
             selectedExport = export
             do { try await addShare(export) } catch {
-                if !Task.isCancelled { onError(error, "failedToAddFiles") }
+                if !Task.isCancelled { onError(error, "failedToAddShare") }
             }
         } else {
             selectedExport = nil

@@ -1,5 +1,5 @@
 //
-//  AddFilesModal.swift
+//  AddShareModal.swift
 //  mankai
 //
 //  Created by Travis XU on 4/8/2026.
@@ -7,12 +7,12 @@
 
 import SwiftUI
 
-struct AddFilesModal: View {
+struct AddShareModal: View {
     @ObservedObject private var browseService = BrowseService.shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var isProcessing = false
-    @State private var errorTitle: LocalizedStringKey = "failedToAddFiles"
+    @State private var errorTitle: LocalizedStringKey = "failedToAddShare"
     @State private var errorMessage: String?
     @State private var duplicateShare: BrowsablePlugin?
 
@@ -52,7 +52,7 @@ struct AddFilesModal: View {
                     }
                 }
             }
-            .navigationTitle("addFiles").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("addShare").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("cancel") { dismiss() }.disabled(isProcessing)
@@ -118,7 +118,7 @@ struct AddFilesModal: View {
         } catch { presentError(error) }
     }
 
-    private func presentError(_ error: Error, title: LocalizedStringKey = "failedToAddFiles") {
+    private func presentError(_ error: Error, title: LocalizedStringKey = "failedToAddShare") {
         errorTitle = title
         errorMessage = error.localizedDescription
     }

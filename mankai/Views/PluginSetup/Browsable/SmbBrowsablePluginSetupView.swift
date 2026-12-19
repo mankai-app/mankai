@@ -111,7 +111,7 @@ struct SmbBrowsablePluginSetupView: View {
         if discoveredShares.count == 1, let share = discoveredShares.first {
             selectedShare = share
             do { try await addShare(share, port: portValue) } catch {
-                if !Task.isCancelled { onError(error, "failedToAddFiles") }
+                if !Task.isCancelled { onError(error, "failedToAddShare") }
             }
         } else {
             selectedShare = nil

@@ -14,7 +14,7 @@ struct BrowsablePluginSetupForm<Fields: View>: View {
     let canSubmit: Bool
     var nameHint: LocalizedStringKey = "shareIdSyncHint"
     var actionTitle: LocalizedStringKey = "add"
-    var errorTitle: LocalizedStringKey = "failedToAddFiles"
+    var errorTitle: LocalizedStringKey = "failedToAddShare"
     let submit: @MainActor () async throws -> Void
     let onError: @MainActor (Error, LocalizedStringKey) -> Void
     @ViewBuilder let fields: () -> Fields
@@ -43,7 +43,7 @@ struct BrowsablePluginSetupAction: ViewModifier {
     @Binding var isProcessing: Bool
     let canSubmit: Bool
     var title: LocalizedStringKey = "add"
-    var errorTitle: LocalizedStringKey = "failedToAddFiles"
+    var errorTitle: LocalizedStringKey = "failedToAddShare"
     let submit: @MainActor () async throws -> Void
     let onError: @MainActor (Error, LocalizedStringKey) -> Void
 

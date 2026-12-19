@@ -40,7 +40,7 @@ struct FsBrowsablePluginSetupView: View {
             allowsMultipleSelection: false
         ) { result in
             switch result { case .success(let urls): selectedFolder = urls.first
-                case .failure(let error): onError(error, "failedToAddFiles")
+                case .failure(let error): onError(error, "failedToAddShare")
             }
         }
     }

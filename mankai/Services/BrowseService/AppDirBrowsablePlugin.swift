@@ -101,6 +101,42 @@ final class AppDirBrowsablePlugin: FsBrowsablePlugin, FileDeletable {
         try await copyFile(from: source, into: importsEntity.path)
     }
 
+    func downloadImport(from remoteURL: URL) async throws -> URL {
+        let (download, response) = try await URLSession.shared.download(from: remoteURL)
+        defer { try? FileUtilities.removeIfPresent(at: download) }
+        try Task.checkCancellation()
+
+        guard let response = response as? HTTPURLResponse, (200...299).contains(response.statusCode)
+        else { throw URLError(.badServerResponse) }
+
+        let names = [
+            response.suggestedFilename, response.url?.lastPathComponent, remoteURL.lastPathComponent
+        ]
+        .compactMap { $0 }.filter { !$0.isEmpty }
+        let fileName: String
+        if let name = names.first(where: {
+            parser(forExtension: ($0 as NSString).pathExtension.lowercased()) != nil
+        }) {
+            let originalName = name as NSString
+            fileName = FileUtilities.filename(
+                for: originalName.deletingPathExtension, fileExtension: originalName.pathExtension)
+        } else if let mimeType = response.mimeType,
+            let parser = parsers.values.first(where: { $0.supportedMimeTypes.contains(mimeType) }),
+            let ext = parser.supportedExtensions.first
+        {
+            let stem = names.first.map { ($0 as NSString).deletingPathExtension } ?? "Download"
+            fileName = FileUtilities.filename(for: stem, fileExtension: ext)
+        } else {
+            fileName = FileUtilities.sanitizedStem(names.first ?? "Download")
+        }
+
+        let directory = try session.sourceURL(for: importsEntity.path)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return try moveFile(
+            from: download, into: directory,
+            named: fileName.hasPrefix(".") ? "_\(fileName)" : fileName)
+    }
+
     func saveExport(from source: URL) async throws {
         // The browser skips dotfiles.
         let name = source.lastPathComponent
@@ -143,8 +179,15 @@ final class AppDirBrowsablePlugin: FsBrowsablePlugin, FileDeletable {
         }
         try Task.checkCancellation()
 
-        let proposedURL = directory.appendingPathComponent(
-            name ?? source.lastPathComponent, isDirectory: false)
+        return try moveFile(
+            from: temporaryURL, into: directory, named: name ?? source.lastPathComponent)
+    }
+
+    @discardableResult private func moveFile(
+        from source: URL, into directory: URL, named name: String
+    ) throws -> URL {
+        let fileManager = FileManager.default
+        let proposedURL = directory.appendingPathComponent(name, isDirectory: false)
         var existingNames = Set(try fileManager.contentsOfDirectory(atPath: directory.path))
 
         while true {
@@ -152,7 +195,7 @@ final class AppDirBrowsablePlugin: FsBrowsablePlugin, FileDeletable {
                 for: proposedURL, existingNames: existingNames)
             let destination = directory.appendingPathComponent(fileName, isDirectory: false)
             do {
-                try fileManager.moveItem(at: temporaryURL, to: destination)
+                try fileManager.moveItem(at: source, to: destination)
                 objectWillChange.send()
                 return destination
             } catch let error as CocoaError where error.code == .fileWriteFileExists {

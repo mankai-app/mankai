@@ -17,14 +17,19 @@ struct FilesTab: View {
     @ObservedObject private var browseService = BrowseService.shared
     @Binding var requestedDestination: Destination?
     var onImport: () -> Void
+    var onImportURL: () -> Void
     @State private var path: [Destination] = []
-    @State private var showingAddFilesModal = false
+    @State private var showingAddShareModal = false
     @State private var removalError: String?
     @State private var sharePendingDeletion: BrowsablePlugin?
 
-    init(requestedDestination: Binding<Destination?>, onImport: @escaping () -> Void) {
+    init(
+        requestedDestination: Binding<Destination?>, onImport: @escaping () -> Void,
+        onImportURL: @escaping () -> Void
+    ) {
         _requestedDestination = requestedDestination
         self.onImport = onImport
+        self.onImportURL = onImportURL
     }
 
     var body: some View {
@@ -64,16 +69,27 @@ struct FilesTab: View {
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        onImport()
+                    Menu {
+                        Section("importFiles") {
+                            Button(action: onImport) {
+                                Label("chooseFilesAction", systemImage: "doc")
+                            }
+                            Button(action: onImportURL) {
+                                Label("downloadFromLink", systemImage: "link")
+                            }
+                        }
                     } label: {
-                        Label("import", systemImage: "square.and.arrow.down")
+                        Label("importFiles", systemImage: "square.and.arrow.down")
                     }
                 }
 
                 ToolbarItem(placement: .primaryAction) {
-                    Button(action: { showingAddFilesModal = true }) {
-                        ToolbarIcon(systemName: "plus", legacySystemName: "plus.circle")
+                    Button(action: { showingAddShareModal = true }) {
+                        Label {
+                            Text("addShare")
+                        } icon: {
+                            ToolbarIcon(systemName: "plus", legacySystemName: "plus.circle")
+                        }
                     }
                 }
             }
@@ -105,7 +121,7 @@ struct FilesTab: View {
             } message: {
                 Text("removeShareConfirmation")
             }
-            .sheet(isPresented: $showingAddFilesModal) { AddFilesModal() }
+            .sheet(isPresented: $showingAddShareModal) { AddShareModal() }
             .navigationDestination(for: Destination.self) { destination in
                 switch destination { case .share(let shareId):
                     if let share = browseService.getPlugin(shareId) { FilesScreen(share: share) }
