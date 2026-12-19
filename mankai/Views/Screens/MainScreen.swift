@@ -113,7 +113,7 @@ struct MainScreen: View {
                 showImportError(error)
             }
         }
-        .sheet(isPresented: $showingURLImporter) { ImportURLModal(onSave: openImports) }
+        .sheet(isPresented: $showingURLImporter) { ImportURLModal(onImported: openImports) }
         .sheet(item: $sourceImportRequest) { request in AddSourcesModal(sources: request.sources) }
         .alert(
             syncSetupTitle,
