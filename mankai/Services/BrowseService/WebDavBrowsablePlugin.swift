@@ -166,7 +166,7 @@ final class WebDavBrowsablePlugin: GenericBrowsablePlugin<
 
     override class var syncType: String? { "webdav" }
 
-    override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding] }
+    override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding, .download] }
 
     override func encodeURL() -> String { BrowsablePluginUtilities.encode(model) }
 

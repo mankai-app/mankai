@@ -338,9 +338,11 @@ struct FilesScreen: View {
             ToolbarItemGroup(placement: .bottomBar) {
                 if #unavailable(iOS 26.0) { Spacer() }
 
-                fileActionButton(.download, for: selected)
+                if share.supportsDownloads {
+                    fileActionButton(.download, for: selected)
 
-                if #unavailable(iOS 26.0) { Spacer() }
+                    if #unavailable(iOS 26.0) { Spacer() }
+                }
 
                 fileActionButton(allBookmarked ? .removeBookmark : .bookmark, for: selected)
 
@@ -405,6 +407,7 @@ struct FilesScreen: View {
 
     private func canPerform(_ action: FileAction, on items: [FileItem]) -> Bool {
         !isBusy && !items.isEmpty && (action != .delete || share is any FileDeletable)
+            && (action != .download || share.supportsDownloads)
             && (!action.requiresManga || items.allSatisfy { $0.manga != nil })
     }
 

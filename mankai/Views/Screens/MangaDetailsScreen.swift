@@ -225,6 +225,8 @@ struct MangaDetailsScreen: View {
     }
 
     private func handleDownloadAction() {
+        guard plugin.supportsDownloads else { return }
+
         guard let browsable = plugin as? any Browsable else {
             isSelectChaptersModalPresented = true
 
@@ -702,7 +704,7 @@ struct MangaDetailsScreen: View {
                     chapterGroups: downloadManga.map { displayedManga($0).chapters }
                         ?? mangaData.chapters, downloadedChapterIds: downloadedChapterIds ?? [],
                     downloadedCoverUrl: downloadManga?.cover,
-                    onDownload: plugin.supportsDownloads && detailedManga != nil
+                    onDownload: plugin.supportsChapterDownloads && detailedManga != nil
                         ? { openDownloadAfterExport = true } : nil)
             }
         }
@@ -752,9 +754,7 @@ struct MangaDetailsScreen: View {
                     }
                 }
 
-                if plugin.supportsDownloads || plugin is any Browsable,
-                    mangaData == nil || detailedManga != nil
-                {
+                if plugin.supportsDownloads, mangaData == nil || detailedManga != nil {
                     Button(action: handleDownloadAction) {
                         Label {
                             Text("download")
@@ -766,7 +766,7 @@ struct MangaDetailsScreen: View {
                     .disabled(detailedManga == nil || isPreparingFileDownload)
                 }
 
-                if plugin.supportsDownloads, mangaData == nil || detailedManga != nil {
+                if plugin.supportsChapterDownloads, mangaData == nil || detailedManga != nil {
                     Button(action: { isExportModalPresented = true }) {
                         Label("export", systemImage: "square.and.arrow.up")
                     }

@@ -60,7 +60,7 @@ final class FtpBrowsablePlugin: GenericBrowsablePlugin<FtpConnectionConfiguratio
 
     override class var syncType: String? { "ftp" }
 
-    override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding] }
+    override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding, .download] }
 
     override func encodeURL() -> String { BrowsablePluginUtilities.encode(model) }
 

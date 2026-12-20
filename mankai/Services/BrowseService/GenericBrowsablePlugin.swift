@@ -149,7 +149,7 @@ where Session: BrowsableSession, Session.Config == Config {
             + (syncType != nil ? [.urlEncoding] : [])
     }
 
-    override class var typeCapabilities: [PluginTypeCapability] { [] }
+    override class var typeCapabilities: [PluginTypeCapability] { [.download] }
 
     var configuration: Config {
         didSet {
@@ -262,11 +262,13 @@ where Session: BrowsableSession, Session.Config == Config {
     }
 
     func parserFile(path: String) async throws -> ParserFile? {
-        try await parserFile(relativePath: path, cacheKey: UUID().uuidString)
+        guard supportsDownloads else { return nil }
+        return try await parserFile(relativePath: path, cacheKey: UUID().uuidString)
     }
 
     func parserFile(mangaId: String) async throws -> ParserFile? {
-        try await parserFile(for: MangaRoute(mangaId: mangaId))
+        guard supportsDownloads else { return nil }
+        return try await parserFile(for: MangaRoute(mangaId: mangaId))
     }
 
     /// Computes the content hash used in manga routes.

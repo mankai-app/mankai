@@ -66,8 +66,6 @@ struct MangaItemContextMenu: ViewModifier {
     private var isBusy: Bool { isProcessing || fileActions?.isBusy == true }
 
     // Only plugin capabilities control visibility. Item data and state control interaction.
-    private var supportsDownload: Bool { plugin is any Browsable || plugin.supportsDownloads }
-
     private var supportsShare: Bool { !(plugin is any Browsable) }
 
     private var supportsEdit: Bool { !(plugin is any Browsable) && plugin is any Editable }
@@ -82,7 +80,7 @@ struct MangaItemContextMenu: ViewModifier {
 
     private var canDownload: Bool {
         fileActions != nil
-            || (manga != nil && plugin.supportsDownloads && plugin.supports(.mangaDetails))
+            || (manga != nil && plugin.supportsChapterDownloads && plugin.supports(.mangaDetails))
     }
 
     private var canShare: Bool {
@@ -130,7 +128,7 @@ struct MangaItemContextMenu: ViewModifier {
                 }
 
                 Section {
-                    if supportsDownload {
+                    if plugin.supportsDownloads {
                         Button("download", systemImage: "arrow.down") { open(.download) }
                             .disabled(!canDownload)
                     }
@@ -212,7 +210,7 @@ struct MangaItemContextMenu: ViewModifier {
                                 mangaLanguageService.localized($0, plugin: plugin).chapters
                             } ?? mangaData.chapters, downloadedChapterIds: downloadedChapterIds,
                             downloadedCoverUrl: downloadManga?.cover,
-                            onDownload: plugin.supportsDownloads && detailedManga != nil
+                            onDownload: plugin.supportsChapterDownloads && detailedManga != nil
                                 ? { openDownloadAfterExport = true } : nil)
                     }
             }

@@ -226,8 +226,8 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
     /// Caches responses from supported operations, requires no additional plugin methods.
     case cache
 
-    /// Requires `PluginCapability.chapter` and `PluginCapability.image` for offline downloads.
-    /// These capabilities require `getChapter(manga:chapter:)` and `getImage(_:)`.
+    /// Enables whole-file downloads through `Browsable` or offline chapter downloads.
+    /// Chapter downloads require `PluginCapability.chapter` and `PluginCapability.image`.
     case download
 }
 
@@ -519,9 +519,13 @@ extension Plugin {
     /// Whether the source can resolve chapters and fetch their images.
     var supportsRemoteReading: Bool { supports(.chapter) && supports(.image) }
 
-    /// Whether new offline downloads can be created from this source.
-    /// Requires `PluginTypeCapability.download` plus the instance's `chapter` and `image` capabilities.
-    var supportsDownloads: Bool { typeCapabilities.contains(.download) && supportsRemoteReading }
+    /// Whether the source offers whole-file or offline chapter downloads.
+    var supportsDownloads: Bool {
+        typeCapabilities.contains(.download) && (self is any Browsable || supportsRemoteReading)
+    }
+
+    /// Whether the source supports the chapter download queue.
+    var supportsChapterDownloads: Bool { supportsDownloads && !(self is any Browsable) }
 
     /// Retrieves one manga through `getMangas(_:)`, requires `PluginCapability.batchMangas`.
     func getManga(id: String) async throws -> Manga {

@@ -108,7 +108,7 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
             + [.urlEncoding]
     }
 
-    override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding] }
+    override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding, .download] }
 
     override class var defaultIcon: PluginIcon { .system("books.vertical.fill") }
 

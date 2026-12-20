@@ -198,7 +198,9 @@ enum DownloadState: Equatable {
         try await start()
         try Task.checkCancellation()
 
-        guard plugin.supportsDownloads else { throw MankaiErrorCode.downloadDisabled.makeError() }
+        guard plugin.supportsChapterDownloads else {
+            throw MankaiErrorCode.downloadDisabled.makeError()
+        }
 
         let pluginId = plugin.id
         let id = DownloadMangaModel.makeId(pluginId: pluginId, mangaId: manga.id)
@@ -526,7 +528,9 @@ enum DownloadState: Equatable {
             throw MankaiErrorCode.downloadPluginNotFound.makeError()
         }
 
-        guard plugin.supportsDownloads else { throw MankaiErrorCode.downloadDisabled.makeError() }
+        guard plugin.supportsChapterDownloads else {
+            throw MankaiErrorCode.downloadDisabled.makeError()
+        }
 
         // Use fresh requests and share the source's cooldown with the reader.
         let source = plugin.underlyingPlugin

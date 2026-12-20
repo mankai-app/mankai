@@ -258,7 +258,7 @@ final class NfsBrowsablePlugin: GenericBrowsablePlugin<NfsConnectionConfiguratio
 
     override class var syncType: String? { "nfs" }
 
-    override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding] }
+    override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding, .download] }
 
     override func encodeURL() -> String { BrowsablePluginUtilities.encode(model) }
 

@@ -46,7 +46,7 @@ struct Entity: Hashable {
     func parseFile(path: String, fileType: String, progress: ParserFileProgress?) async throws
         -> DetailedManga
 
-    /// Returns a downloadable file, or `nil` for streaming-only entries.
+    /// Returns a downloadable file, or `nil` when unavailable.
     func parserFile(path: String) async throws -> ParserFile?
     func parserFile(mangaId: String) async throws -> ParserFile?
 

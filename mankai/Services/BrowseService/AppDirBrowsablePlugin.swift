@@ -14,6 +14,8 @@ final class AppDirBrowsablePlugin: FsBrowsablePlugin, FileDeletable {
 
     override class func loadPlugins() -> [Plugin] { [shared] }
 
+    override class var typeCapabilities: [PluginTypeCapability] { [] }
+
     private init() throws {
         let fileManager = FileManager.default
         let mangaDir = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first!

@@ -213,7 +213,7 @@ final class SmbBrowsablePlugin: GenericBrowsablePlugin<SmbConnectionConfiguratio
 
     override class var syncType: String? { "smb" }
 
-    override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding] }
+    override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding, .download] }
 
     override func encodeURL() -> String { BrowsablePluginUtilities.encode(model) }
 
