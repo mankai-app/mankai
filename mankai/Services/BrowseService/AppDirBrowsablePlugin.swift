@@ -86,19 +86,31 @@ final class AppDirBrowsablePlugin: FsBrowsablePlugin, FileDeletable {
         }
     }
 
-    /// Copies a supported file into the app's imports folder without replacing existing files.
-    func importFile(from source: URL) async throws {
+    /// Validates and copies a file into Imports. Pass `movingSource: true` for a staged download.
+    func importFile(from source: URL, movingSource: Bool = false) async throws {
+        try Task.checkCancellation()
         let needsScopeAccess = source.startAccessingSecurityScopedResource()
         defer { if needsScopeAccess { source.stopAccessingSecurityScopedResource() } }
 
-        guard parser(forExtension: source.pathExtension.lowercased()) != nil else {
+        guard let parser = parser(forExtension: source.pathExtension.lowercased()) else {
             throw MankaiErrorCode.browseFilesystemParserNotFound.makeError()
         }
         guard try source.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
             throw MankaiErrorCode.browseFilesystemInvalidMangaMeta.makeError()
         }
 
-        try await copyFile(from: source, into: importsEntity.path)
+        let file = FsParserFile(cacheKey: UUID().uuidString, url: source)
+        _ = try await parser.parse(file: file)
+        try Task.checkCancellation()
+
+        if movingSource {
+            let directory = try session.sourceURL(for: importsEntity.path)
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: true)
+            try moveFile(from: source, into: directory, named: source.lastPathComponent)
+        } else {
+            try await copyFile(from: source, into: importsEntity.path)
+        }
     }
 
     /// Downloads and validates a file before moving it into Imports.
@@ -132,25 +144,15 @@ final class AppDirBrowsablePlugin: FsBrowsablePlugin, FileDeletable {
         }
 
         let name = fileName.hasPrefix(".") ? "_\(fileName)" : fileName
-        guard let parser = parser(forExtension: (name as NSString).pathExtension.lowercased())
-        else { throw MankaiErrorCode.browseFilesystemParserNotFound.makeError() }
-
         let fileManager = FileManager.default
-        let importID = UUID().uuidString
         let stagingDirectory = temporaryDirectory.appendingPathComponent(
-            importID, isDirectory: true)
+            UUID().uuidString, isDirectory: true)
         try fileManager.createDirectory(at: stagingDirectory, withIntermediateDirectories: false)
         defer { try? FileUtilities.removeIfPresent(at: stagingDirectory) }
 
         let stagedFile = stagingDirectory.appendingPathComponent(name, isDirectory: false)
         try fileManager.moveItem(at: download, to: stagedFile)
-        let file = FsParserFile(cacheKey: importID, url: stagedFile)
-        _ = try await parser.parse(file: file)
-        try Task.checkCancellation()
-
-        let directory = try session.sourceURL(for: importsEntity.path)
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-        try moveFile(from: stagedFile, into: directory, named: name)
+        try await importFile(from: stagedFile, movingSource: true)
     }
 
     func saveExport(from source: URL) async throws {

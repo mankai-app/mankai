@@ -1,6 +1,15 @@
 {
-  "originHash" : "e2c62cc37ec04ab958188b6aef1fb80c5f4017d9f2d5b255eedd3edc6912b505",
+  "originHash" : "68f356e9bc86658c335a7c3f12b6507513d9f87f9a0127a1ba6dfc885f3fc0a0",
   "pins" : [
+    {
+      "identity" : "flyingfox",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swhitty/FlyingFox",
+      "state" : {
+        "revision" : "93fb3f1860c0e3191ea18ee3a7064b19ef6e8e90",
+        "version" : "0.29.0"
+      }
+    },
     {
       "identity" : "grdb.swift",
       "kind" : "remoteSourceControl",

@@ -92,7 +92,7 @@ struct MainScreen: View {
                 FilesTab(
                     requestedDestination: $filesDestination,
                     onImport: { showingFileImporter = true },
-                    onImportURL: { showingURLImporter = true }
+                    onImportURL: { showingURLImporter = true }, onWiFiImported: openImports
                 )
                 .tag(Tab.files).tabItem { Label("files", systemImage: "folder.fill") }
                 SettingsTab(requestedDestination: $settingsDestination).tag(Tab.settings)

@@ -1,0 +1,502 @@
+<!doctype html>
+<html
+    lang="en"
+    data-upload-language="{{UPLOAD_LANGUAGE}}"
+    data-upload-accept="{{UPLOAD_EXTENSIONS}}"
+    data-upload-icon="{{UPLOAD_ICON_DATA_URL}}"
+    data-upload-accent="{{UPLOAD_ACCENT_COLOR}}"
+>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title data-i18n="title">Upload to Mankai</title>
+        <style>
+            :root {
+                --accent: #ff8688;
+                --warning: light-dark(#982c3a, #fda4af);
+                --border: color-mix(in srgb, CanvasText 14%, Canvas);
+                color-scheme: light dark;
+                font:
+                    1rem/1.45 system-ui,
+                    sans-serif;
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                display: grid;
+                place-items: center;
+                min-height: 100svh;
+                margin: 0;
+                padding: 1.25rem;
+                background: light-dark(#f5f0f1, #17151a);
+            }
+
+            main {
+                width: min(100%, 27rem);
+                padding: clamp(1.25rem, 6vw, 2rem);
+                border: 1px solid var(--border);
+                border-radius: 1rem;
+                background: light-dark(white, #211e25);
+            }
+
+            header {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                margin-bottom: 1.25rem;
+            }
+
+            header img {
+                flex: none;
+                border-radius: 0.75rem;
+            }
+
+            h1 {
+                margin: 0;
+                font-size: 1.5rem;
+            }
+
+            form {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                gap: 0.875rem;
+            }
+
+            button {
+                border: 1px solid var(--border);
+                border-radius: 0.625rem;
+                font: inherit;
+                cursor: pointer;
+            }
+
+            button:disabled {
+                opacity: 0.65;
+                cursor: default;
+            }
+
+            #picker,
+            #upload-button {
+                border-color: color-mix(
+                    in srgb,
+                    var(--accent) 70%,
+                    var(--border)
+                );
+            }
+
+            #picker {
+                display: grid;
+                justify-items: center;
+                gap: 0.25rem;
+                padding: 1.25rem 0.875rem;
+                border-style: dashed;
+                background: color-mix(in srgb, var(--accent) 7%, Canvas);
+                color: inherit;
+            }
+
+            #picker-title {
+                display: flex;
+                align-items: center;
+                gap: 0.375rem;
+                margin-bottom: 0.25rem;
+                font-size: 1.0625rem;
+                font-weight: 650;
+                line-height: 1.25;
+            }
+
+            .plus {
+                font-size: 1.25rem;
+                line-height: 1;
+            }
+
+            .picker-note {
+                color: light-dark(#665d68, #c1b6c2);
+                font-size: 0.8125rem;
+                text-wrap: balance;
+            }
+
+            #supported-formats {
+                color: light-dark(#776b79, #a99bad);
+                font-size: 0.75rem;
+                text-wrap: balance;
+            }
+
+            #file-list {
+                margin: 0;
+                padding: 0;
+                border: 1px solid var(--border);
+                border-radius: 0.625rem;
+                list-style: none;
+            }
+
+            .file-row {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto auto;
+                align-items: center;
+                gap: 0.5rem;
+                padding: 0.5rem 0.625rem;
+                font-size: 0.875rem;
+            }
+
+            .file-row + .file-row {
+                border-top: 1px solid var(--border);
+            }
+
+            .file-info {
+                overflow-wrap: anywhere;
+            }
+
+            .file-error {
+                display: block;
+                color: var(--warning);
+            }
+
+            .badge {
+                --badge-color: light-dark(#57505c, #ccc3d0);
+                padding: 0.2rem 0.45rem;
+                border: 1px solid
+                    color-mix(in srgb, var(--badge-color) 35%, Canvas);
+                border-radius: 1rem;
+                background: color-mix(in srgb, var(--badge-color) 12%, Canvas);
+                color: var(--badge-color);
+                font-size: 0.75rem;
+                white-space: nowrap;
+            }
+
+            .badge[data-state="uploading"] {
+                --badge-color: color-mix(
+                    in srgb,
+                    var(--accent) 40%,
+                    CanvasText
+                );
+            }
+
+            .badge[data-state="uploaded"] {
+                --badge-color: light-dark(#246233, #a1dbab);
+            }
+
+            .badge[data-state="failed"] {
+                --badge-color: var(--warning);
+            }
+
+            .remove {
+                display: grid;
+                place-items: center;
+                width: 1.75rem;
+                height: 2.25rem;
+                padding: 0;
+                border: 0;
+                background: transparent;
+                color: var(--warning);
+                font-size: 1.125rem;
+                line-height: 1;
+            }
+
+            #upload-button {
+                padding: 0.625rem;
+                background: color-mix(in srgb, var(--accent) 24%, Canvas);
+                color: CanvasText;
+                font-weight: 600;
+            }
+
+            #upload-button:enabled:hover {
+                background: color-mix(in srgb, var(--accent) 32%, Canvas);
+            }
+
+            #upload-button:disabled {
+                border-color: var(--border);
+                background: color-mix(in srgb, CanvasText 6%, Canvas);
+                color: color-mix(in srgb, CanvasText 58%, Canvas);
+                opacity: 1;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <img id="icon" alt="" width="48" height="48" />
+                <h1>Upload to Mankai</h1>
+            </header>
+            <form id="upload">
+                <input
+                    id="file"
+                    type="file"
+                    accept=".cb7,.cbr,.cbz,.epub,.mma,.pdf"
+                    multiple
+                    hidden
+                />
+                <button
+                    id="picker"
+                    type="button"
+                    aria-labelledby="picker-title"
+                    aria-describedby="picker-hint supported-formats"
+                >
+                    <strong id="picker-title">
+                        <span class="plus" aria-hidden="true">+</span>
+                        <span data-i18n="addFiles">Add files</span>
+                    </strong>
+                    <span id="picker-hint" class="picker-note" data-i18n="hint">
+                        Select the files you want to upload to Mankai.
+                    </span>
+                    <span id="supported-formats">
+                        Supported formats: CB7, CBR, CBZ, EPUB, MMA, PDF
+                    </span>
+                </button>
+                <ul id="file-list" aria-label="Selected files" hidden></ul>
+                <button
+                    id="upload-button"
+                    type="submit"
+                    data-i18n="upload"
+                    disabled
+                >
+                    Upload
+                </button>
+            </form>
+            <template id="file-row">
+                <li class="file-row">
+                    <div class="file-info">
+                        <span class="file-name" dir="auto"></span>
+                        <small class="file-error"></small>
+                    </div>
+                    <span class="badge" role="status"></span>
+                    <button class="remove" type="button">
+                        <span aria-hidden="true">×</span>
+                    </button>
+                </li>
+            </template>
+        </main>
+        <script>
+            const translations = {
+                en: {
+                    title: "Upload to Mankai",
+                    addFiles: "Add files",
+                    hint: "Select the files you want to upload to Mankai.",
+                    formats: "Supported formats: {formats}",
+                    selectedFiles: "Selected files",
+                    upload: "Upload",
+                    removeFile: "Remove {file}",
+                    pending: "Pending",
+                    uploading: "Uploading",
+                    uploaded: "Uploaded",
+                    failed: "Failed",
+                    empty: "This file is empty.",
+                    unsupported: "This file type isn’t supported.",
+                    importFailed: "Mankai couldn’t import this file.",
+                    connectionFailed: "Couldn’t reach the upload server.",
+                    requestFailed: "Upload failed (HTTP {status}).",
+                },
+                ja: {
+                    title: "Mankai にアップロード",
+                    addFiles: "ファイルを追加",
+                    hint: "Mankai にアップロードするファイルを選択してください。",
+                    formats: "対応形式：{formats}",
+                    selectedFiles: "選択したファイル",
+                    upload: "アップロード",
+                    removeFile: "「{file}」を削除",
+                    pending: "待機中",
+                    uploading: "アップロード中",
+                    uploaded: "完了",
+                    failed: "失敗",
+                    empty: "ファイルが空です。",
+                    unsupported: "このファイル形式には対応していません。",
+                    importFailed: "Mankai にファイルを取り込めませんでした。",
+                    connectionFailed:
+                        "アップロードサーバーに接続できませんでした。",
+                    requestFailed:
+                        "アップロードに失敗しました（HTTP {status}）。",
+                },
+                "zh-Hans": {
+                    title: "上传到 Mankai",
+                    addFiles: "添加文件",
+                    hint: "请选择要上传到 Mankai 的文件。",
+                    formats: "支持的格式：{formats}",
+                    selectedFiles: "已选择的文件",
+                    upload: "上传",
+                    removeFile: "移除“{file}”",
+                    pending: "待上传",
+                    uploading: "上传中",
+                    uploaded: "已上传",
+                    failed: "失败",
+                    empty: "此文件为空。",
+                    unsupported: "不支持此文件格式。",
+                    importFailed: "Mankai 无法导入此文件。",
+                    connectionFailed: "无法连接到上传服务器。",
+                    requestFailed: "上传失败（HTTP {status}）。",
+                },
+                "zh-Hant": {
+                    title: "上傳到 Mankai",
+                    addFiles: "新增檔案",
+                    hint: "請選擇要上傳到 Mankai 的檔案。",
+                    formats: "支援的格式：{formats}",
+                    selectedFiles: "已選取的檔案",
+                    upload: "上傳",
+                    removeFile: "移除「{file}」",
+                    pending: "待上傳",
+                    uploading: "上傳中",
+                    uploaded: "已上傳",
+                    failed: "失敗",
+                    empty: "此檔案是空的。",
+                    unsupported: "不支援此檔案格式。",
+                    importFailed: "Mankai 無法匯入此檔案。",
+                    connectionFailed: "無法連線到上傳伺服器。",
+                    requestFailed: "上傳失敗（HTTP {status}）。",
+                },
+            };
+
+            const root = document.documentElement;
+            const { uploadLanguage, uploadAccept, uploadIcon, uploadAccent } =
+                root.dataset;
+            const language = uploadLanguage?.toLowerCase();
+            const locale =
+                Object.keys(translations).find((key) => {
+                    const tag = key.toLowerCase();
+                    return language === tag || language?.startsWith(tag + "-");
+                }) ?? "en";
+            const text = translations[locale];
+
+            const form = document.querySelector("#upload");
+            const picker = document.querySelector("#picker");
+            const fileInput = document.querySelector("#file");
+            const fileList = document.querySelector("#file-list");
+            const rowTemplate = document.querySelector("#file-row");
+            const uploadButton = document.querySelector("#upload-button");
+            const queue = [];
+            let uploading = false;
+
+            root.lang = locale;
+            for (const element of document.querySelectorAll("[data-i18n]")) {
+                element.textContent = text[element.dataset.i18n];
+            }
+            fileList.setAttribute("aria-label", text.selectedFiles);
+
+            if (uploadAccept?.startsWith(".")) fileInput.accept = uploadAccept;
+            const formats = fileInput.accept
+                .split(",")
+                .map((extension) => extension.trim().slice(1).toUpperCase())
+                .join(", ");
+            document.querySelector("#supported-formats").textContent =
+                text.formats.replace("{formats}", formats);
+
+            document.querySelector("#icon").src = uploadIcon?.startsWith(
+                "data:image/",
+            )
+                ? uploadIcon
+                : "https://mankai.app/icon.png";
+            if (uploadAccent?.startsWith("#")) {
+                root.style.setProperty("--accent", uploadAccent);
+            }
+
+            function updateControls() {
+                picker.disabled = fileInput.disabled = uploading;
+                uploadButton.disabled =
+                    uploading ||
+                    !queue.some((entry) => entry.state !== "uploaded");
+                fileList.hidden = queue.length === 0;
+                for (const entry of queue)
+                    entry.removeButton.disabled = uploading;
+            }
+
+            function setFileState(entry, state, error = "") {
+                entry.state = state;
+                entry.badge.dataset.state = state;
+                entry.badge.textContent = text[state];
+                entry.error.textContent = error;
+            }
+
+            function addFile(file) {
+                const row =
+                    rowTemplate.content.firstElementChild.cloneNode(true);
+                const entry = {
+                    file,
+                    badge: row.querySelector(".badge"),
+                    error: row.querySelector(".file-error"),
+                    removeButton: row.querySelector(".remove"),
+                    state: "pending",
+                };
+                row.querySelector(".file-name").textContent = file.name;
+                const removeLabel = text.removeFile.replace(
+                    "{file}",
+                    () => file.name,
+                );
+                entry.removeButton.setAttribute("aria-label", removeLabel);
+                entry.removeButton.title = removeLabel;
+                entry.removeButton.addEventListener("click", () => {
+                    const index = queue.indexOf(entry);
+                    queue.splice(index, 1);
+                    row.remove();
+                    updateControls();
+                    const nextButton =
+                        queue[index]?.removeButton ??
+                        queue[index - 1]?.removeButton;
+                    (nextButton ?? picker).focus();
+                });
+
+                setFileState(entry, "pending");
+                queue.push(entry);
+                fileList.append(row);
+            }
+
+            picker.addEventListener("click", () => fileInput.click());
+            fileInput.addEventListener("change", () => {
+                for (const file of fileInput.files) addFile(file);
+                fileInput.value = "";
+                updateControls();
+            });
+
+            async function uploadFile(file) {
+                if (file.size === 0) return text.empty;
+
+                try {
+                    const response = await fetch(
+                        "/upload?filename=" + encodeURIComponent(file.name),
+                        {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/octet-stream",
+                            },
+                            body: file,
+                        },
+                    );
+
+                    if (response.ok) return "";
+                    if (response.status === 415) return text.unsupported;
+                    if (response.status === 422) return text.importFailed;
+                    return text.requestFailed.replace(
+                        "{status}",
+                        response.status,
+                    );
+                } catch {
+                    return text.connectionFailed;
+                }
+            }
+
+            form.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                if (uploading) return;
+                const batch = queue.filter(
+                    (entry) => entry.state !== "uploaded",
+                );
+                if (batch.length === 0) return;
+
+                uploading = true;
+                updateControls();
+                try {
+                    for (const entry of batch) {
+                        setFileState(entry, "uploading");
+                        const error = await uploadFile(entry.file);
+                        setFileState(
+                            entry,
+                            error ? "failed" : "uploaded",
+                            error,
+                        );
+                    }
+                } finally {
+                    uploading = false;
+                    updateControls();
+                }
+            });
+        </script>
+    </body>
+</html>

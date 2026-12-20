@@ -18,18 +18,22 @@ struct FilesTab: View {
     @Binding var requestedDestination: Destination?
     var onImport: () -> Void
     var onImportURL: () -> Void
+    var onWiFiImported: () -> Void
     @State private var path: [Destination] = []
     @State private var showingAddShareModal = false
+    @State private var showingWiFiUploadModal = false
+    @State private var openImportsAfterWiFiUpload = false
     @State private var removalError: String?
     @State private var sharePendingDeletion: BrowsablePlugin?
 
     init(
         requestedDestination: Binding<Destination?>, onImport: @escaping () -> Void,
-        onImportURL: @escaping () -> Void
+        onImportURL: @escaping () -> Void, onWiFiImported: @escaping () -> Void
     ) {
         _requestedDestination = requestedDestination
         self.onImport = onImport
         self.onImportURL = onImportURL
+        self.onWiFiImported = onWiFiImported
     }
 
     var body: some View {
@@ -74,8 +78,15 @@ struct FilesTab: View {
                             Button(action: onImport) {
                                 Label("chooseFilesAction", systemImage: "doc")
                             }
+
                             Button(action: onImportURL) {
                                 Label("downloadFromLink", systemImage: "link")
+                            }
+
+                            Button {
+                                showingWiFiUploadModal = true
+                            } label: {
+                                Label("wifiUpload", systemImage: "wifi")
                             }
                         }
                     } label: {
@@ -122,6 +133,14 @@ struct FilesTab: View {
                 Text("removeShareConfirmation")
             }
             .sheet(isPresented: $showingAddShareModal) { AddShareModal() }
+            .sheet(
+                isPresented: $showingWiFiUploadModal,
+                onDismiss: {
+                    guard openImportsAfterWiFiUpload else { return }
+                    openImportsAfterWiFiUpload = false
+                    onWiFiImported()
+                }
+            ) { WiFiUploadModal { openImportsAfterWiFiUpload = true } }
             .navigationDestination(for: Destination.self) { destination in
                 switch destination { case .share(let shareId):
                     if let share = browseService.getPlugin(shareId) { FilesScreen(share: share) }
