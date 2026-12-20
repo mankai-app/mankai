@@ -7,7 +7,7 @@
 <div align="center">
 
 <a href="https://mankai.app">
-  <img src="assets/icon.png" alt="Mankai icon" width="128" />
+  <img src="https://mankai.app/icon.png" alt="Mankai icon" width="128" />
 </a>
 
 # Mankai
@@ -28,9 +28,9 @@ Built with SwiftUI and UIKit, Mankai brings local books, network libraries, and 
 <p align="center">
   <a href="https://mankai.app/screenshots/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/preview-dark.webp" />
-      <source media="(prefers-color-scheme: light)" srcset="assets/preview-light.webp" />
-      <img src="assets/preview-light.webp" alt="Mankai on iPad and iPhone" width="800" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://mankai.app/screenshots/hero-dark.webp" />
+      <source media="(prefers-color-scheme: light)" srcset="https://mankai.app/screenshots/hero-light.webp" />
+      <img src="https://mankai.app/screenshots/hero-light.webp" alt="Mankai on iPad and iPhone" width="800" />
     </picture>
   </a>
 </p>

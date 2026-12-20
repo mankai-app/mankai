@@ -154,6 +154,7 @@
       "product": "Products/mankai.app",
       "product-type": "application",
       "dependencies": [
+        { "kind": "package", "package": "swift-package-list", "product-name": "SwiftPackageListPlugin", "product-type": "build-tool-plugin" },
         "mankaiThumbnail",
       ],
       "build-phases": [
