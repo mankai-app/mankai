@@ -160,7 +160,12 @@ Performance benchmarks on **iPhone 15**:
 | **CPU + GPU**                     | 8.15 ms             | 21.09 ms      | 81.25 ms             |
 | **CPU + Neural Engine**           | 0.91 ms             | 45.80 ms      | 64.19 ms             |
 
-## Development Notes
+## Development
+
+- macOS with Xcode 27.2 or later and the iOS SDK.
+- Bun for the asset minifiers. The first build downloads the tools through `bunx`.
+
+### Development Notes
 
 **Automatic Build Numbers**
 
@@ -173,10 +178,3 @@ git config core.hooksPath .githooks
 ```
 
 The hook applies and stages both updates together. If another process holds the Git index lock, the hook retries for up to five seconds. If the lock persists or a Swift file being committed or the project file has unstaged changes, the hook stops before applying its updates.
-
-**Performance with Debugger Attached (e.g., from Xcode):**
-
-- The startup time will be significantly slower than normal.
-- The app may temporarily freeze on the first scroll in the reader screen.
-
-These issues do not occur when running the app without a debugger attached.

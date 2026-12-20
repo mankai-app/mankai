@@ -121,6 +121,12 @@
           "target": "mankai",
           "exclusions": [
             "Info.plist",
+            "Services/HTTPServerService/upload.html",
+            "Services/PluginService/JsPlugin/Scripts/fetch.js",
+            "Services/PluginService/JsPlugin/Scripts/log.js",
+            "Services/PluginService/JsPlugin/Scripts/opencc.js",
+            "Services/PluginService/JsPlugin/Scripts/runtime.js",
+            "Services/PluginService/JsPlugin/Scripts/storage.js",
           ],
         },
       ],
@@ -166,6 +172,29 @@
       "build-phases": [
         "compile-sources",
         "frameworks",
+        {
+          "kind": "script",
+          "name": "Minify Web Assets",
+          "input-paths": [
+            "$(SRCROOT)/mankai/Services/HTTPServerService/upload.html",
+            "$(SRCROOT)/mankai/Services/PluginService/JsPlugin/Scripts/fetch.js",
+            "$(SRCROOT)/mankai/Services/PluginService/JsPlugin/Scripts/log.js",
+            "$(SRCROOT)/mankai/Services/PluginService/JsPlugin/Scripts/opencc.js",
+            "$(SRCROOT)/mankai/Services/PluginService/JsPlugin/Scripts/runtime.js",
+            "$(SRCROOT)/mankai/Services/PluginService/JsPlugin/Scripts/storage.js",
+            "$(SRCROOT)/scripts/minify-assets.sh",
+          ],
+          "output-paths": [
+            "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/upload.html",
+            "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/fetch.js",
+            "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/log.js",
+            "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/opencc.js",
+            "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/runtime.js",
+            "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/storage.js",
+          ],
+          "shell": "/bin/sh",
+          "script": "/bin/sh \"$SRCROOT/scripts/minify-assets.sh\"\n",
+        },
         "resources",
         {
           "kind": "copy",
