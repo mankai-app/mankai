@@ -243,7 +243,7 @@
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "SakuraColor",
         "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": "NO",
         "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "244",
+        "CURRENT_PROJECT_VERSION": "245",
         "DEVELOPMENT_ASSET_PATHS": "",
         "DEVELOPMENT_TEAM": "27YQ6QDS2R",
         "ENABLE_APP_SANDBOX": "YES",
@@ -322,7 +322,7 @@
       ],
       "build-settings": {
         "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "244",
+        "CURRENT_PROJECT_VERSION": "245",
         "DEVELOPMENT_TEAM": "27YQ6QDS2R",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "mankaiThumbnail/Info.plist",

@@ -64,8 +64,7 @@ struct AppearanceSettingsScreen: View {
                     Button {
                         guard selectedAccentColor != accentColor else { return }
                         accentColorRawValue = accentColor.rawValue
-                        showsAccentColorRestartNotice =
-                            ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 17
+                        showsAccentColorRestartNotice = true
                     } label: {
                         HStack(spacing: 16) {
                             Circle().fill(accentColor.color).frame(width: 36, height: 36)
