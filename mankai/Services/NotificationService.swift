@@ -116,12 +116,4 @@ struct AppNotification: Identifiable {
             notification.onAutomaticDismiss?()
         }
     }
-
-    func dismissAll() {
-        let dismissed = notifications
-        notifications.removeAll()
-        dismissTasks.values.forEach { $0.cancel() }
-        dismissTasks.removeAll()
-        for notification in dismissed { notification.onAutomaticDismiss?() }
-    }
 }

@@ -18,11 +18,6 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
         return _db
     }
 
-    func closeDatabase() throws {
-        try DbService.shared.closeFsDb(_dbPath)
-        _db = nil
-    }
-
     convenience init(url: URL) throws {
         guard url.startAccessingSecurityScopedResource() else {
             throw MankaiErrorCode.pluginFilesystemFailedToAccessFolder.makeError()

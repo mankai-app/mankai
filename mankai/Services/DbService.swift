@@ -85,8 +85,6 @@ import GRDB
         }
     }()
 
-    private var fsDb: [String: DatabasePool] = [:]
-
     /// Opens a file-system based database at the specified path.
     /// - Parameters:
     ///   - path: The file system path to the database.
@@ -108,19 +106,12 @@ import GRDB
                 try FsImageModel.createTable(db)
             }
 
-            fsDb[path] = pool
             Logger.dbService.info("FsDb opened successfully at \(path)")
             return pool
         } catch {
             Logger.dbService.error("Failed to open FsDb at \(path)", error: error)
             return nil
         }
-    }
-
-    func closeFsDb(_ path: String) throws {
-        try fsDb[path]?.close()
-        fsDb.removeValue(forKey: path)
-        Logger.dbService.debug("Closed FsDb at \(path)")
     }
 
     private var downloadDb: DatabasePool?
@@ -151,12 +142,6 @@ import GRDB
             Logger.dbService.error("Failed to open DownloadDb at \(path)", error: error)
             return nil
         }
-    }
-
-    func closeDownloadDb() throws {
-        try downloadDb?.close()
-        downloadDb = nil
-        Logger.dbService.debug("Closed DownloadDb pool")
     }
 
     private var browsablePluginDb: DatabasePool?

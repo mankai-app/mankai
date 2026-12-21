@@ -812,13 +812,6 @@ struct ReaderScreen: View {
         chapterAvailability(at: currentChapterIndex + 1)
     }
 
-    private func canStepGroup(_ step: ReaderStep) -> Bool {
-        guard let groupIndex = currentGroupIndex else { return false }
-        switch step { case .previous: return groupIndex > 0 case .next:
-            return groupIndex < groups.count - 1
-        }
-    }
-
     private var currentGroupIndex: Int? {
         guard urls.indices.contains(currentPage) else { return nil }
         return groups.firstIndex { $0.contains(urls[currentPage]) }

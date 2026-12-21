@@ -109,9 +109,6 @@ final class SupabaseEngine: MutationSyncEngine {
             // Email uses password or OTP APIs, not signInWithOAuth.
             Provider.allCases.filter { $0 != .email && external[$0.rawValue] == true }
         }
-
-        var emailEnabled: Bool { external["email"] == true }
-        var phoneEnabled: Bool { external["phone"] == true }
     }
 
     /// Reads the public Auth settings without requiring a user session.

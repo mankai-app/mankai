@@ -97,14 +97,6 @@ import Foundation
         try onResponse(data)
     }
 
-    func patch(path: String, query: [String: String]? = nil, body: Data? = nil) async throws -> (
-        Data, HTTPURLResponse
-    ) { return try await request(method: "PATCH", path: path, query: query, body: body) }
-
-    func put(path: String, query: [String: String]? = nil, body: Data? = nil) async throws -> (
-        Data, HTTPURLResponse
-    ) { return try await request(method: "PUT", path: path, query: query, body: body) }
-
     func delete(path: String, query: [String: String]? = nil) async throws -> (
         Data, HTTPURLResponse
     ) { return try await request(method: "DELETE", path: path, query: query, body: nil) }

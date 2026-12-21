@@ -21,7 +21,6 @@ import UIKit
         width: SmartGrouping.inputSize.width / 2, height: SmartGrouping.inputSize.height)
 
     @Published private(set) var image: UIImage
-    @Published private(set) var isProcessingFinished = false
     private(set) var backgroundColor: SIMD3<Double>?
 
     private var processingTask: Task<UIImage?, Never>?
@@ -48,7 +47,6 @@ import UIKit
         self.image = image
         self.backgroundColor = backgroundColor
         self.processingTask = processingTask
-        isProcessingFinished = processingTask == nil
 
         slideTask = Task.detached(priority: .utility) {
             guard !Task.isCancelled,
@@ -69,7 +67,6 @@ import UIKit
                     self.backgroundColor = color
                     self.image = processedImage
                 }
-                self?.isProcessingFinished = true
             }
         }
     }
