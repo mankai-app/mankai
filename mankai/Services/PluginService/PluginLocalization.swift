@@ -17,7 +17,6 @@ struct PluginLocalization: Codable {
     var homePage: String?
     var availableCustomGenres: [String]?
     var availableCustomSorts: [String]?
-    var configs: [String: ConfigLocalization]?
 }
 
 extension String {

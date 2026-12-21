@@ -30,17 +30,13 @@ final class PaperTintImageProcessor: ImageProcessor, @unchecked Sendable {
 
     @MainActor var configs: [Config] {
         [
-            Config(
-                key: "color", name: "paperTintColor", type: .color, defaultValue: Self.defaultColor),
-            Config(
-                key: "intensity", name: "toneStrength",
-                description: String(localized: "toneStrengthDescription"), type: .slider,
-                defaultValue: Self.defaultStrength, min: 0, max: 1, step: 0.05)
+            try! Config(
+                type: .color, key: "color", name: "paperTintColor", defaultValue: Self.defaultColor),
+            try! Config(
+                type: .slider, key: "intensity", name: "toneStrength",
+                description: String(localized: "toneStrengthDescription"),
+                defaultValue: Self.defaultStrength, number: .init(min: 0, max: 1, step: 0.05))
         ]
-    }
-
-    @MainActor var configValues: [ConfigValue] {
-        [ConfigValue(key: "color", value: color), ConfigValue(key: "intensity", value: strength)]
     }
 
     @MainActor private init(instanceID: String, color: String, strength: Double) {

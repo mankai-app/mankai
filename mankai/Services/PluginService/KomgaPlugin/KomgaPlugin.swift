@@ -60,7 +60,9 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
 
     // MARK: - Configuration
 
-    var configs: [Config] { [Config(key: "name", name: "name", type: .text, defaultValue: "")] }
+    var configs: [Config] {
+        [try! Config(type: .text, key: "name", name: "name", defaultValue: "")]
+    }
 
     var configValues: [ConfigValue] { [ConfigValue(key: "name", value: model.name)] }
 

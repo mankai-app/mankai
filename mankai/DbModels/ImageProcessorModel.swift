@@ -37,6 +37,7 @@ extension ImageProcessorModel {
         var configValues: [ConfigValue]?
         var username: String?
         var password: String?
+        var authTokens: JWTAuthSession.Tokens?
     }
 
     @Codable struct RemoteMetadata {
@@ -56,6 +57,5 @@ extension ImageProcessorModel {
         var description: String?
         var authors: [String]?
         var repository: String?
-        var configs: [String: ConfigLocalization]?
     }
 }

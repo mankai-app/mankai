@@ -24,16 +24,12 @@ final class DownsampleImageProcessor: ImageProcessor, @unchecked Sendable {
 
     @MainActor var configs: [Config] {
         [
-            Config(
-                key: "aggressiveness", name: "downsampleMemorySavings",
-                description: String(localized: "downsampleMemorySavingsDescription"), type: .select,
+            try! Config(
+                type: .select, key: "aggressiveness", name: "downsampleMemorySavings",
+                description: String(localized: "downsampleMemorySavingsDescription"),
                 defaultValue: MemorySavings.balanced.localizedName,
-                options: MemorySavings.allCases.map(\.localizedName))
+                choices: .init(values: MemorySavings.allCases.map(\.localizedName)))
         ]
-    }
-
-    @MainActor var configValues: [ConfigValue] {
-        [ConfigValue(key: "aggressiveness", value: MemorySavings(aggressiveness).localizedName)]
     }
 
     @MainActor init(instanceID: String, aggressiveness: Double) {

@@ -33,23 +33,20 @@ final class ScanCleanupImageProcessor: ImageProcessor, @unchecked Sendable {
 
     @MainActor var configs: [Config] {
         [
-            Config(
-                key: "blackPoint", name: "scanCleanupBlackPoint",
-                description: String(localized: "scanCleanupBlackPointDescription"), type: .slider,
-                defaultValue: Self.defaultBlackPoint, min: Self.blackPointRange.lowerBound,
-                max: Self.blackPointRange.upperBound, step: 0.01),
-            Config(
-                key: "whitePoint", name: "scanCleanupWhitePoint",
-                description: String(localized: "scanCleanupWhitePointDescription"), type: .slider,
-                defaultValue: Self.defaultWhitePoint, min: Self.whitePointRange.lowerBound,
-                max: Self.whitePointRange.upperBound, step: 0.01)
-        ]
-    }
-
-    @MainActor var configValues: [ConfigValue] {
-        [
-            ConfigValue(key: "blackPoint", value: blackPoint),
-            ConfigValue(key: "whitePoint", value: whitePoint)
+            try! Config(
+                type: .slider, key: "blackPoint", name: "scanCleanupBlackPoint",
+                description: String(localized: "scanCleanupBlackPointDescription"),
+                defaultValue: Self.defaultBlackPoint,
+                number: .init(
+                    min: Self.blackPointRange.lowerBound, max: Self.blackPointRange.upperBound,
+                    step: 0.01)),
+            try! Config(
+                type: .slider, key: "whitePoint", name: "scanCleanupWhitePoint",
+                description: String(localized: "scanCleanupWhitePointDescription"),
+                defaultValue: Self.defaultWhitePoint,
+                number: .init(
+                    min: Self.whitePointRange.lowerBound, max: Self.whitePointRange.upperBound,
+                    step: 0.01))
         ]
     }
 

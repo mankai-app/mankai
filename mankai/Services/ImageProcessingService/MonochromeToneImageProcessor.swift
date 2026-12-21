@@ -38,19 +38,15 @@ final class MonochromeToneImageProcessor: ImageProcessor, @unchecked Sendable {
 
     @MainActor var configs: [Config] {
         [
-            Config(
-                key: "color", name: "toneColor",
-                description: String(localized: "toneColorDescription"), type: .color,
+            try! Config(
+                type: .color, key: "color", name: "toneColor",
+                description: String(localized: "toneColorDescription"),
                 defaultValue: Self.defaultColor),
-            Config(
-                key: "intensity", name: "toneStrength",
-                description: String(localized: "toneStrengthDescription"), type: .slider,
-                defaultValue: Self.defaultStrength, min: 0, max: 1, step: 0.1)
+            try! Config(
+                type: .slider, key: "intensity", name: "toneStrength",
+                description: String(localized: "toneStrengthDescription"),
+                defaultValue: Self.defaultStrength, number: .init(min: 0, max: 1, step: 0.1))
         ]
-    }
-
-    @MainActor var configValues: [ConfigValue] {
-        [ConfigValue(key: "color", value: color), ConfigValue(key: "intensity", value: strength)]
     }
 
     @MainActor private init(instanceID: String, colorOverride: String?, strength: Double) {

@@ -107,8 +107,6 @@ class PluginWrapper: Plugin {
 
     // MARK: - Configs Delegation
 
-    var configValues: [ConfigValue] { configurablePlugin.configValues }
-
     func getConfig(_ key: String) -> Any { configurablePlugin.getConfig(key) }
 
     func setConfig(key: String, value: Any) throws {

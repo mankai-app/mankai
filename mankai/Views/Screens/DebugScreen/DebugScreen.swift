@@ -75,10 +75,10 @@ struct DebugScreen: View {
                                         .fontDesign(.monospaced)
                                 }
 
-                                if let options = config.options {
+                                if let choices = config.choices?.values {
                                     HStack {
-                                        Text("option").font(.caption).foregroundStyle(.secondary)
-                                        Text(String(describing: options)).font(.caption)
+                                        Text("choices").font(.caption).foregroundStyle(.secondary)
+                                        Text(String(describing: choices)).font(.caption)
                                             .fontDesign(.monospaced)
                                     }
                                 }

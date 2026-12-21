@@ -122,10 +122,8 @@ struct SourceInfoScreen: View {
 
                 authenticationSection
 
-                if let configurable = plugin as? any Configurable & ObservableObject,
-                    !configurable.configs.isEmpty
-                {
-                    Section("configs") { configView(for: configurable) }
+                if let configurable = plugin as? any Configurable & ObservableObject {
+                    configView(for: configurable)
                 }
 
                 if !(plugin is AppDirPlugin) {
@@ -244,5 +242,7 @@ struct SourceInfoScreen: View {
 
     private func configView<ConfigurableObject: Configurable & ObservableObject>(
         for configurable: ConfigurableObject
-    ) -> AnyView { AnyView(ConfigView(configurable: configurable)) }
+    ) -> AnyView {
+        AnyView(ConfigView(configurable: configurable, onPageDisappear: savePluginIfNeeded))
+    }
 }

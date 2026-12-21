@@ -14,8 +14,6 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
     static let type = "remote"
     static let titleKey: LocalizedStringResource = "remoteImageProcessor"
     static let descriptionKey: LocalizedStringResource = "remoteImageProcessorDescription"
-    private static let usernameKey = "mankai.authentication.username"
-    private static let passwordKey = "mankai.authentication.password"
 
     let objectWillChange = ObservableObjectPublisher()
     let isFast = false
@@ -24,9 +22,19 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
     let serverURL: String
     private let metadata: ImageProcessorModel.RemoteMetadata
     @MainActor private var storedConfigValues: [ConfigValue]
-    private let authManager: AuthManager
-    @MainActor private(set) var username: String
-    @MainActor private(set) var password: String
+    @MainActor private var storedCredentials: JWTAuthSession.Credentials?
+    @MainActor private var storedTokens: JWTAuthSession.Tokens?
+
+    @MainActor private lazy var authManager: AuthManager = {
+        let session: JWTAuthSession? =
+            if authenticationEnabled, let storedCredentials, let storedTokens {
+                JWTAuthSession(credentials: storedCredentials, tokens: storedTokens)
+            } else { nil }
+
+        return AuthManager(serverURL: serverURL, session: session) { [weak self] session, _ in
+            self?.sessionDidChange(session as? JWTAuthSession)
+        }
+    }()
 
     private var localization: ImageProcessorModel.RemoteLocalization? {
         metadata.localizations?.localization(for: Bundle.main.preferredLocalizations.first)
@@ -43,46 +51,25 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
     var repository: String? { localization?.repository ?? metadata.repository }
     var authenticationEnabled: Bool { metadata.authenticationEnabled }
 
-    @MainActor var configs: [Config] {
-        var result: [Config] = []
-        if authenticationEnabled {
-            result.append(
-                Config(key: Self.usernameKey, name: "username", type: .text, defaultValue: ""))
-            result.append(
-                Config(key: Self.passwordKey, name: "password", type: .password, defaultValue: ""))
-        }
-        result.append(contentsOf: metadata.configs.localized(with: localization?.configs))
-        return result
+    @MainActor var username: String? {
+        (authManager.session as? JWTAuthSession)?.credentials.identifier
     }
 
-    @MainActor var configValues: [ConfigValue] {
-        var result = storedConfigValues
-        if authenticationEnabled {
-            result.append(ConfigValue(key: Self.usernameKey, value: username))
-            result.append(ConfigValue(key: Self.passwordKey, value: password))
-        }
-        return result
+    @MainActor var configs: [Config] {
+        metadata.configs.localized(for: Bundle.main.preferredLocalizations.first)
     }
 
     @MainActor private init(
         instanceID: String, serverURL: String, metadata: ImageProcessorModel.RemoteMetadata,
-        configValues: [ConfigValue], username: String = "", password: String = ""
+        configValues: [ConfigValue], credentials: JWTAuthSession.Credentials? = nil,
+        tokens: JWTAuthSession.Tokens? = nil
     ) {
         self.instanceID = instanceID
         self.serverURL = serverURL
         self.metadata = metadata
         storedConfigValues = configValues
-        let authID = "RemoteImageProcessor.\(instanceID)"
-        let defaults = UserDefaults.standard
-        authManager = AuthManager(
-            serverURL: defaults.string(forKey: "\(authID).serverUrl"),
-            session: JWTAuthSession(defaults: defaults, id: authID)
-        ) { session, serverURL in
-            JWTAuthSession.save(session as? JWTAuthSession, to: defaults, id: authID)
-            defaults.set(serverURL, forKey: "\(authID).serverUrl")
-        }
-        self.username = username
-        self.password = password
+        storedCredentials = credentials
+        storedTokens = credentials == nil ? nil : tokens
     }
 
     /// Fetches and validates the server metadata at the supplied URL.
@@ -111,9 +98,11 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
                 underlyingError: error)
         }
         let id = metadata.id.trimmingCharacters(in: .whitespacesAndNewlines)
-        let configKeys = metadata.configs.map(\.key)
+        let controls = metadata.configs.controls
+        let configKeys = controls.map(\.key)
+        let rootKeys = metadata.configs.map(\.key)
         guard !id.isEmpty, configKeys.allSatisfy({ !$0.isEmpty }),
-            Set(configKeys).count == configKeys.count
+            Set(configKeys).count == configKeys.count, Set(rootKeys).count == rootKeys.count
         else { throw MankaiErrorCode.imageProcessingRemoteInvalidMetadata.makeError() }
 
         var components = URLComponents(url: metadataURL, resolvingAgainstBaseURL: false)
@@ -125,7 +114,7 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
         }
         while baseURL.hasSuffix("/") { baseURL.removeLast() }
 
-        let configByKey = Dictionary(uniqueKeysWithValues: metadata.configs.map { ($0.key, $0) })
+        let configByKey = Dictionary(uniqueKeysWithValues: controls.map { ($0.key, $0) })
         let queryValues = queryItems.compactMap { item -> ConfigValue? in
             guard let config = configByKey[item.name] else { return nil }
             return ConfigValue(key: config.key, value: config.type.parseValue(item.value ?? ""))
@@ -141,49 +130,89 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
             id: id, type: Self.type, order: order, isEnabled: isEnabled,
             configuration: .init(
                 serverURL: serverURL, metadata: metadata, configValues: storedConfigValues,
-                username: username, password: password))
+                username: storedCredentials?.identifier, password: storedCredentials?.password,
+                authTokens: storedTokens))
     }
 
     @MainActor static func fromDataModel(_ model: ImageProcessorModel) throws -> any ImageProcessor
     {
         let configuration = model.configuration
         guard let serverURL = configuration.serverURL, let metadata = configuration.metadata,
-            let configValues = configuration.configValues, let username = configuration.username,
-            let password = configuration.password
+            let configValues = configuration.configValues
         else { throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError() }
+        let credentials: JWTAuthSession.Credentials? =
+            if let username = configuration.username, !username.isEmpty,
+                let password = configuration.password, !password.isEmpty
+            { .init(identifier: username, password: password) } else { nil }
         return Self(
             instanceID: model.id, serverURL: serverURL, metadata: metadata,
-            configValues: configValues, username: username, password: password)
+            configValues: configValues, credentials: credentials, tokens: configuration.authTokens)
     }
 
     @MainActor func getConfig(_ key: String) -> Any {
-        if key == Self.usernameKey { return username }
-        if key == Self.passwordKey { return password }
         return storedConfigValues.first(where: { $0.key == key })?.value ?? NSNull()
     }
 
     @MainActor func setConfig(key: String, value: Any) throws {
-        if key == Self.usernameKey {
-            username = value as? String ?? ""
-        } else if key == Self.passwordKey {
-            password = value as? String ?? ""
-        } else {
-            guard metadata.configs.contains(where: { $0.key == key }) else {
-                throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
-            }
-            storedConfigValues.removeAll { $0.key == key }
-            storedConfigValues.append(ConfigValue(key: key, value: value))
+        guard metadata.configs.controls.contains(where: { $0.key == key }) else {
+            throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
         }
+
+        storedConfigValues.removeAll { $0.key == key }
+        storedConfigValues.append(ConfigValue(key: key, value: value))
         objectWillChange.send()
         ImageProcessingService.shared.update(id: instanceID, processor: self)
     }
 
     @MainActor func resetConfigs() throws {
         storedConfigValues = []
-        username = ""
-        password = ""
         objectWillChange.send()
         ImageProcessingService.shared.update(id: instanceID, processor: self)
+    }
+
+    @MainActor func login(username: String, password: String) async throws {
+        guard authenticationEnabled else {
+            throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
+        }
+
+        let credentials = JWTAuthSession.Credentials(identifier: username, password: password)
+        let session = try await JWTAuthSession.signIn(credentials, serverURL: serverURL)
+        try Task.checkCancellation()
+
+        try saveAuthentication(credentials: credentials, tokens: session.tokens)
+        authManager.setSession(session)
+    }
+
+    @MainActor func logout() {
+        do {
+            try saveAuthentication(credentials: nil, tokens: nil)
+            authManager.clearAuthentication()
+        } catch { ImageProcessingService.shared.errorMessage = error.localizedDescription }
+    }
+
+    @MainActor private func sessionDidChange(_ session: JWTAuthSession?) {
+        let tokens = session?.tokens
+        if tokens != storedTokens {
+            do { try saveAuthentication(credentials: storedCredentials, tokens: tokens) } catch {
+                ImageProcessingService.shared.errorMessage = error.localizedDescription
+            }
+        }
+
+        objectWillChange.send()
+    }
+
+    @MainActor private func saveAuthentication(
+        credentials: JWTAuthSession.Credentials?, tokens: JWTAuthSession.Tokens?
+    ) throws {
+        let previousCredentials = storedCredentials
+        let previousTokens = storedTokens
+        storedCredentials = credentials
+        storedTokens = tokens
+        do { try ImageProcessingService.shared.saveProcessor(self, id: instanceID) } catch {
+            storedCredentials = previousCredentials
+            storedTokens = previousTokens
+            throw error
+        }
     }
 
     func process(image: CIImage, pointSize: CGSize) async throws -> CIImage {
@@ -215,18 +244,11 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
     @MainActor private func request(body: Data, contentType: String) async throws -> (
         Data, HTTPURLResponse
     ) {
-        if authManager.serverUrl != serverURL { authManager.serverUrl = serverURL }
-
-        if authenticationEnabled {
-            guard !username.isEmpty, !password.isEmpty else {
+        if authenticationEnabled && !authManager.loggedIn {
+            guard let storedCredentials else {
                 throw MankaiErrorCode.authMissingCredentialsOrServerUrl.makeError()
             }
-
-            let credentials = JWTAuthSession.Credentials(identifier: username, password: password)
-
-            if (authManager.session as? JWTAuthSession)?.credentials != credentials {
-                try await JWTAuthSession.signIn(credentials, using: authManager)
-            }
+            try await JWTAuthSession.signIn(storedCredentials, using: authManager)
         }
 
         return try await authManager.request(

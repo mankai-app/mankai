@@ -147,6 +147,13 @@ struct ImageProcessorInstance: Identifiable {
         save(current)
     }
 
+    func saveProcessor(_ processor: any ImageProcessor, id: String) throws {
+        guard let instance = processors.first(where: { $0.id == id }),
+            instance.processor === processor
+        else { throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError() }
+        try persist(instance)
+    }
+
     func remove(ids: [String]) {
         let dbPool = database
         guard !persistsProcessors || dbPool != nil else {
@@ -299,24 +306,27 @@ struct ImageProcessorInstance: Identifiable {
 
     private func save(_ instance: ImageProcessorInstance) {
         do {
-            let dbPool = database
-            guard !persistsProcessors || dbPool != nil else {
-                report(
-                    .imageProcessingDatabaseNotAvailable,
-                    context: "Saving image processor \(instance.type)")
-                return
-            }
-            let model = instance.makeModel()
-            try dbPool?.write { db in try model.update(db) }
+            try persist(instance)
             if let index = processors.firstIndex(where: { $0.id == instance.id }) {
                 processors[index] = instance
             }
-            Logger.imageProcessingService.debug("Saved image processor \(instance.type)")
         } catch {
-            report(
-                .imageProcessingFailedToSave, context: "Saving image processor \(instance.type)",
-                underlying: error)
+            Logger.imageProcessingService.error(
+                "Saving image processor \(instance.type)", error: error)
+            errorMessage = error.localizedDescription
         }
+    }
+
+    private func persist(_ instance: ImageProcessorInstance) throws {
+        let dbPool = database
+        guard !persistsProcessors || dbPool != nil else {
+            throw MankaiErrorCode.imageProcessingDatabaseNotAvailable.makeError()
+        }
+        let model = instance.makeModel()
+        do { try dbPool?.write { db in try model.update(db) } } catch {
+            throw MankaiErrorCode.imageProcessingFailedToSave.makeError(underlyingError: error)
+        }
+        Logger.imageProcessingService.debug("Saved image processor \(instance.type)")
     }
 
     private func report(_ code: MankaiErrorCode, context: String, underlying: Error? = nil) {

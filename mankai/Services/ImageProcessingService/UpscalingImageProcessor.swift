@@ -25,16 +25,12 @@ final class UpscalingImageProcessor: ImageProcessor, @unchecked Sendable {
 
     @MainActor var configs: [Config] {
         [
-            Config(
-                key: "threshold", name: "upscaleSensitivity",
-                description: String(localized: "upscaleSensitivityDescription"), type: .select,
+            try! Config(
+                type: .select, key: "threshold", name: "upscaleSensitivity",
+                description: String(localized: "upscaleSensitivityDescription"),
                 defaultValue: Sensitivity.balanced.localizedName,
-                options: Sensitivity.allCases.map(\.localizedName))
+                choices: .init(values: Sensitivity.allCases.map(\.localizedName)))
         ]
-    }
-
-    @MainActor var configValues: [ConfigValue] {
-        [ConfigValue(key: "threshold", value: Sensitivity(threshold).localizedName)]
     }
 
     @MainActor init(instanceID: String, context: Int, threshold: Double) {

@@ -91,15 +91,15 @@ final class JsPlugin: Plugin, Configurable {
         SourceSort.options(custom: localization?.availableCustomSorts ?? _availableCustomSorts)
     }
 
-    var configs: [Config] { _configs.localized(with: localization?.configs) }
+    var configs: [Config] { _configs.localized(for: Bundle.main.preferredLocalizations.first) }
 
-    lazy var _configValues: [String: ConfigValue] = {
-        var configValues: [String: ConfigValue] = [:]
-        for config in configs {
-            configValues[config.key] = ConfigValue(key: config.key, value: config.defaultValue)
+    private var defaultConfigValues: [String: ConfigValue] {
+        _configs.controls.reduce(into: [:]) { values, config in
+            values[config.key] = ConfigValue(key: config.key, value: config.defaultValue)
         }
-        return configValues
-    }()
+    }
+
+    private lazy var _configValues = defaultConfigValues
 
     var configValues: [ConfigValue] { Array(_configValues.values) }
 
@@ -191,7 +191,7 @@ final class JsPlugin: Plugin, Configurable {
         for configValue in configValues { _configValues[configValue.key] = configValue }
     }
 
-    func getConfig(_ key: String) -> Any { _configValues[key]!.value }
+    func getConfig(_ key: String) -> Any { _configValues[key]?.value ?? NSNull() }
 
     func setConfig(key: String, value: Any) throws {
         _configValues[key] = ConfigValue(key: key, value: value)
@@ -199,10 +199,7 @@ final class JsPlugin: Plugin, Configurable {
     }
 
     func resetConfigs() throws {
-        _configValues = [:]
-        for config in configs {
-            _configValues[config.key] = ConfigValue(key: config.key, value: config.defaultValue)
-        }
+        _configValues = defaultConfigValues
         objectWillChange.send()
     }
 
@@ -252,7 +249,8 @@ final class JsPlugin: Plugin, Configurable {
         guard let metadata = try? JsPluginModel.Metadata.decoded(from: data),
             let plugin = fromMetadata(metadata, sourceId: sourceId)
         else { return nil }
-        let configMap = Dictionary(uniqueKeysWithValues: plugin.configs.map { ($0.key, $0) })
+        let configMap = Dictionary(
+            plugin._configs.controls.map { ($0.key, $0) }, uniquingKeysWith: { _, last in last })
         let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
 
         var matchedConfigValues: [ConfigValue] = []
@@ -544,6 +542,7 @@ final class JsPlugin: Plugin, Configurable {
                 _availableCustomGenres = newPlugin._availableCustomGenres
                 _availableCustomSorts = newPlugin._availableCustomSorts
                 _configs = newPlugin._configs
+                _configValues.merge(defaultConfigValues) { stored, _ in stored }
                 _cooldown = newPlugin._cooldown
                 _capabilities = newPlugin._capabilities
                 _localizations = newPlugin._localizations

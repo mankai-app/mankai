@@ -10,6 +10,7 @@ import SwiftUI
 struct PluginSetupForm<Fields: View>: View {
     private let title: LocalizedStringKey
     private let actionTitle: LocalizedStringKey
+    private let actionRole: ButtonRole?
     private let errorTitle: LocalizedStringKey
     private let canSubmit: Bool
     private let isSubmitting: Bool
@@ -23,12 +24,14 @@ struct PluginSetupForm<Fields: View>: View {
 
     init(
         title: LocalizedStringKey, actionTitle: LocalizedStringKey = "add",
-        errorTitle: LocalizedStringKey = "failedToAddSource", canSubmit: Bool,
-        isSubmitting: Bool = false, isInline: Bool = false, footer: LocalizedStringKey? = nil,
-        submit: @escaping @MainActor () async throws -> Void, @ViewBuilder fields: () -> Fields
+        actionRole: ButtonRole? = nil, errorTitle: LocalizedStringKey = "failedToAddSource",
+        canSubmit: Bool, isSubmitting: Bool = false, isInline: Bool = false,
+        footer: LocalizedStringKey? = nil, submit: @escaping @MainActor () async throws -> Void,
+        @ViewBuilder fields: () -> Fields
     ) {
         self.title = title
         self.actionTitle = actionTitle
+        self.actionRole = actionRole
         self.errorTitle = errorTitle
         self.canSubmit = canSubmit
         self.isSubmitting = isSubmitting
@@ -70,8 +73,10 @@ struct PluginSetupForm<Fields: View>: View {
     }
 
     private var submitButton: some View {
-        Button(action: submitForm) { if isBusy { ProgressView() } else { Text(actionTitle) } }
-            .disabled(!canSubmit || isBusy)
+        Button(role: actionRole, action: submitForm) {
+            if isBusy { ProgressView() } else { Text(actionTitle) }
+        }
+        .disabled(!canSubmit || isBusy)
     }
 
     private func submitForm() {

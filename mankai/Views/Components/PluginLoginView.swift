@@ -35,7 +35,7 @@ struct PluginLoginView<Source: Plugin & PluginSignIn>: View {
 
         PluginSetupForm(
             title: "credentials", actionTitle: showsSession ? "signOut" : "signIn",
-            errorTitle: "failedToSaveAuthentication",
+            actionRole: showsSession ? .destructive : nil, errorTitle: "failedToSaveAuthentication",
             canSubmit: !isCheckingStatus && (showsSession || canLogIn), isInline: true,
             submit: { if showsSession { try await logout() } else { try await login() } }
         ) {
