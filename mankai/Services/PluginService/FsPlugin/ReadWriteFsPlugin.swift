@@ -154,7 +154,7 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
 
     // MARK: - Chapter Group Methods
 
-    func upsertChapterGroup(_ group: EditableChapterGroup) async throws {
+    func upsertChapterGroup(_ group: EditableChapterGroup) async throws -> String {
         guard let mangaId = group.mangaId, let title = group.title else {
             throw MankaiErrorCode.pluginFilesystemMissingRequiredFields.makeError()
         }
@@ -165,13 +165,20 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
             throw MankaiErrorCode.pluginFilesystemDatabaseNotAvailable.makeError()
         }
 
-        try await db.write { db in
+        let savedGroupId = try await db.write { db in
             let newGroup = FsChapterGroupModel(
                 id: group.id.flatMap { Int($0) }, mangaId: mangaId, title: title)
-            try newGroup.upsert(db)
+
+            let savedGroup = try newGroup.upsertAndFetch(db)
+            guard let id = savedGroup.id else {
+                throw MankaiErrorCode.pluginFilesystemChapterGroupNotFound.makeError()
+            }
+
+            return id
         }
 
         objectWillChange.send()
+        return String(savedGroupId)
     }
 
     func deleteChapterGroup(id: String) async throws {
@@ -221,7 +228,7 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
 
     // MARK: - Chapter Methods
 
-    func upsertChapter(_ chapter: EditableChapter) async throws {
+    func upsertChapter(_ chapter: EditableChapter) async throws -> String {
         guard let title = chapter.title, let chapterGroupId = chapter.chapterGroupId else {
             throw MankaiErrorCode.pluginFilesystemMissingRequiredFields.makeError()
         }
@@ -235,7 +242,7 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
             throw MankaiErrorCode.pluginFilesystemDatabaseNotAvailable.makeError()
         }
 
-        try await db.write { db in
+        let savedChapterId = try await db.write { db in
             let existingChapter = try FsChapterModel.fetchOne(db, key: intId)
             let existingChapterId = existingChapter?.id
             let sequence: Int
@@ -256,18 +263,26 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
             )
             .upsertAndFetch(db)
 
-            if existingChapterId == nil, let newChapterId = chapterModel.id {
+            guard let savedId = chapterModel.id else {
+                throw MankaiErrorCode.pluginFilesystemChapterNotFound.makeError()
+            }
+
+            if existingChapterId == nil {
                 if let chapterGroup = try FsChapterGroupModel.fetchOne(db, key: intChapterGroupId) {
                     if var manga = try FsMangaModel.fetchOne(db, key: chapterGroup.mangaId) {
-                        manga.latestChapterId = newChapterId
+                        manga.latestChapterId = savedId
                         manga.updatedAt = Date()
                         try manga.update(db)
                     }
                 }
             }
+
+            return savedId
         }
 
         objectWillChange.send()
+
+        return String(savedChapterId)
     }
 
     func deleteChapter(id: String) async throws {
@@ -277,14 +292,26 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
             throw MankaiErrorCode.pluginFilesystemDatabaseNotAvailable.makeError()
         }
 
-        // Look up mangaId from chapter -> chapterGroup
-        let mangaId: String? = try await db.read { db in
+        let mangaId: String? = try await db.write { db in
             guard let chapter = try FsChapterModel.fetchOne(db, key: intId) else { return nil }
             let group = try FsChapterGroupModel.fetchOne(db, key: chapter.chapterGroupId)
-            return group?.mangaId
-        }
 
-        _ = try await db.write { db in try FsChapterModel.filter(key: intId).deleteAll(db) }
+            _ = try FsChapterModel.filter(key: intId).deleteAll(db)
+            guard let mangaId = group?.mangaId else { return nil }
+
+            if var manga = try FsMangaModel.fetchOne(db, key: mangaId),
+                manga.latestChapterId == intId
+            {
+                manga.latestChapterId = try FsChapterModel
+                    .joining(
+                        required: FsChapterModel.chapterGroup.filter(Column("mangaId") == mangaId)
+                    )
+                    .order(Column("id").desc).fetchOne(db)?
+                    .id
+                try manga.update(db)
+            }
+            return mangaId
+        }
 
         if let mangaId = mangaId {
             let fileManager = FileManager.default

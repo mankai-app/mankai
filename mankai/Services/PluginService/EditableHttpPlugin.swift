@@ -8,6 +8,8 @@
 import Foundation
 
 final class EditableHttpPlugin: HttpPlugin, Editable {
+    private struct UpsertResponse: Decodable { let id: String }
+
     // MARK: - Manga Management
 
     func upsertManga(_ manga: EditableManga) async throws -> String {
@@ -43,7 +45,7 @@ final class EditableHttpPlugin: HttpPlugin, Editable {
 
     // MARK: - Chapter Group Management
 
-    func upsertChapterGroup(_ group: EditableChapterGroup) async throws {
+    func upsertChapterGroup(_ group: EditableChapterGroup) async throws -> String {
         try await setup()
 
         guard group.mangaId != nil, group.title != nil else {
@@ -51,9 +53,11 @@ final class EditableHttpPlugin: HttpPlugin, Editable {
         }
 
         let jsonData = try JSONEncoder().encode(group)
-        _ = try await authManager.post(path: "/edit/chapter-group", body: jsonData)
+        let (data, _) = try await authManager.post(path: "/edit/chapter-group", body: jsonData)
+        let id = try group.id ?? JSONDecoder().decode(UpsertResponse.self, from: data).id
 
         objectWillChange.send()
+        return id
     }
 
     func deleteChapterGroup(id: String) async throws {
@@ -73,7 +77,7 @@ final class EditableHttpPlugin: HttpPlugin, Editable {
 
     // MARK: - Chapter Management
 
-    func upsertChapter(_ chapter: EditableChapter) async throws {
+    func upsertChapter(_ chapter: EditableChapter) async throws -> String {
         try await setup()
 
         guard chapter.title != nil, chapter.chapterGroupId != nil else {
@@ -81,9 +85,11 @@ final class EditableHttpPlugin: HttpPlugin, Editable {
         }
 
         let jsonData = try JSONEncoder().encode(chapter)
-        _ = try await authManager.post(path: "/edit/chapter", body: jsonData)
+        let (data, _) = try await authManager.post(path: "/edit/chapter", body: jsonData)
+        let id = try chapter.id ?? JSONDecoder().decode(UpsertResponse.self, from: data).id
 
         objectWillChange.send()
+        return id
     }
 
     func deleteChapter(id: String) async throws {

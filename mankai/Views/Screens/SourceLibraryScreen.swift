@@ -112,7 +112,7 @@ struct SourceLibraryScreen: View {
         }
         .sheet(isPresented: $isUpdateMangaModalPresented) {
             if let editablePlugin = plugin as? any Editable {
-                UpdateMangaModal(plugin: editablePlugin, showSourceSelection: false)
+                UpdateMangaModal(plugin: editablePlugin)
             }
         }
         .toolbar {

@@ -127,7 +127,7 @@ struct UpdateChapterModal: View {
             if let urls = urls {
                 Section {
                     PhotosPicker(selection: $selectedItems, matching: .images) {
-                        Text("add").padding(.horizontal, 20)
+                        Text("addImages").padding(.horizontal, 20)
                     }
                     .onChange(of: selectedItems) {
                         if !selectedItems.isEmpty { addSelectedImages() }

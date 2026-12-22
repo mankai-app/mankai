@@ -54,8 +54,9 @@ protocol Editable: Plugin {
 
     /// Inserts or updates a chapter group.
     /// - Parameter group: The chapter group to upsert.
+    /// - Returns: The saved chapter group ID.
     /// - Throws: An error if the operation fails.
-    func upsertChapterGroup(_ group: EditableChapterGroup) async throws
+    func upsertChapterGroup(_ group: EditableChapterGroup) async throws -> String
 
     /// Deletes a chapter group by its ID.
     /// - Parameter id: The ID of the chapter group to delete.
@@ -72,8 +73,9 @@ protocol Editable: Plugin {
 
     /// Inserts or updates a chapter.
     /// - Parameter chapter: The chapter to upsert.
+    /// - Returns: The saved chapter ID.
     /// - Throws: An error if the operation fails.
-    func upsertChapter(_ chapter: EditableChapter) async throws
+    func upsertChapter(_ chapter: EditableChapter) async throws -> String
 
     /// Deletes a chapter by its ID.
     /// - Parameter id: The ID of the chapter to delete.

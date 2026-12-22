@@ -319,9 +319,10 @@ private class EditablePluginWrapper: PluginWrapper, Editable {
         clearMemoryCache()
     }
 
-    func upsertChapterGroup(_ group: EditableChapterGroup) async throws {
-        try await editablePlugin.upsertChapterGroup(group)
+    func upsertChapterGroup(_ group: EditableChapterGroup) async throws -> String {
+        let id = try await editablePlugin.upsertChapterGroup(group)
         clearMemoryCache()
+        return id
     }
 
     func deleteChapterGroup(id: String) async throws {
@@ -333,9 +334,10 @@ private class EditablePluginWrapper: PluginWrapper, Editable {
         try await editablePlugin.getChapters(groupId: groupId)
     }
 
-    func upsertChapter(_ chapter: EditableChapter) async throws {
-        try await editablePlugin.upsertChapter(chapter)
+    func upsertChapter(_ chapter: EditableChapter) async throws -> String {
+        let id = try await editablePlugin.upsertChapter(chapter)
         clearMemoryCache()
+        return id
     }
 
     func deleteChapter(id: String) async throws {

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import ImageIO
 
 /// Page references discovered while parsing a file, persisted with the cached manga.
 ///
@@ -103,5 +104,28 @@ extension ParserFile {
     /// - Throws: An error if the request fails.
     func parseImage(url _: String, file _: ParserFile) async throws -> Data {
         fatalError("Not Implemented")
+    }
+}
+
+extension Parser {
+    func readChapterImages(manga: DetailedManga, chapter: Chapter, file: ParserFile) async throws
+        -> [Data]
+    {
+        let pages = try await parseChapter(manga: manga, chapter: chapter, file: file)
+        guard !pages.isEmpty else {
+            throw MankaiErrorCode.browseArchiveNoImagesFoundInArchive.makeError()
+        }
+
+        var images: [Data] = []
+        for page in pages { images.append(try await readValidatedImage(url: page, file: file)) }
+        return images
+    }
+
+    func readValidatedImage(url: String, file: ParserFile) async throws -> Data {
+        let data = try await parseImage(url: url, file: file)
+        guard let image = CGImageSourceCreateWithData(data as CFData, nil),
+            CGImageSourceGetCount(image) > 0, CGImageSourceGetStatus(image) == .statusComplete
+        else { throw MankaiErrorCode.downloadInvalidImage.makeError() }
+        return data
     }
 }

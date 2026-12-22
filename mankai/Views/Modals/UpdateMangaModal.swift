@@ -7,38 +7,14 @@
 
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct UpdateMangaModal: View {
-    @Environment(\.dismiss) var dismiss
-
-    var plugin: (any Editable)? = nil
-    var manga: DetailedManga? = nil
-    var showSourceSelection = true
-
-    var body: some View {
-        NavigationView {
-            UpdateMangaContent(
-                plugin: plugin, manga: manga,
-                plugins: PluginService.shared.plugins.compactMap { $0 as? any Editable },
-                showSourceSelection: showSourceSelection
-            )
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(action: { dismiss() }) { Text("cancel") }
-                }
-            }
-        }
-    }
-}
-
-struct UpdateMangaContent: View {
-    let plugins: [any Editable]
-    let isCreatingManga: Bool
-    let showSourceSelection: Bool
+    let plugin: any Editable
+    private let isCreatingManga: Bool
 
     @Environment(\.dismiss) private var dismiss
 
-    @State private var plugin: String
     @State private var manga: DetailedManga
 
     @State private var showingAddAuthorAlert = false
@@ -61,16 +37,13 @@ struct UpdateMangaContent: View {
     @State private var errorTitle = ""
     @State private var isProcessing = false
     @State private var showingDeleteConfirmation = false
+    @State private var showingMmaFilePicker = false
+    @State private var isImportingManga = false
 
-    init(
-        plugin: (any Editable)? = nil, manga: DetailedManga? = nil, plugins: [any Editable],
-        showSourceSelection: Bool = true
-    ) {
-        self.plugins = plugins
-        self.showSourceSelection = showSourceSelection
+    init(plugin: any Editable, manga: DetailedManga? = nil) {
+        self.plugin = plugin
         isCreatingManga = manga == nil
 
-        _plugin = State(initialValue: plugin?.id ?? AppDirPlugin.shared.id)
         _manga = State(initialValue: manga ?? DetailedManga())
     }
 
@@ -88,7 +61,7 @@ struct UpdateMangaContent: View {
 
     private func loadCoverImage() {
         guard !isCreatingManga, let coverUrl = manga.cover, !coverUrl.isEmpty,
-            let plugin = plugins.first(where: { $0.id == plugin }), plugin.supports(.image)
+            plugin.supports(.image)
         else {
             coverImageData = nil
             return
@@ -109,17 +82,10 @@ struct UpdateMangaContent: View {
         isProcessing = true
 
         do {
-            guard let selectedPlugin = plugins.first(where: { $0.id == plugin }) else {
-                errorTitle = String(localized: "selectedSourceNotFound")
-                showingErrorAlert = true
-                isProcessing = false
-                return
-            }
-
-            try await selectedPlugin.upsertChapterGroup(
+            let id = try await plugin.upsertChapterGroup(
                 EditableChapterGroup(id: nil, title: trimmedKey, mangaId: manga.id))
             if !manga.chapters.contains(where: { $0.title == trimmedKey }) {
-                manga.chapters.append(ChapterGroup(title: trimmedKey, chapters: []))
+                manga.chapters.append(ChapterGroup(id: id, title: trimmedKey, chapters: []))
             }
             newChapterGroup = ""
             showingAddChapterGroupAlert = false
@@ -155,17 +121,10 @@ struct UpdateMangaContent: View {
         isProcessing = true
 
         do {
-            guard let selectedPlugin = plugins.first(where: { $0.id == plugin }) else {
-                errorTitle = String(localized: "selectedSourceNotFound")
-                showingErrorAlert = true
-                isProcessing = false
-                return
-            }
-
             guard let id = manga.chapters[chapterGroupIndexToRemove].id else {
                 throw MankaiErrorCode.chapterGroupNotFound.makeError()
             }
-            try await selectedPlugin.deleteChapterGroup(id: id)
+            try await plugin.deleteChapterGroup(id: id)
 
             manga.chapters.remove(at: chapterGroupIndexToRemove)
             self.chapterGroupIndexToRemove = nil
@@ -183,22 +142,15 @@ struct UpdateMangaContent: View {
         isProcessing = true
 
         do {
-            guard let selectedPlugin = plugins.first(where: { $0.id == plugin }) else {
-                errorTitle = String(localized: "selectedSourceNotFound")
-                showingErrorAlert = true
-                isProcessing = false
-                return
-            }
-
             let editableManga = EditableManga(
                 id: isCreatingManga ? nil : manga.id, title: manga.title, status: manga.status,
                 description: manga.description, authors: manga.authors, genres: manga.genres,
                 remarks: manga.remarks)
-            let newId = try await selectedPlugin.upsertManga(editableManga)
+            let newId = try await plugin.upsertManga(editableManga)
             manga.id = newId
 
             if isCoverChanged, let coverData = coverImageData {
-                try await selectedPlugin.upsertCover(mangaId: manga.id, image: coverData)
+                try await plugin.upsertCover(mangaId: manga.id, image: coverData)
             }
 
             isProcessing = false
@@ -216,14 +168,7 @@ struct UpdateMangaContent: View {
         isProcessing = true
 
         do {
-            guard let selectedPlugin = plugins.first(where: { $0.id == plugin }) else {
-                errorTitle = String(localized: "selectedSourceNotFound")
-                showingErrorAlert = true
-                isProcessing = false
-                return
-            }
-
-            try await selectedPlugin.deleteManga(manga.id)
+            try await plugin.deleteManga(manga.id)
             isProcessing = false
             dismiss()
         } catch {
@@ -234,18 +179,94 @@ struct UpdateMangaContent: View {
         }
     }
 
+    private func importManga(_ result: Result<URL, Error>) {
+        guard !isProcessing, !isImportingManga else { return }
+        isImportingManga = true
+
+        Task {
+            defer { isImportingManga = false }
+            do {
+                try await importManga(from: result.get())
+                dismiss()
+            } catch {
+                errorTitle = String(localized: "failedToImport")
+                errorMessage = error.localizedDescription
+                showingErrorAlert = true
+            }
+        }
+    }
+
+    private func importManga(from url: URL) async throws {
+        let parser = MmaParser()
+        guard parser.supportedExtensions.contains(url.pathExtension.lowercased()) else {
+            throw MankaiErrorCode.browseFilesystemParserNotFound.makeError()
+        }
+
+        let needsScopeAccess = url.startAccessingSecurityScopedResource()
+        defer { if needsScopeAccess { url.stopAccessingSecurityScopedResource() } }
+
+        let file = FsParserFile(cacheKey: UUID().uuidString, url: url)
+        let archiveManga = try await parser.parse(file: file)
+        let cover: Data?
+        if let path = archiveManga.cover {
+            cover = try await parser.readValidatedImage(url: path, file: file)
+        } else {
+            cover = nil
+        }
+
+        let editableManga = EditableManga(
+            title: archiveManga.title.trimmed ?? url.deletingPathExtension().lastPathComponent,
+            status: archiveManga.status, description: archiveManga.description,
+            authors: archiveManga.authors, genres: archiveManga.genres,
+            remarks: archiveManga.remarks)
+        let mangaId = try await plugin.upsertManga(editableManga)
+        guard !mangaId.isEmpty else { throw MankaiErrorCode.authInvalidResponse.makeError() }
+
+        do {
+            if let cover { try await plugin.upsertCover(mangaId: mangaId, image: cover) }
+
+            for group in archiveManga.chapters {
+                let groupId = try await plugin.upsertChapterGroup(
+                    EditableChapterGroup(title: group.title, mangaId: mangaId))
+                for chapter in group.chapters {
+                    let images = try await parser.readChapterImages(
+                        manga: archiveManga, chapter: chapter, file: file)
+                    let chapterId = try await plugin.upsertChapter(
+                        EditableChapter(
+                            title: chapter.title.trimmed ?? chapter.id, chapterGroupId: groupId))
+                    try await plugin.addImages(chapterId: chapterId, images: images)
+                }
+            }
+        } catch {
+            do { try await plugin.deleteManga(mangaId) } catch {
+                Logger.ui.error("Failed to remove manga from unfinished MMA import", error: error)
+            }
+            throw error
+        }
+    }
+
     var body: some View {
+        NavigationView { mangaForm }.interactiveDismissDisabled(isImportingManga)
+            .fileImporter(
+                isPresented: $showingMmaFilePicker,
+                allowedContentTypes: [UTType(importedAs: "app.mankai.mma")]
+            ) { result in importManga(result) }
+    }
+
+    private var mangaForm: some View {
         List {
-            if isCreatingManga && showSourceSelection {
+            if isCreatingManga {
                 Section {
-                    Picker("source", selection: $plugin) {
-                        ForEach(plugins, id: \.id) { plugin in
-                            Text(plugin.name ?? plugin.id).tag(plugin.id)
+                    Button {
+                        showingMmaFilePicker = true
+                    } label: {
+                        Label("importMangaFromMma", systemImage: "document.badge.plus.fill")
+                        if isImportingManga {
+                            Spacer()
+                            ProgressView()
                         }
                     }
-
-                } header: {
-                    Spacer(minLength: 0)
+                    .disabled(isProcessing)
                 }
             }
 
@@ -414,7 +435,7 @@ struct UpdateMangaContent: View {
                 }
             }
         }
-        .onAppear { loadCoverImage() }
+        .disabled(isImportingManga).onAppear { loadCoverImage() }
         .onChange(of: selectedPhoto) { _, newPhoto in
             Task {
                 if let newPhoto = newPhoto {
@@ -482,6 +503,9 @@ struct UpdateMangaContent: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitle(isCreatingManga ? "createManga" : "editManga")
         .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("cancel") { dismiss() }.disabled(isImportingManga)
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button(action: { Task { await updateManga() } }) {
                     if isProcessing {
@@ -490,7 +514,7 @@ struct UpdateMangaContent: View {
                         Text(isCreatingManga ? "create" : "done")
                     }
                 }
-                .disabled(isProcessing)
+                .disabled(isProcessing || isImportingManga)
             }
         }
     }
