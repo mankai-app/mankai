@@ -144,8 +144,8 @@ struct UpdateMangaModal: View {
         do {
             let editableManga = EditableManga(
                 id: isCreatingManga ? nil : manga.id, title: manga.title, status: manga.status,
-                description: manga.description, authors: manga.authors, genres: manga.genres,
-                remarks: manga.remarks)
+                readingDirection: manga.readingDirection, description: manga.description,
+                authors: manga.authors, genres: manga.genres, remarks: manga.remarks)
             let newId = try await plugin.upsertManga(editableManga)
             manga.id = newId
 
@@ -216,9 +216,9 @@ struct UpdateMangaModal: View {
 
         let editableManga = EditableManga(
             title: archiveManga.title.trimmed ?? url.deletingPathExtension().lastPathComponent,
-            status: archiveManga.status, description: archiveManga.description,
-            authors: archiveManga.authors, genres: archiveManga.genres,
-            remarks: archiveManga.remarks)
+            status: archiveManga.status, readingDirection: archiveManga.readingDirection,
+            description: archiveManga.description, authors: archiveManga.authors,
+            genres: archiveManga.genres, remarks: archiveManga.remarks)
         let mangaId = try await plugin.upsertManga(editableManga)
         guard !mangaId.isEmpty else { throw MankaiErrorCode.authInvalidResponse.makeError() }
 
@@ -310,6 +310,13 @@ struct UpdateMangaModal: View {
                 Picker("status", selection: status) {
                     ForEach(Status.allCases, id: \.self) { status in
                         Text(status.localizedName).tag(status)
+                    }
+                }
+
+                Picker("readingDirection", selection: $manga.readingDirection) {
+                    Text("none").tag(nil as ReadingDirection?)
+                    ForEach(ReadingDirection.allCases, id: \.self) { direction in
+                        Text(direction.localizedName).tag(direction as ReadingDirection?)
                     }
                 }
             }

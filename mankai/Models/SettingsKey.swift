@@ -82,7 +82,7 @@ enum ImageLayout: Int {
     }
 }
 
-enum ReadingDirection: Int, Codable {
+enum ReadingDirection: Int, Codable, CaseIterable {
     case leftToRight = 1
     case rightToLeft = 2
     case vertical = 3

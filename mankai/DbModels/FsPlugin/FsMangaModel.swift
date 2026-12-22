@@ -12,6 +12,7 @@ struct FsMangaModel {
     var id: String
     var title: String?
     var status: Int?
+    var readingDirection: Int?
     var description: String?
     var updatedAt: Date?
     var authors: [String]
@@ -24,6 +25,7 @@ struct FsMangaModel {
 
             $0.column("title", .text)
             $0.column("status", .integer)
+            $0.column("readingDirection", .integer)
             $0.column("description", .text)
             $0.column("updatedAt", .datetime)
             $0.column("authors", .text)

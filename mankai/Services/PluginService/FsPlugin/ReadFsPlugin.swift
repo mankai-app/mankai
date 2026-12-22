@@ -247,6 +247,10 @@ class ReadFsPlugin: Plugin {
 
         if let status = mangaModel.status { mangaDict["status"] = UInt(status) }
 
+        if let readingDirection = mangaModel.readingDirection {
+            mangaDict["readingDirection"] = readingDirection
+        }
+
         if let description = mangaModel.description { mangaDict["description"] = description }
 
         if let updatedAt = mangaModel.updatedAt {

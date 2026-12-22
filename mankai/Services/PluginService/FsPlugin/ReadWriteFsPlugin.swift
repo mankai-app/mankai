@@ -66,12 +66,14 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
             if mangaModel == nil {
                 mangaModel = FsMangaModel(
                     id: id, title: manga.title, status: manga.status.map { Int($0.rawValue) },
+                    readingDirection: manga.readingDirection?.rawValue,
                     description: manga.description, updatedAt: Date(), authors: manga.authors,
                     genres: manga.genres, latestChapterId: nil)
             } else {
                 if let title = manga.title { mangaModel?.title = title }
                 if let status = manga.status { mangaModel?.status = Int(status.rawValue) }
                 if let description = manga.description { mangaModel?.description = description }
+                mangaModel?.readingDirection = manga.readingDirection?.rawValue
                 mangaModel?.authors = manga.authors
                 mangaModel?.genres = manga.genres
                 mangaModel?.updatedAt = Date()
