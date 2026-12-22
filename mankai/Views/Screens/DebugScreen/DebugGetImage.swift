@@ -9,7 +9,7 @@ import SwiftUI
 
 struct DebugGetImage: View {
     let plugin: JsPlugin
-    let url: String
+    let image: ChapterImage
 
     @State var imageData: Data? = nil
 
@@ -40,7 +40,7 @@ struct DebugGetImage: View {
                             HStack {
                                 Text("url")
                                 Spacer()
-                                Text(url).foregroundColor(.secondary).lineLimit(1)
+                                Text(image.url).foregroundColor(.secondary).lineLimit(1)
                             }
                         }
                     } else {
@@ -63,7 +63,7 @@ struct DebugGetImage: View {
         }
         .task {
             guard plugin.supports(.image) else { return }
-            imageData = try! await plugin.getImage(url)
+            imageData = try! await plugin.getImage(image)
             Logger.jsPlugin.debug("imageData count: \(imageData?.count ?? 0)")
         }
         .navigationTitle(Text(verbatim: "getImage"))

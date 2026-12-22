@@ -292,7 +292,8 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         return result
     }
 
-    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [String] {
+    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [ChapterImage]
+    {
         let session = session
         let info = try await session.chapterInfo(chapterId: chapter.id)
         guard String(info.seriesId) == manga.id, isReadable(info.seriesFormat), info.pages > 0
@@ -300,21 +301,19 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         // Kavita page indexes are zero-based.
         return try (0..<info.pages)
             .map { page in
-                try session.configuration
-                    .url(
-                        path: ["api", "Reader", "image"],
-                        query: [
-                            URLQueryItem(name: "chapterId", value: chapter.id),
-                            URLQueryItem(name: "page", value: String(page)),
-                            URLQueryItem(name: "extractPdf", value: "true")
-                        ]
-                    )
-                    .absoluteString
+                let url = try session.configuration.url(
+                    path: ["api", "Reader", "image"],
+                    query: [
+                        URLQueryItem(name: "chapterId", value: chapter.id),
+                        URLQueryItem(name: "page", value: String(page)),
+                        URLQueryItem(name: "extractPdf", value: "true")
+                    ])
+                return ChapterImage(url: url.absoluteString)
             }
     }
 
-    override func getImage(_ url: String) async throws -> Data {
-        guard let url = URL.normalizedHTTPURL(url, allowsQuery: true) else {
+    override func getImage(_ image: ChapterImage) async throws -> Data {
+        guard let url = URL.normalizedHTTPURL(image.url, allowsQuery: true) else {
             throw MankaiErrorCode.pluginKavitaInvalidUrl.makeError()
         }
         return try await session.image(url: url)

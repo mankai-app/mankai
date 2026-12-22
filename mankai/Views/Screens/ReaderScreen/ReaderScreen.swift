@@ -22,12 +22,9 @@ private struct ReaderAdjacencyKey: Hashable {
 }
 
 @MainActor private struct ReaderAdjacencyPair {
-    let firstURL: String
-    let secondURL: String
+    let key: [String]
     let leftImage: AppImage
     let rightImage: AppImage
-
-    var key: String { ReaderGrouping.pairKey(firstURL, secondURL) }
 }
 
 private struct ReaderGroupingKey: Equatable {
@@ -55,17 +52,17 @@ private struct ReaderGroupingKey: Equatable {
     }
 
     static func makeGroups(
-        urls: [String], images: [String: ReaderImageState], prefersTwoPageGroups: Bool,
-        smartGrouping: Bool, smartGroupingSensitivity: Double, adjacencyScores: [String: Double]
+        pageIDs: [String], images: [String: ReaderImageState], prefersTwoPageGroups: Bool,
+        smartGrouping: Bool, smartGroupingSensitivity: Double, adjacencyScores: [[String]: Double]
     ) -> [ReaderGroup] {
-        func imageSize(for url: String) -> CGSize? {
-            guard case .success(let image) = images[url] else { return nil }
+        func imageSize(for pageID: String) -> CGSize? {
+            guard case .success(let image) = images[pageID] else { return nil }
             return image.size
         }
 
-        func canGroup(_ firstURL: String, _ secondURL: String) -> Bool {
-            let firstSize = imageSize(for: firstURL)
-            let secondSize = imageSize(for: secondURL)
+        func canGroup(_ firstPageID: String, _ secondPageID: String) -> Bool {
+            let firstSize = imageSize(for: firstPageID)
+            let secondSize = imageSize(for: secondPageID)
             if let firstSize, firstSize.width > firstSize.height { return false }
             if let secondSize, secondSize.width > secondSize.height { return false }
 
@@ -77,39 +74,35 @@ private struct ReaderGroupingKey: Equatable {
         }
 
         func startsSpread(at index: Int) -> Bool {
-            guard smartGrouping, index + 1 < urls.count else { return false }
-            let firstURL = urls[index]
-            let secondURL = urls[index + 1]
-            return canGroup(firstURL, secondURL)
-                && adjacencyScores[pairKey(firstURL, secondURL), default: 0]
+            guard smartGrouping, index + 1 < pageIDs.count else { return false }
+            let firstPageID = pageIDs[index]
+            let secondPageID = pageIDs[index + 1]
+            return canGroup(firstPageID, secondPageID)
+                && adjacencyScores[[firstPageID, secondPageID], default: 0]
                     > (1 - smartGroupingSensitivity)
         }
 
         var groups: [ReaderGroup] = []
         var index = 0
 
-        while index < urls.count {
-            let url = urls[index]
-            if index + 1 < urls.count {
-                let nextURL = urls[index + 1]
+        while index < pageIDs.count {
+            let pageID = pageIDs[index]
+            if index + 1 < pageIDs.count {
+                let nextPageID = pageIDs[index + 1]
                 if startsSpread(at: index)
-                    || (prefersTwoPageGroups && canGroup(url, nextURL)
+                    || (prefersTwoPageGroups && canGroup(pageID, nextPageID)
                         && !startsSpread(at: index + 1))
                 {
-                    groups.append(ReaderGroup(url, nextURL))
+                    groups.append(ReaderGroup(pageID, nextPageID))
                     index += 2
                     continue
                 }
             }
-            groups.append(ReaderGroup(url))
+            groups.append(ReaderGroup(pageID))
             index += 1
         }
 
         return groups
-    }
-
-    static func pairKey(_ firstURL: String, _ secondURL: String) -> String {
-        "\(firstURL)|\(secondURL)"
     }
 }
 
@@ -291,12 +284,12 @@ struct ReaderScreen: View {
     @State private var pendingInitialPage: Int?
     @State private var retryGeneration = 0
     @State private var loadPhase = ReaderLoadPhase.idle
-    @State private var urls: [String] = []
+    @State private var pageIDs: [String] = []
     @State private var images: [String: ReaderImageState] = [:]
     @State private var imageLoadingFinished = false
     @State private var groups: [ReaderGroup] = []
-    @State private var adjacencyScores: [String: Double] = [:]
-    @State private var checkedPairs: Set<String> = []
+    @State private var adjacencyScores: [[String]: Double] = [:]
+    @State private var checkedPairs: Set<[String]> = []
     @State private var currentPage = 0
     @State private var contentRevision = 0
     @State private var navigationGeneration = 0
@@ -492,9 +485,10 @@ struct ReaderScreen: View {
 
     private var renderState: ReaderRenderState {
         ReaderRenderState(
-            revision: contentRevision, chapterID: currentChapter?.id, urls: urls, images: images,
-            groups: groups, currentPage: currentPage, navigationCommand: navigationCommand,
-            previousChapter: previousChapterAvailability, nextChapter: nextChapterAvailability)
+            revision: contentRevision, chapterID: currentChapter?.id, pageIDs: pageIDs,
+            images: images, groups: groups, currentPage: currentPage,
+            navigationCommand: navigationCommand, previousChapter: previousChapterAvailability,
+            nextChapter: nextChapterAvailability)
     }
 
     private var renderActions: ReaderRenderActions {
@@ -754,7 +748,7 @@ struct ReaderScreen: View {
                 trailing: 16 + trailingInset))
     }
 
-    private var pageCount: Int { max(urls.count, 1) }
+    private var pageCount: Int { max(pageIDs.count, 1) }
 
     private var displayedPage: Int { min(currentPage + 1, pageCount) }
 
@@ -778,10 +772,11 @@ struct ReaderScreen: View {
                 get: { Double(displayedPage) },
                 set: { requestPage(Int($0.rounded()) - 1, animated: false) }),
             bounds: 1...Double(pageCount), readingDirection: sliderDirection, step: 1,
-            canScrub: urls.count > 1, previewTitle: currentChapter.map { $0.title ?? $0.id },
+            canScrub: pageIDs.count > 1, previewTitle: currentChapter.map { $0.title ?? $0.id },
             previewImage: { page in
                 let index = page - 1
-                guard urls.indices.contains(index), case .success(let image) = images[urls[index]]
+                guard pageIDs.indices.contains(index),
+                    case .success(let image) = images[pageIDs[index]]
                 else { return nil }
                 return image
             }, action: { isShowingChapters = true }
@@ -813,18 +808,18 @@ struct ReaderScreen: View {
     }
 
     private var currentGroupIndex: Int? {
-        guard urls.indices.contains(currentPage) else { return nil }
-        return groups.firstIndex { $0.contains(urls[currentPage]) }
+        guard pageIDs.indices.contains(currentPage) else { return nil }
+        return groups.firstIndex { $0.contains(pageIDs[currentPage]) }
     }
 
     private func pageDidChange(_ page: Int) {
-        guard urls.indices.contains(page) else { return }
+        guard pageIDs.indices.contains(page) else { return }
         let chapterID = currentChapter?.id
-        let pageURL = urls[page]
+        let pageID = pageIDs[page]
 
         Task { @MainActor in
-            guard currentChapter?.id == chapterID, urls.indices.contains(page),
-                urls[page] == pageURL, currentPage != page
+            guard currentChapter?.id == chapterID, pageIDs.indices.contains(page),
+                pageIDs[page] == pageID, currentPage != page
             else { return }
 
             currentPage = page
@@ -839,19 +834,19 @@ struct ReaderScreen: View {
             if tapNavigationAcrossChapters { stepChapter(step) }
             return
         }
-        guard let page = urls.firstIndex(of: groups[targetIndex].firstURL) else { return }
+        guard let page = pageIDs.firstIndex(of: groups[targetIndex].firstPageID) else { return }
 
         requestPage(page, animated: true)
     }
 
     private func requestPage(_ page: Int, animated: Bool) {
-        guard urls.indices.contains(page) else { return }
+        guard pageIDs.indices.contains(page) else { return }
 
         // Paged navigation keeps the requested image as its anchor through regrouping.
         var targetPage = page
         if readerType == .continuous {
-            guard let group = groups.first(where: { $0.contains(urls[page]) }),
-                let firstPage = urls.firstIndex(of: group.firstURL)
+            guard let group = groups.first(where: { $0.contains(pageIDs[page]) }),
+                let firstPage = pageIDs.firstIndex(of: group.firstPageID)
             else { return }
             targetPage = firstPage
         }
@@ -859,21 +854,21 @@ struct ReaderScreen: View {
         currentPage = targetPage
         navigationGeneration += 1
         navigationCommand = ReaderNavigationCommand(
-            generation: navigationGeneration, targetURL: urls[targetPage], animated: animated)
+            generation: navigationGeneration, targetPageID: pageIDs[targetPage], animated: animated)
         scheduleSave()
     }
 
     private func scheduleCurrentPageNavigationCommand() {
-        guard urls.indices.contains(currentPage) else { return }
-        let targetURL = urls[currentPage]
+        guard pageIDs.indices.contains(currentPage) else { return }
+        let targetPageID = pageIDs[currentPage]
 
         Task { @MainActor in
-            guard let targetPage = urls.firstIndex(of: targetURL) else { return }
+            guard let targetPage = pageIDs.firstIndex(of: targetPageID) else { return }
 
             currentPage = targetPage
             navigationGeneration += 1
             navigationCommand = ReaderNavigationCommand(
-                generation: navigationGeneration, targetURL: targetURL, animated: false)
+                generation: navigationGeneration, targetPageID: targetPageID, animated: false)
         }
     }
 
@@ -918,7 +913,7 @@ struct ReaderScreen: View {
         }
 
         loadPhase = .loading
-        urls = []
+        pageIDs = []
         images = [:]
         imageLoadingFinished = false
         groups = []
@@ -929,31 +924,32 @@ struct ReaderScreen: View {
         contentRevision += 1
 
         do {
-            let loadedURLs = try await chapterURLs(for: chapter)
+            let loadedImages = try await chapterImages(for: chapter)
             try Task.checkCancellation()
-            guard chapterLoadKey == key, !loadedURLs.isEmpty else {
+            guard chapterLoadKey == key, !loadedImages.isEmpty else {
                 if chapterLoadKey == key { loadPhase = .failed }
                 return
             }
 
-            urls = loadedURLs
-            images = Dictionary(uniqueKeysWithValues: loadedURLs.map { ($0, .loading) })
+            let loadedPageIDs = loadedImages.map(\.identifier)
+            pageIDs = loadedPageIDs
+            images = Dictionary(uniqueKeysWithValues: loadedPageIDs.map { ($0, .loading) })
             regroup()
             loadPhase = .ready
 
             let requestedPage: Int
             if pendingInitialPage == -1 {
-                requestedPage = loadedURLs.count - 1
+                requestedPage = loadedPageIDs.count - 1
             } else if let pendingInitialPage {
                 requestedPage = pendingInitialPage
             } else {
                 requestedPage = 0
             }
             pendingInitialPage = nil
-            requestPage(min(max(requestedPage, 0), loadedURLs.count - 1), animated: false)
+            requestPage(min(max(requestedPage, 0), loadedPageIDs.count - 1), animated: false)
 
             await withTaskGroup(of: ReaderImageLoadResult.self) { taskGroup in
-                for url in loadedURLs { taskGroup.addTask { await loadImage(url: url) } }
+                for image in loadedImages { taskGroup.addTask { await loadImage(image) } }
 
                 for await result in taskGroup {
                     guard !Task.isCancelled, chapterLoadKey == key else {
@@ -961,8 +957,9 @@ struct ReaderScreen: View {
                         return
                     }
 
-                    switch result { case .success(let url, let image): images[url] = .success(image)
-                        case .failed(let url): images[url] = .failed
+                    switch result { case .success(let pageID, let image):
+                        images[pageID] = .success(image)
+                        case .failed(let pageID): images[pageID] = .failed
                     }
                     regroup(keepCurrentPageVisible: true)
                 }
@@ -977,12 +974,12 @@ struct ReaderScreen: View {
         }
     }
 
-    private func chapterURLs(for chapter: Chapter) async throws -> [String] {
+    private func chapterImages(for chapter: Chapter) async throws -> [ChapterImage] {
         if let downloadManga {
             do {
-                let downloadedURLs = try await DownloadPlugin.shared.getChapter(
+                let downloadedImages = try await DownloadPlugin.shared.getChapter(
                     manga: downloadManga, chapter: chapter)
-                if !downloadedURLs.isEmpty { return downloadedURLs }
+                if !downloadedImages.isEmpty { return downloadedImages }
             } catch { Logger.ui.warning("Failed to load chapter from download") }
         }
 
@@ -991,53 +988,56 @@ struct ReaderScreen: View {
         return try await plugin.getChapter(manga: manga, chapter: chapter)
     }
 
-    private func loadImage(url: String) async -> ReaderImageLoadResult {
+    private func loadImage(_ image: ChapterImage) async -> ReaderImageLoadResult {
+        let pageID = image.identifier
+        let isDownloaded = URL(string: image.url)?.scheme == "mankai-download"
         for retry in 0...3 {
             do {
                 let data: Data
-                let isDownloaded = URL(string: url)?.scheme == "mankai-download"
                 try Task.checkCancellation()
 
                 if isDownloaded {
-                    data = try await DownloadPlugin.shared.getImage(url)
+                    data = try await DownloadPlugin.shared.getImage(image)
                 } else {
                     guard plugin.supports(.image) else { throw ReaderSourceCapabilityError() }
-                    data = try await plugin.getImage(url)
+                    data = try await plugin.getImage(image)
                 }
 
-                if let image = await AppImage.load(data: data) { return .success(url, image) }
-            } catch is CancellationError { return .failed(url) } catch {
+                if let loadedImage = await AppImage.load(data: data) {
+                    return .success(pageID, loadedImage)
+                }
+            } catch is CancellationError { return .failed(pageID) } catch {
                 if retry == 3 { Logger.ui.error("Failed to load reader image", error: error) }
             }
 
             guard retry < 3 else { break }
-            do { try await Task.sleep(for: .seconds(1 << retry)) } catch { return .failed(url) }
+            do { try await Task.sleep(for: .seconds(1 << retry)) } catch { return .failed(pageID) }
         }
 
-        return .failed(url)
+        return .failed(pageID)
     }
 
     @MainActor private func updateAdjacencyScores(for key: ReaderAdjacencyKey) async {
         guard key.enabled, key.imagesSettled, key.chapterLoadKey == chapterLoadKey else { return }
 
-        let pairs = urls.indices.dropLast()
+        let pairs = pageIDs.indices.dropLast()
             .compactMap { index -> ReaderAdjacencyPair? in
-                let firstURL = urls[index]
-                let secondURL = urls[index + 1]
-                guard !checkedPairs.contains(ReaderGrouping.pairKey(firstURL, secondURL)),
-                    case .success(let firstImage) = images[firstURL],
-                    case .success(let secondImage) = images[secondURL]
+                let firstPageID = pageIDs[index]
+                let secondPageID = pageIDs[index + 1]
+                let pairKey = [firstPageID, secondPageID]
+                guard !checkedPairs.contains(pairKey),
+                    case .success(let firstImage) = images[firstPageID],
+                    case .success(let secondImage) = images[secondPageID]
                 else { return nil }
 
                 let isRightToLeft = readingDirection == .rightToLeft
                 return ReaderAdjacencyPair(
-                    firstURL: firstURL, secondURL: secondURL,
-                    leftImage: isRightToLeft ? secondImage : firstImage,
+                    key: pairKey, leftImage: isRightToLeft ? secondImage : firstImage,
                     rightImage: isRightToLeft ? firstImage : secondImage)
             }
 
         Logger.smartGrouping.notice(
-            "Starting adjacency pass with \(pairs.count) pending pairs for \(urls.count) pages")
+            "Starting adjacency pass with \(pairs.count) pending pairs for \(pageIDs.count) pages")
 
         defer {
             for pair in pairs {
@@ -1085,19 +1085,19 @@ struct ReaderScreen: View {
     }
 
     private func regroup(keepCurrentPageVisible: Bool = false) {
-        let currentURL = urls.indices.contains(currentPage) ? urls[currentPage] : nil
+        let currentPageID = pageIDs.indices.contains(currentPage) ? pageIDs[currentPage] : nil
         let updatedGroups = ReaderGrouping.makeGroups(
-            urls: urls, images: images, prefersTwoPageGroups: prefersTwoPageGroups,
+            pageIDs: pageIDs, images: images, prefersTwoPageGroups: prefersTwoPageGroups,
             smartGrouping: smartGrouping && readingDirection != .vertical,
             smartGroupingSensitivity: smartGroupingSensitivity, adjacencyScores: adjacencyScores)
         let groupsChanged = groups != updatedGroups
         groups = updatedGroups
         contentRevision += 1
 
-        if keepCurrentPageVisible, readerType == .continuous || groupsChanged, let currentURL {
+        if keepCurrentPageVisible, readerType == .continuous || groupsChanged, let currentPageID {
             navigationGeneration += 1
             navigationCommand = ReaderNavigationCommand(
-                generation: navigationGeneration, targetURL: currentURL, animated: false)
+                generation: navigationGeneration, targetPageID: currentPageID, animated: false)
         }
     }
 

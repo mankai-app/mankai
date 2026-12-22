@@ -275,12 +275,14 @@ final class SuwayomiPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         return result
     }
 
-    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [String] {
-        try await session.pages(mangaId: manga.id, chapterId: chapter.id)
+    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [ChapterImage]
+    {
+        let urls = try await session.pages(mangaId: manga.id, chapterId: chapter.id)
+        return urls.map { ChapterImage(url: $0) }
     }
 
-    override func getImage(_ url: String) async throws -> Data {
-        guard let url = URL.normalizedHTTPURL(url, allowsQuery: true) else {
+    override func getImage(_ image: ChapterImage) async throws -> Data {
+        guard let url = URL.normalizedHTTPURL(image.url, allowsQuery: true) else {
             throw MankaiErrorCode.pluginSuwayomiInvalidUrl.makeError()
         }
         return try await session.image(url: url)

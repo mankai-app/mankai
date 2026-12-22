@@ -350,7 +350,8 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
         try await detailedManga(for: id)
     }
 
-    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [String] {
+    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [ChapterImage]
+    {
         guard let book = try await cachedBook(for: manga.id) else {
             throw MankaiErrorCode.pluginMangaNotFound.makeError()
         }
@@ -386,11 +387,13 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
 
         let encodedBookId = Data(book.id.utf8).base64EncodedString()
         return images.map {
-            "\(Self.imagePrefix)\(encodedBookId):\(Data($0.utf8).base64EncodedString())"
+            let encodedImage = Data($0.utf8).base64EncodedString()
+            return ChapterImage(url: "\(Self.imagePrefix)\(encodedBookId):\(encodedImage)")
         }
     }
 
-    override func getImage(_ path: String) async throws -> Data {
+    override func getImage(_ image: ChapterImage) async throws -> Data {
+        let path = image.url
         guard path.hasPrefix(Self.imagePrefix) else {
             guard let url = URL(string: path) else { throw URLError(.badURL) }
             return try await session.download(url: url)

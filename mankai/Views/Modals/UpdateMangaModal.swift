@@ -69,7 +69,7 @@ struct UpdateMangaModal: View {
 
         Task {
             do {
-                let imageData = try await plugin.getImage(coverUrl)
+                let imageData = try await plugin.getImage(ChapterImage(url: coverUrl))
                 coverImageData = imageData
             } catch { coverImageData = nil }
         }

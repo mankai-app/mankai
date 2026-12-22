@@ -90,13 +90,14 @@ struct MangaCoverView: View {
 
         do {
             let data: Data
+            let cover = ChapterImage(url: coverUrl)
 
             if URL(string: coverUrl)?.scheme == "mankai-download" {
-                data = try await DownloadPlugin.shared.getImage(coverUrl)
+                data = try await DownloadPlugin.shared.getImage(cover)
             } else if plugin.supports(.image) {
                 do {
                     try Task.checkCancellation()
-                    data = try await plugin.getImage(coverUrl)
+                    data = try await plugin.getImage(cover)
                 } catch is CancellationError { throw CancellationError() } catch {
                     data = try await DownloadPlugin.shared.getCover(coverUrl, pluginId: plugin.id)
                 }

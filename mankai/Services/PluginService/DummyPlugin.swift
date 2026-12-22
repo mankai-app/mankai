@@ -47,11 +47,11 @@ final class DummyPlugin: Plugin {
         throw MankaiErrorCode.pluginDummyCannotBeUsed.makeError()
     }
 
-    override func getChapter(manga _: DetailedManga, chapter _: Chapter) async throws -> [String] {
-        throw MankaiErrorCode.pluginDummyCannotBeUsed.makeError()
-    }
+    override func getChapter(manga _: DetailedManga, chapter _: Chapter) async throws
+        -> [ChapterImage]
+    { throw MankaiErrorCode.pluginDummyCannotBeUsed.makeError() }
 
-    override func getImage(_: String) async throws -> Data {
+    override func getImage(_: ChapterImage) async throws -> Data {
         throw MankaiErrorCode.pluginDummyCannotBeUsed.makeError()
     }
 }

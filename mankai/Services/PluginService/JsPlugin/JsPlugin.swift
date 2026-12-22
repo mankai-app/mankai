@@ -459,21 +459,24 @@ final class JsPlugin: Plugin, Configurable {
         return detailedMangaResult
     }
 
-    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [String] {
+    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [ChapterImage]
+    {
         Logger.jsPlugin.debug("Getting chapter: \(chapter.id) (plugin: \(id))")
 
         let mangaValue = try JSONSerialization.jsonObject(with: manga.encodedData())
         let chapterValue = try JSONSerialization.jsonObject(with: chapter.encodedData())
         let result = try await execute(.getChapter, [mangaValue, chapterValue])
 
-        guard let images = result as? [String] else {
-            throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForImages.makeError()
-        }
+        guard let images = result as? [[String: Any]],
+            let data = try? JSONSerialization.data(withJSONObject: images),
+            let chapterImages = try? JSONDecoder().decode([ChapterImage].self, from: data)
+        else { throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForImages.makeError() }
 
-        return images
+        return chapterImages
     }
 
-    override func getImage(_ url: String) async throws -> Data {
+    override func getImage(_ image: ChapterImage) async throws -> Data {
+        let url = image.url
         Logger.jsPlugin.debug("Getting image: \(url) (plugin: \(id))")
 
         if let headers = _getImageHeaders {

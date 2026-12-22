@@ -161,12 +161,12 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
         renderedChapterID = renderState.chapterID
         groups = renderState.groups.map { ContinuousGroup(pages: $0) }
 
-        let activeURLs = Set(renderState.urls)
-        let staleURLs = imageViews.keys.filter { !activeURLs.contains($0) }
-        for url in staleURLs {
-            imageViews[url]?.background.removeFromSuperview()
-            imageViews[url] = nil
-            imageSubscriptions[url] = nil
+        let activePageIDs = Set(renderState.pageIDs)
+        let stalePageIDs = imageViews.keys.filter { !activePageIDs.contains($0) }
+        for pageID in stalePageIDs {
+            imageViews[pageID]?.background.removeFromSuperview()
+            imageViews[pageID] = nil
+            imageSubscriptions[pageID] = nil
         }
 
         updateOverscrollViews()
@@ -288,7 +288,7 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
         }
 
         currentGroupIndex = closestIndex
-        guard let page = renderState.urls.firstIndex(of: groups[closestIndex].pages.firstURL),
+        guard let page = renderState.pageIDs.firstIndex(of: groups[closestIndex].pages.firstPageID),
             page != currentPage
         else { return }
 
@@ -372,11 +372,11 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
         return wrapper
     }
 
-    private func view(for state: ReaderImageState, url: String) -> UIView {
+    private func view(for state: ReaderImageState, pageID: String) -> UIView {
         switch state { case .success(let image):
             let imageView = UIImageView(image: image.image)
             imageView.contentMode = .scaleToFill
-            imageSubscriptions[url] = image.$image.receive(on: DispatchQueue.main)
+            imageSubscriptions[pageID] = image.$image.receive(on: DispatchQueue.main)
                 .sink { [weak self, weak imageView] processedImage in
                     imageView?.image = processedImage
                     self?.view.setNeedsLayout()
@@ -404,21 +404,21 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
         }
     }
 
-    private func reconcileImageView(url: String, imageFrame: CGRect, backgroundFrame: CGRect) {
-        let state = renderState.images[url] ?? .loading
+    private func reconcileImageView(pageID: String, imageFrame: CGRect, backgroundFrame: CGRect) {
+        let state = renderState.images[pageID] ?? .loading
         let page: (background: UIView, content: UIView)
 
-        if let existingView = imageViews[url], view(existingView.content, matches: state) {
+        if let existingView = imageViews[pageID], view(existingView.content, matches: state) {
             page = existingView
         } else {
-            imageViews[url]?.background.removeFromSuperview()
-            imageSubscriptions[url] = nil
+            imageViews[pageID]?.background.removeFromSuperview()
+            imageSubscriptions[pageID] = nil
             let background = UIView()
-            let content = view(for: state, url: url)
+            let content = view(for: state, pageID: pageID)
             background.addSubview(content)
             containerView.addSubview(background)
             page = (background, content)
-            imageViews[url] = page
+            imageViews[pageID] = page
         }
 
         page.background.frame = backgroundFrame
@@ -449,29 +449,29 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
 
         for index in groups.indices {
             let pages = groups[index].pages
-            let groupURLs = pages.urls
+            let groupPageIDs = pages.pageIDs
             let isSinglePortrait =
-                configuration.prefersTwoPageGroups && groupURLs.count == 1
-                && ratios[pages.firstURL, default: mode] < 1
+                configuration.prefersTwoPageGroups && groupPageIDs.count == 1
+                && ratios[pages.firstPageID, default: mode] < 1
             let effectiveWidth = isSinglePortrait ? width / 2 : width
-            let ratioSum = groupURLs.reduce(CGFloat(0)) { result, url in
-                result + ratios[url, default: mode]
+            let ratioSum = groupPageIDs.reduce(CGFloat(0)) { result, pageID in
+                result + ratios[pageID, default: mode]
             }
             let rowHeight = effectiveWidth / max(ratioSum, 0.01)
             var currentX: CGFloat = 0
 
-            let orderedURLs = isRightToLeft ? Array(groupURLs.reversed()) : groupURLs
-            for (pageIndex, url) in orderedURLs.enumerated() {
-                let imageWidth = rowHeight * ratios[url, default: mode]
+            let orderedPageIDs = isRightToLeft ? Array(groupPageIDs.reversed()) : groupPageIDs
+            for (pageIndex, pageID) in orderedPageIDs.enumerated() {
+                let imageWidth = rowHeight * ratios[pageID, default: mode]
                 let x = isSinglePortrait && isRightToLeft ? width - imageWidth : currentX
                 let imageFrame = CGRect(x: x, y: currentY, width: imageWidth, height: rowHeight)
                 let backgroundMinX = pageIndex == 0 ? -insets.left : imageFrame.minX
                 let backgroundMaxX =
-                    pageIndex == orderedURLs.count - 1 ? width + insets.right : imageFrame.maxX
+                    pageIndex == orderedPageIDs.count - 1 ? width + insets.right : imageFrame.maxX
                 let backgroundFrame = CGRect(
                     x: backgroundMinX, y: currentY, width: backgroundMaxX - backgroundMinX,
                     height: rowHeight)
-                frames[url] = (imageFrame, backgroundFrame)
+                frames[pageID] = (imageFrame, backgroundFrame)
                 currentX += imageWidth
             }
 
@@ -484,7 +484,7 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
     }
 
     private func updateImageViews() {
-        guard !renderState.urls.isEmpty else {
+        guard !renderState.pageIDs.isEmpty else {
             containerHeightConstraint.constant = 0
             contentHeightConstraint.constant = max(view.bounds.height, 1)
             return
@@ -502,9 +502,10 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
         let mode = roundedRatioCounts.filter { $0.value == maximumRatioCount }.keys.min() ?? 1
         let (frames, finalY) = calculateFrames(ratios: ratios, mode: mode)
 
-        for url in renderState.urls {
-            let (imageFrame, backgroundFrame) = frames[url] ?? (.zero, .zero)
-            reconcileImageView(url: url, imageFrame: imageFrame, backgroundFrame: backgroundFrame)
+        for pageID in renderState.pageIDs {
+            let (imageFrame, backgroundFrame) = frames[pageID] ?? (.zero, .zero)
+            reconcileImageView(
+                pageID: pageID, imageFrame: imageFrame, backgroundFrame: backgroundFrame)
         }
 
         startY = configuration.contentSafeAreaInsets.top
@@ -520,8 +521,8 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
     private func applyPendingNavigationCommand() {
         guard let command = pendingNavigationCommand,
             command.generation != lastAppliedNavigationGeneration,
-            let targetPage = renderState.urls.firstIndex(of: command.targetURL),
-            let groupIndex = groups.firstIndex(where: { $0.pages.contains(command.targetURL) })
+            let targetPage = renderState.pageIDs.firstIndex(of: command.targetPageID),
+            let groupIndex = groups.firstIndex(where: { $0.pages.contains(command.targetPageID) })
         else { return }
 
         let group = groups[groupIndex]
@@ -533,9 +534,9 @@ final class ContinuousReaderViewController: UIViewController, UIScrollViewDelega
         let targetOffset = CGPoint(x: 0, y: clampedY)
         currentGroupIndex = groupIndex
 
-        let targetGeometryIsStable = renderState.urls[...targetPage]
-            .allSatisfy { url in
-                guard let image = renderState.images[url] else { return false }
+        let targetGeometryIsStable = renderState.pageIDs[...targetPage]
+            .allSatisfy { pageID in
+                guard let image = renderState.images[pageID] else { return false }
                 if case .loading = image { return false }
                 return true
             }

@@ -95,13 +95,13 @@ protocol Editable: Plugin {
     /// - Throws: An error if the operation fails.
     func addImages(chapterId: String, images: [Data]) async throws
 
-    /// Deletes images by their IDs.
-    /// - Parameter ids: The IDs of the images to delete.
+    /// Deletes images by their identifiers.
+    /// - Parameter ids: The image IDs, with URLs used for images that have no ID.
     /// - Throws: An error if the operation fails.
     func deleteImages(ids: [String]) async throws
 
-    /// Arranges the order of images by their IDs.
-    /// - Parameter ids: The ordered list of image IDs.
+    /// Arranges the order of images by their identifiers.
+    /// - Parameter ids: The ordered image IDs, with URLs used for images that have no ID.
     /// - Throws: An error if the operation fails.
     func arrangeImageOrder(ids: [String]) async throws
 }

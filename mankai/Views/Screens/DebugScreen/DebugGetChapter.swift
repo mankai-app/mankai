@@ -12,29 +12,38 @@ struct DebugGetChapter: View {
     let manga: DetailedManga
     let chapter: Chapter
 
-    @State var urls: [String]?
+    @State private var images: [ChapterImage]?
+    @State private var loadError: String?
 
     var body: some View {
         Group {
             if !plugin.supports(.chapter) {
                 DebugMethodNotSupported()
-            } else if let urls = urls {
+            } else if let images {
                 List {
                     Section("urls") {
-                        ForEach(urls, id: \.self) { url in
-                            NavigationLink(destination: { DebugGetImage(plugin: plugin, url: url) })
-                            { Text(url).lineLimit(1) }
+                        ForEach(images, id: \.identifier) { image in
+                            NavigationLink {
+                                DebugGetImage(plugin: plugin, image: image)
+                            } label: {
+                                Text(image.url).lineLimit(1)
+                            }
                         }
                     }
                 }
+            } else if let loadError {
+                Text(loadError).padding()
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .task {
             guard plugin.supports(.chapter) else { return }
-            urls = try! await plugin.getChapter(manga: manga, chapter: chapter)
-            Logger.jsPlugin.debug("urls: \(urls ?? [])")
+            do {
+                images = try await plugin.getChapter(manga: manga, chapter: chapter)
+                loadError = nil
+                Logger.jsPlugin.debug("urls: \(images?.map(\.url) ?? [])")
+            } catch { loadError = error.localizedDescription }
         }
         .navigationTitle(Text(verbatim: "getChapter"))
     }

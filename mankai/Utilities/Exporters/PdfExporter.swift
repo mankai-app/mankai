@@ -75,7 +75,7 @@ struct PdfExporter: Sendable {
 
     /// Writes one page at a time to disk instead of retaining a chapter's decoded images.
     private func writeChapter(
-        _ pages: [String], to url: URL, title: String, authors: String,
+        _ pages: [ChapterImage], to url: URL, title: String, authors: String,
         progress: @escaping @Sendable (Int) async -> Void
     ) async throws {
         let metadata: [String: Any] = [
@@ -87,9 +87,9 @@ struct PdfExporter: Sendable {
         else { throw MankaiErrorCode.exportFailedToCreatePdf.makeError() }
         defer { context.closePDF() }
 
-        for (index, path) in pages.enumerated() {
+        for (index, image) in pages.enumerated() {
             try Task.checkCancellation()
-            let data = try await DownloadPlugin.shared.getImage(path)
+            let data = try await DownloadPlugin.shared.getImage(image)
             try Task.checkCancellation()
             try autoreleasepool { try Self.writePage(data, to: context) }
             try Task.checkCancellation()

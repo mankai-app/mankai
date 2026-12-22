@@ -59,6 +59,15 @@ struct Chapter: Codable, Equatable {
 
 struct ChapterLocalization: Codable, Equatable { var title: String? }
 
+struct ChapterImage: Codable, Equatable, Sendable {
+    var url: String
+    /// Identifies the image within its plugin, including for cache lookups.
+    var id: String?
+    var meta: String?
+
+    var identifier: String { id ?? url }
+}
+
 /// Optional field overrides by language tag. Manga IDs remain language-independent.
 struct MangaLocalization: Codable, Equatable {
     var title: String?

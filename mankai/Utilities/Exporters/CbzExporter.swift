@@ -79,14 +79,14 @@ struct CbzExporter: Sendable {
     }
 
     private static func writeChapter(
-        _ pages: [String], metadata: Data, to url: URL,
+        _ pages: [ChapterImage], metadata: Data, to url: URL,
         progress: @escaping @Sendable (Int) async -> Void
     ) async throws {
         let archive = try Archive(url: url, accessMode: .create)
 
-        for (index, path) in pages.enumerated() {
+        for (index, image) in pages.enumerated() {
             try Task.checkCancellation()
-            let data = try await DownloadPlugin.shared.getImage(path)
+            let data = try await DownloadPlugin.shared.getImage(image)
             try Task.checkCancellation()
 
             try autoreleasepool {

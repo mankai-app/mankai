@@ -62,16 +62,16 @@ enum ReaderImageState {
 }
 
 struct ReaderGroup: Identifiable, Hashable {
-    var id: [String] { urls }
-    var firstURL: String { urls[0] }
+    var id: [String] { pageIDs }
+    var firstPageID: String { pageIDs[0] }
 
-    let urls: [String]
+    let pageIDs: [String]
 
-    init(_ firstURL: String, _ secondURL: String? = nil) {
-        urls = secondURL.map { [firstURL, $0] } ?? [firstURL]
+    init(_ firstPageID: String, _ secondPageID: String? = nil) {
+        pageIDs = secondPageID.map { [firstPageID, $0] } ?? [firstPageID]
     }
 
-    func contains(_ url: String) -> Bool { urls.contains(url) }
+    func contains(_ pageID: String) -> Bool { pageIDs.contains(pageID) }
 }
 
 enum ReaderStep: Equatable {
@@ -256,14 +256,14 @@ final class ScrollOverscrollIndicatorController: UIHostingController<ReaderOvers
 
 struct ReaderNavigationCommand: Equatable {
     let generation: Int
-    let targetURL: String
+    let targetPageID: String
     let animated: Bool
 }
 
 struct ReaderRenderState {
     let revision: Int
     let chapterID: String?
-    let urls: [String]
+    let pageIDs: [String]
     let images: [String: ReaderImageState]
     let groups: [ReaderGroup]
     let currentPage: Int

@@ -134,7 +134,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
         configuration.pageTransition == .pageCurl
             && configuration.navigationOrientation == .horizontal
             && (configuration.prefersTwoPageGroups
-                || renderState.groups.contains(where: { $0.urls.count == 2 }))
+                || renderState.groups.contains(where: { $0.pageIDs.count == 2 }))
     }
 
     private var pagesPerGroup: Int { usesNativeDoublePage ? 2 : 1 }
@@ -257,9 +257,10 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
             return
         }
 
-        if renderState.urls.indices.contains(renderState.currentPage) {
-            let currentURL = renderState.urls[renderState.currentPage]
-            if let groupIndex = renderState.groups.firstIndex(where: { $0.contains(currentURL) }) {
+        if renderState.pageIDs.indices.contains(renderState.currentPage) {
+            let currentPageID = renderState.pageIDs[renderState.currentPage]
+            if let groupIndex = renderState.groups.firstIndex(where: { $0.contains(currentPageID) })
+            {
                 currentGroup = groupIndex
             }
         }
@@ -268,7 +269,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
         // Prefetched pages retain their image snapshots until explicitly refreshed.
         for page in contentPages.allObjects {
             guard renderState.groups.indices.contains(page.pageIndex),
-                page.urls == renderState.groups[page.pageIndex].urls
+                page.pageIDs == renderState.groups[page.pageIndex].pageIDs
             else { continue }
 
             page.apply(
@@ -529,7 +530,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
     private func applyNavigationCommand(_ command: ReaderNavigationCommand) {
         guard
             let targetGroup = renderState.groups.firstIndex(where: {
-                $0.contains(command.targetURL)
+                $0.contains(command.targetPageID)
             })
         else { return }
 
@@ -565,7 +566,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
             ?? []
         return pages.count == pagesPerGroup
             && pages.allSatisfy {
-                $0.pageIndex == groupIndex && $0.urls == renderState.groups[groupIndex].urls
+                $0.pageIndex == groupIndex && $0.pageIDs == renderState.groups[groupIndex].pageIDs
             }
     }
 
@@ -574,7 +575,7 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
     {
         let group = renderState.groups[groupIndex]
         let page = PageContentViewController(
-            pageIndex: groupIndex, urls: group.urls, images: images(for: group),
+            pageIndex: groupIndex, pageIDs: group.pageIDs, images: images(for: group),
             readingDirection: configuration.readingDirection, viewport: pageViewport,
             matchImageBackground: configuration.matchImageBackground,
             spreadPageIndex: spreadPageIndex)
@@ -584,7 +585,8 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
 
     private func images(for group: ReaderGroup) -> [String: ReaderImageState] {
         Dictionary(
-            uniqueKeysWithValues: group.urls.map { url in (url, renderState.images[url] ?? .loading)
+            uniqueKeysWithValues: group.pageIDs.map { pageID in
+                (pageID, renderState.images[pageID] ?? .loading)
             })
     }
 
@@ -665,8 +667,8 @@ final class PagedReaderViewController: UIViewController, UIPageViewControllerDat
 
         guard let page = visibleController as? PageContentViewController,
             renderState.groups.indices.contains(page.pageIndex),
-            let rawPage = renderState.urls.firstIndex(
-                of: renderState.groups[page.pageIndex].firstURL)
+            let rawPage = renderState.pageIDs.firstIndex(
+                of: renderState.groups[page.pageIndex].firstPageID)
         else { return }
 
         currentGroup = page.pageIndex
@@ -752,7 +754,7 @@ private final class PageImageView: UIView {
 
 private final class PageContentViewController: UIViewController, ReaderPagePositioned {
     let pageIndex: Int
-    let urls: [String]
+    let pageIDs: [String]
     private let spreadPageIndex: Int?
     private var viewport: ReaderPageViewport
     private var images: [String: ReaderImageState]
@@ -771,25 +773,25 @@ private final class PageContentViewController: UIViewController, ReaderPagePosit
         return pageIndex * 2 + spreadPageIndex
     }
 
-    private var displayedURLs: [String] {
-        if let spreadPageIndex, urls.count == 2 { return [urls[spreadPageIndex]] }
-        return readingDirection == .rightToLeft ? Array(urls.reversed()) : urls
+    private var displayedPageIDs: [String] {
+        if let spreadPageIndex, pageIDs.count == 2 { return [pageIDs[spreadPageIndex]] }
+        return readingDirection == .rightToLeft ? Array(pageIDs.reversed()) : pageIDs
     }
 
     private var spansSpread: Bool {
-        guard spreadPageIndex != nil, urls.count == 1, let url = urls.first,
-            case .success(let image) = images[url]
+        guard spreadPageIndex != nil, pageIDs.count == 1, let pageID = pageIDs.first,
+            case .success(let image) = images[pageID]
         else { return false }
         return image.size.width > image.size.height
     }
 
     init(
-        pageIndex: Int, urls: [String], images: [String: ReaderImageState],
+        pageIndex: Int, pageIDs: [String], images: [String: ReaderImageState],
         readingDirection: ReadingDirection, viewport: ReaderPageViewport,
         matchImageBackground: Bool, spreadPageIndex: Int? = nil
     ) {
         self.pageIndex = pageIndex
-        self.urls = urls
+        self.pageIDs = pageIDs
         self.images = images
         self.readingDirection = readingDirection
         self.viewport = viewport
@@ -844,10 +846,10 @@ private final class PageContentViewController: UIViewController, ReaderPagePosit
             contentCenterXConstraint, contentCenterYConstraint, contentHeightConstraint
         ])
 
-        for url in displayedURLs {
+        for pageID in displayedPageIDs {
             let imageView = PageImageView()
             imageView.onImageChange = { [weak self] in self?.updateLayout() }
-            imageViews[url] = imageView
+            imageViews[pageID] = imageView
             contentStackView.addArrangedSubview(imageView)
         }
 
@@ -869,25 +871,25 @@ private final class PageContentViewController: UIViewController, ReaderPagePosit
     }
 
     private func updateContent() {
-        for (url, imageView) in imageViews { imageView.apply(images[url] ?? .loading) }
+        for (pageID, imageView) in imageViews { imageView.apply(images[pageID] ?? .loading) }
         updateLayout()
     }
 
     private func updateLayout() {
-        contentStackView.isHidden = spreadPageIndex == 1 && urls.count == 1 && !spansSpread
+        contentStackView.isHidden = spreadPageIndex == 1 && pageIDs.count == 1 && !spansSpread
         updateBackgroundColors()
-        guard !urls.isEmpty else { return }
+        guard !pageIDs.isEmpty else { return }
         var ratios: [String: CGFloat] = [:]
         var totalRatio: CGFloat = 0
 
-        for url in urls {
+        for pageID in pageIDs {
             let ratio: CGFloat
-            if case .success(let image) = images[url] {
+            if case .success(let image) = images[pageID] {
                 ratio = image.size.width / image.size.height
             } else {
                 ratio = 1
             }
-            ratios[url] = ratio
+            ratios[pageID] = ratio
             totalRatio += ratio
         }
 
@@ -906,14 +908,16 @@ private final class PageContentViewController: UIViewController, ReaderPagePosit
             pageOriginX = CGFloat(physicalPageIndex) * viewportBounds.width / 2
         }
 
-        if let spreadPageIndex, urls.count <= 2, !spansSpread {
+        if let spreadPageIndex, pageIDs.count <= 2, !spansSpread {
             // A single portrait stays on the first leaf, the other leaf is hidden.
-            let imageIndex = min(spreadPageIndex, urls.count - 1)
-            let imageURL = urls[imageIndex]
+            let imageIndex = min(spreadPageIndex, pageIDs.count - 1)
+            let selectedPageID = pageIDs[imageIndex]
 
-            let fittingHeights = urls.enumerated()
-                .compactMap { index, url -> CGFloat? in
-                    if case .success = images[imageURL], case .loading = images[url] ?? .loading {
+            let fittingHeights = pageIDs.enumerated()
+                .compactMap { index, pageID -> CGFloat? in
+                    if case .success = images[selectedPageID],
+                        case .loading = images[pageID] ?? .loading
+                    {
                         return nil
                     }
 
@@ -922,10 +926,10 @@ private final class PageContentViewController: UIViewController, ReaderPagePosit
                         isRightPage
                             ? contentFrame.maxX - viewportBounds.midX
                             : viewportBounds.midX - contentFrame.minX, 1)
-                    return pageWidth / ratios[url, default: 1]
+                    return pageWidth / ratios[pageID, default: 1]
                 }
             imageHeight = min(availableHeight, fittingHeights.min() ?? availableHeight)
-            let imageWidth = imageHeight * ratios[imageURL, default: 1]
+            let imageWidth = imageHeight * ratios[selectedPageID, default: 1]
             let isRightPage = (imageIndex == 0) == isRightToLeft
             centerX = viewportBounds.midX + (isRightPage ? imageWidth / 2 : -imageWidth / 2)
         } else {
@@ -944,8 +948,8 @@ private final class PageContentViewController: UIViewController, ReaderPagePosit
         contentCenterYConstraint.constant = centerY - view.bounds.midY
         contentHeightConstraint.constant = availableHeight
 
-        for (url, imageView) in imageViews {
-            imageView.widthConstraint.constant = imageHeight * ratios[url, default: 1]
+        for (pageID, imageView) in imageViews {
+            imageView.widthConstraint.constant = imageHeight * ratios[pageID, default: 1]
         }
     }
 
@@ -956,12 +960,13 @@ private final class PageContentViewController: UIViewController, ReaderPagePosit
             return
         }
 
-        let urls = displayedURLs
+        let pageIDs = displayedPageIDs
         view.backgroundColor =
-            readerBackgroundColor(for: urls.last.flatMap { images[$0] }) ?? .systemBackground
+            readerBackgroundColor(for: pageIDs.last.flatMap { images[$0] }) ?? .systemBackground
         if let firstPageBackground {
             firstPageBackground.backgroundColor =
-                readerBackgroundColor(for: urls.first.flatMap { images[$0] }) ?? .systemBackground
+                readerBackgroundColor(for: pageIDs.first.flatMap { images[$0] })
+                ?? .systemBackground
         }
     }
 }

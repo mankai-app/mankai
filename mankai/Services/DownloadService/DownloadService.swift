@@ -571,7 +571,7 @@ enum DownloadState: Equatable {
                 }
 
                 if !cover.completed {
-                    let data = try await loadImage(coverUrl)
+                    let data = try await loadImage(ChapterImage(url: coverUrl))
                     try checkCurrent(task, in: download)
                     try await DownloadPlugin.shared.saveImage(cover, data: data)
                     DownloadPlugin.shared.objectWillChange.send()
@@ -590,13 +590,12 @@ enum DownloadState: Equatable {
 
         if images.isEmpty || task.refreshManifest {
             beginOperation(task)
-            let urls = try await loadChapter(manga, chapter)
+            let urls = try await loadChapter(manga, chapter).map(\.url)
             try checkCurrent(task, in: download)
 
             guard !urls.isEmpty else { throw MankaiErrorCode.downloadEmptyChapter.makeError() }
 
             let replaced = try await database.write { [images] db -> [DownloadImageModel] in
-                // Without stable page IDs, changed locators require a new manifest.
                 guard images.map(\.url) != urls else { return [] }
                 _ = try DownloadImageModel.filter(Column("chapterId") == taskId).deleteAll(db)
 
@@ -638,7 +637,7 @@ enum DownloadState: Equatable {
 
             if !image.completed {
                 beginOperation(task, pageIndex: image.pageIndex)
-                let data = try await loadImage(image.url)
+                let data = try await loadImage(ChapterImage(url: image.url))
                 try checkCurrent(task, in: download)
                 try await DownloadPlugin.shared.saveImage(image, data: data)
                 try checkCurrent(task, in: download)

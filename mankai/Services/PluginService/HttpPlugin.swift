@@ -408,21 +408,22 @@ class HttpPlugin: Plugin {
         return manga
     }
 
-    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [String] {
+    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [ChapterImage]
+    {
         try await setup()
         let (data, _) = try await authManager.get(path: "/manga/\(manga.id)/chapter/\(chapter.id)")
-        return try [String].decoded(from: data)
+        return try JSONDecoder().decode([ChapterImage].self, from: data)
     }
 
-    override func getImage(_ url: String) async throws -> Data {
+    override func getImage(_ image: ChapterImage) async throws -> Data {
         try await setup()
 
-        var path = url
+        var path = image.url
         if path.lowercased().hasPrefix("http") {
             if path.hasPrefix(baseUrl) {
                 path = String(path.dropFirst(baseUrl.count))
             } else {
-                guard let imageURL = URL(string: url) else {
+                guard let imageURL = URL(string: image.url) else {
                     throw MankaiErrorCode.pluginHttpInvalidUrl.makeError()
                 }
 

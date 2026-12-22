@@ -114,7 +114,8 @@ final class DownloadPlugin: Plugin {
         }
     }
 
-    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [String] {
+    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [ChapterImage]
+    {
         guard let db else { throw MankaiErrorCode.pluginDownloadDatabaseNotAvailable.makeError() }
 
         guard let pluginId = manga.meta else {
@@ -139,24 +140,24 @@ final class DownloadPlugin: Plugin {
                 throw MankaiErrorCode.pluginDownloadChapterNotFound.makeError()
             }
 
-            return images.map(\.reference)
+            return images.map { ChapterImage(url: $0.reference, id: $0.id) }
         }
     }
 
-    override func getImage(_ path: String) async throws -> Data {
+    override func getImage(_ image: ChapterImage) async throws -> Data {
         guard let db else { throw MankaiErrorCode.pluginDownloadDatabaseNotAvailable.makeError() }
 
-        guard let reference = URL(string: path), reference.scheme == "mankai-download",
+        guard let reference = URL(string: image.url), reference.scheme == "mankai-download",
             reference.host == "image"
         else { throw MankaiErrorCode.pluginDownloadFailedToLoadImage.makeError() }
 
-        let id = reference.deletingPathExtension().lastPathComponent
+        let id = image.id ?? reference.deletingPathExtension().lastPathComponent
 
-        guard let image = try await db.read({ try DownloadImageModel.fetchOne($0, key: id) }),
-            image.completed
+        guard let record = try await db.read({ try DownloadImageModel.fetchOne($0, key: id) }),
+            record.completed
         else { throw MankaiErrorCode.pluginDownloadFailedToLoadImage.makeError() }
 
-        let file = downloadDir.appendingPathComponent(image.path)
+        let file = downloadDir.appendingPathComponent(record.path)
         return
             try await Task.detached(priority: .utility) {
                 let data = try Data(contentsOf: file, options: .mappedIfSafe)
@@ -184,7 +185,7 @@ final class DownloadPlugin: Plugin {
 
         guard let image else { throw MankaiErrorCode.pluginDownloadFailedToLoadImage.makeError() }
 
-        return try await getImage(image.reference)
+        return try await getImage(ChapterImage(url: image.reference, id: image.id))
     }
 
     func getSavedMangas() async throws -> [DetailedManga] {

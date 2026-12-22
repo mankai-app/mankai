@@ -14,7 +14,7 @@ struct UpdateChapterModal: View {
     let chapter: Chapter
     let onRename: ((String, String) -> Void)?
 
-    @State var urls: [String]? = nil
+    @State private var chapterImages: [ChapterImage]?
     @State var images: [String: UIImage] = [:]
     @State private var showingTitleAlert = false
     @State private var newTitle = ""
@@ -36,14 +36,15 @@ struct UpdateChapterModal: View {
         showingTitleAlert = true
     }
 
-    private func loadUrls() {
+    private func loadChapterImages() {
         guard plugin.supports(.chapter) else {
-            urls = []
+            chapterImages = []
             return
         }
 
         Task {
-            do { urls = try await plugin.getChapter(manga: manga, chapter: chapter) } catch {
+            do { chapterImages = try await plugin.getChapter(manga: manga, chapter: chapter) } catch
+            {
                 showError(
                     title: String(localized: "failedToLoadChapter"),
                     message: error.localizedDescription)
@@ -51,17 +52,18 @@ struct UpdateChapterModal: View {
         }
     }
 
-    private func loadImages() {
+    private func loadImagePreviews() {
         guard plugin.supports(.image) else { return }
 
-        if let urls = urls {
-            for url in urls {
-                if images[url] != nil { continue }
+        if let chapterImages {
+            for page in chapterImages {
+                let key = page.identifier
+                if images[key] != nil { continue }
 
                 Task {
                     do {
-                        let data = try await plugin.getImage(url)
-                        images[url] = UIImage(data: data)
+                        let data = try await plugin.getImage(page)
+                        images[key] = UIImage(data: data)
                     } catch {
                         showError(
                             title: String(localized: "failedToLoadImage"),
@@ -73,14 +75,14 @@ struct UpdateChapterModal: View {
     }
 
     private func moveImage(from source: IndexSet, to destination: Int) {
-        guard let urls = urls else { return }
-        var ids = urls.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
+        guard let chapterImages else { return }
+        var ids = chapterImages.map(\.identifier)
         ids.move(fromOffsets: source, toOffset: destination)
 
         Task {
             do {
                 try await plugin.arrangeImageOrder(ids: ids)
-                loadUrls()
+                loadChapterImages()
             } catch {
                 showError(
                     title: String(localized: "failedToReorderImages"),
@@ -110,21 +112,21 @@ struct UpdateChapterModal: View {
             do {
                 try await plugin.addImages(chapterId: chapter.id, images: newImages)
 
-                loadUrls()
+                loadChapterImages()
                 selectedItems = []
             } catch {
                 showError(
                     title: String(localized: "failedToAddImages"),
                     message: error.localizedDescription)
 
-                loadUrls()
+                loadChapterImages()
             }
         }
     }
 
     var body: some View {
         List {
-            if let urls = urls {
+            if let chapterImages {
                 Section {
                     PhotosPicker(selection: $selectedItems, matching: .images) {
                         Text("addImages").padding(.horizontal, 20)
@@ -133,9 +135,9 @@ struct UpdateChapterModal: View {
                         if !selectedItems.isEmpty { addSelectedImages() }
                     }
 
-                    ForEach(urls, id: \.self) { url in
+                    ForEach(chapterImages, id: \.identifier) { page in
                         Group {
-                            if let image = images[url] {
+                            if let image = images[page.identifier] {
                                 Image(uiImage: image).resizable().scaledToFit()
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
                                     .frame(maxWidth: .infinity, maxHeight: 200).padding()
@@ -146,10 +148,7 @@ struct UpdateChapterModal: View {
                     }
                     .onMove(perform: moveImage)
                     .onDelete { offsets in
-                        imageIdsToDelete = offsets.map { idx in
-                            URL(fileURLWithPath: urls[idx]).deletingPathExtension()
-                                .lastPathComponent
-                        }
+                        imageIdsToDelete = offsets.map { chapterImages[$0].identifier }
                         showingDeleteConfirmation = true
                     }
                 } header: {
@@ -195,7 +194,7 @@ struct UpdateChapterModal: View {
                 Task {
                     do {
                         try await plugin.deleteImages(ids: idsToRemove)
-                        loadUrls()
+                        loadChapterImages()
                     } catch {
                         showError(
                             title: String(localized: "failedToRemoveImages"),
@@ -224,6 +223,6 @@ struct UpdateChapterModal: View {
         } message: {
             Text(errorMessage)
         }
-        .onAppear { loadUrls() }.onChange(of: urls) { loadImages() }
+        .onAppear { loadChapterImages() }.onChange(of: chapterImages) { loadImagePreviews() }
     }
 }

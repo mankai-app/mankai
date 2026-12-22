@@ -291,7 +291,8 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         return result
     }
 
-    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [String] {
+    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [ChapterImage]
+    {
         let session = session
 
         let pages = try await session.pages(bookId: chapter.id)
@@ -299,14 +300,15 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
 
         return pages.sorted { $0.number < $1.number }
             .map {
-                session.configuration
-                    .url(path: ["api", "v1", "books", chapter.id, "pages", String($0.number)])
-                    .absoluteString
+                let url = session.configuration.url(path: [
+                    "api", "v1", "books", chapter.id, "pages", String($0.number)
+                ])
+                return ChapterImage(url: url.absoluteString)
             }
     }
 
-    override func getImage(_ url: String) async throws -> Data {
-        guard let url = URL.normalizedHTTPURL(url, allowsQuery: true) else {
+    override func getImage(_ image: ChapterImage) async throws -> Data {
+        guard let url = URL.normalizedHTTPURL(image.url, allowsQuery: true) else {
             throw MankaiErrorCode.pluginKomgaInvalidUrl.makeError()
         }
 

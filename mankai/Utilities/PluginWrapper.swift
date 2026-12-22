@@ -208,30 +208,32 @@ class PluginWrapper: Plugin {
         }
     }
 
-    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [String] {
+    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [ChapterImage]
+    {
         try await cached(.getChapter, parameters: [manga.id, chapter.id]) {
             try await self.getUncachedChapter(manga: manga, chapter: chapter)
         }
     }
 
     /// Loads a fresh manifest while honoring the source's cooldown.
-    func getUncachedChapter(manga: DetailedManga, chapter: Chapter) async throws -> [String] {
+    func getUncachedChapter(manga: DetailedManga, chapter: Chapter) async throws -> [ChapterImage] {
         try await requestCooldown?.wait(before: "getChapter")
         return try await plugin.getChapter(manga: manga, chapter: chapter)
     }
 
-    override func getImage(_ url: String) async throws -> Data {
-        guard cache != nil else { return try await getUncachedImage(url) }
-        Logger.cacheWrapper.debug("Checking disk cache for image: \(url)")
-        return try await ImageCacheManager.shared.image(for: url, pluginID: id) {
-            try await self.getUncachedImage(url)
+    override func getImage(_ image: ChapterImage) async throws -> Data {
+        guard cache != nil else { return try await getUncachedImage(image) }
+        let key = image.identifier
+        Logger.cacheWrapper.debug("Checking disk cache for image key: \(key)")
+        return try await ImageCacheManager.shared.image(for: key, pluginID: id) {
+            try await self.getUncachedImage(image)
         }
     }
 
     /// Loads an image directly while honoring the source's cooldown and concurrency limit.
-    func getUncachedImage(_ url: String) async throws -> Data {
-        guard let requestCooldown else { return try await plugin.getImage(url) }
-        return try await requestCooldown.loadImage { try await self.plugin.getImage(url) }
+    func getUncachedImage(_ image: ChapterImage) async throws -> Data {
+        guard let requestCooldown else { return try await plugin.getImage(image) }
+        return try await requestCooldown.loadImage { try await self.plugin.getImage(image) }
     }
 }
 

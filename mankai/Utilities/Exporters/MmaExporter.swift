@@ -17,7 +17,7 @@ struct MmaExporter: Sendable {
 
     private struct Content: Sendable {
         let manga: DetailedManga
-        let pages: [String: [String]]
+        let pages: [String: [ChapterImage]]
         let cover: String?
     }
 
@@ -75,7 +75,7 @@ struct MmaExporter: Sendable {
 
         for (index, cover) in covers.enumerated() {
             let data: Data?
-            do { data = try await loadImage(cover) } catch is CancellationError {
+            do { data = try await loadImage(ChapterImage(url: cover)) } catch is CancellationError {
                 throw CancellationError()
             } catch {
                 try Task.checkCancellation()
@@ -117,8 +117,9 @@ struct MmaExporter: Sendable {
                 var imagePaths: [String] = []
                 for (pageIndex, page) in pages.enumerated() {
                     // Numeric paths keep source IDs and URLs out of archive filenames.
+                    let fileExtension = imageExtension(for: page.url)
                     let path =
-                        "images/\(groupIndex + 1)/\(chapterIndex + 1)/\(pageIndex + 1).\(imageExtension(for: page))"
+                        "images/\(groupIndex + 1)/\(chapterIndex + 1)/\(pageIndex + 1).\(fileExtension)"
                     let data = try await loadImage(page)
                     try Exporter.addData(data, path: path, to: archive)
                     imagePaths.append(path)
@@ -144,9 +145,9 @@ struct MmaExporter: Sendable {
     }
 
     /// Loads only the current page through the download plugin.
-    private func loadImage(_ path: String) async throws -> Data {
+    private func loadImage(_ image: ChapterImage) async throws -> Data {
         try Task.checkCancellation()
-        let data = try await DownloadPlugin.shared.getImage(path)
+        let data = try await DownloadPlugin.shared.getImage(image)
         try Task.checkCancellation()
         return data
     }
@@ -160,7 +161,7 @@ struct MmaExporter: Sendable {
 
     private func makeContent(
         manga: DetailedManga, chapters: ChapterGroups, downloadedManga: DetailedManga,
-        pages: [String: [String]]
+        pages: [String: [ChapterImage]]
     ) -> Content {
         var exportManga = manga
         exportManga.chapters = chapters.filter { !$0.chapters.isEmpty }

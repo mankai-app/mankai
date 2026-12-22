@@ -529,16 +529,21 @@ where Session: BrowsableSession, Session.Config == Config {
         return try route.applying(transformed, coverCachePrefix: Self.coverCachePrefix)
     }
 
-    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [String] {
+    override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [ChapterImage]
+    {
         Logger.browseService.debug("Getting chapter: \(chapter.id)")
         let route = try MangaRoute(mangaId: manga.id)
         let parser = try route.parser(in: parsers)
         let file = try await parserFile(for: route)
         let images = try await parser.parseChapter(manga: manga, chapter: chapter, file: file)
-        return try images.map { try ImageRoute(manga: route, parserURL: $0).imageId }
+        return try images.map { url in
+            let imageRoute = try ImageRoute(manga: route, parserURL: url)
+            return ChapterImage(url: imageRoute.imageId)
+        }
     }
 
-    override func getImage(_ path: String) async throws -> Data {
+    override func getImage(_ image: ChapterImage) async throws -> Data {
+        let path = image.url
         Logger.browseService.debug("Getting image: \(path)")
 
         if path.hasPrefix(Self.coverCachePrefix) {

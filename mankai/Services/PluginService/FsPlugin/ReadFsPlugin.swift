@@ -414,7 +414,9 @@ class ReadFsPlugin: Plugin {
         }
     }
 
-    override func getChapter(manga _: DetailedManga, chapter: Chapter) async throws -> [String] {
+    override func getChapter(manga _: DetailedManga, chapter: Chapter) async throws
+        -> [ChapterImage]
+    {
         Logger.fsPlugin.debug("Getting chapter: \(chapter.id)")
         guard let db = db else {
             Logger.fsPlugin.error("Database not available for getChapter")
@@ -429,11 +431,13 @@ class ReadFsPlugin: Plugin {
         return try await db.read { db in
             let images = try FsImageModel.filter(Column("chapterId") == chapterIdInt).fetchAll(db)
 
-            return images.sorted { ($0.sequence ?? 0) < ($1.sequence ?? 0) }.map { $0.path }
+            return images.sorted { ($0.sequence ?? 0) < ($1.sequence ?? 0) }
+                .map { ChapterImage(url: $0.path, id: $0.id) }
         }
     }
 
-    override func getImage(_ path: String) async throws -> Data {
+    override func getImage(_ image: ChapterImage) async throws -> Data {
+        let path = image.url
         Logger.fsPlugin.debug("Getting image: \(path)")
         let imageURL = url.appendingPathComponent(path)
 

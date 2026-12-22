@@ -9,7 +9,7 @@ import Foundation
 import ZIPFoundation
 
 typealias ExportProgressHandler = @Sendable (Double) async -> Void
-typealias DownloadedExportChapter = (chapter: Chapter, pages: [String])
+typealias DownloadedExportChapter = (chapter: Chapter, pages: [ChapterImage])
 
 enum Exporter: String, CaseIterable, Identifiable, Sendable {
     case mma

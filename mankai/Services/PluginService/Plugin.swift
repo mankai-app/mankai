@@ -417,23 +417,24 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
     /// - Throws: An error if the request fails.
     func getDetailedManga(_: String) async throws -> DetailedManga { fatalError("Not Implemented") }
 
-    /// Retrieves the list of image URLs for a specific chapter.
+    /// Retrieves the images for a specific chapter in reading order.
+    /// Each image must have a unique identifier within the chapter.
     /// Required by `PluginCapability.chapter` and used for `PluginTypeCapability.download`.
     /// - Parameters:
     ///   - manga: The manga containing the chapter.
     ///   - chapter: The chapter to retrieve images for.
-    /// - Returns: A list of image URLs.
+    /// - Returns: Images with a required URL and optional ID and metadata.
     /// - Throws: An error if the request fails.
-    func getChapter(manga _: DetailedManga, chapter _: Chapter) async throws -> [String] {
+    func getChapter(manga _: DetailedManga, chapter _: Chapter) async throws -> [ChapterImage] {
         fatalError("Not Implemented")
     }
 
-    /// Retrieves image data from a URL.
+    /// Retrieves image data, using the image identifier when the plugin supports caching.
     /// Required by `PluginCapability.image` and used for `PluginTypeCapability.download`.
-    /// - Parameter url: The URL of the image.
+    /// - Parameter image: The image to load.
     /// - Returns: The image data.
     /// - Throws: An error if the request fails.
-    func getImage(_: String) async throws -> Data { fatalError("Not Implemented") }
+    func getImage(_: ChapterImage) async throws -> Data { fatalError("Not Implemented") }
 }
 
 extension Plugin {
