@@ -19,6 +19,8 @@ struct SettingsTab: View {
     @Environment(\.openMankaiLinks) private var openMankaiLinks
     @AppStorage(SettingsKey.showDebugScreen.rawValue) private var showDebugScreen: Bool =
         SettingsDefaults.showDebugScreen
+    @AppStorage(SettingsKey.incognitoMode.rawValue) private var incognitoMode: Bool =
+        SettingsDefaults.incognitoMode
 
     @State private var path: [Destination] = []
     @State private var showQRCodeScanner = false
@@ -69,11 +71,20 @@ struct SettingsTab: View {
                     }
                 }
 
-                Section("activity") {
+                Section {
                     NavigationLink(destination: HistoryScreen()) {
                         Label("history", systemImage: "clock.arrow.circlepath")
                             .labelStyle(ColorfulIconLabelStyle(color: .indigo))
                     }
+
+                    Toggle(isOn: $incognitoMode) {
+                        Label("incognitoMode", systemImage: "eye.slash.fill")
+                            .labelStyle(ColorfulIconLabelStyle(color: .teal))
+                    }
+                } header: {
+                    Text("activity")
+                } footer: {
+                    Text("incognitoModeDescription")
                 }
 
                 if showDebugScreen {

@@ -12,6 +12,7 @@ enum SettingsKey: String {
     case hideBuiltInPlugins
     case showDebugScreen
     case checkClipboard
+    case incognitoMode
     case filesViewMode
     case accentColor
     case mangaLanguages

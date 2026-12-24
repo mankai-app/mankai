@@ -254,6 +254,9 @@ struct ReaderScreen: View {
         var smartGroupingSensitivity = SettingsDefaults.smartGroupingSensitivity
     @AppStorage(SettingsKey.showCoverOnExternalDisplay.rawValue) private
         var showCoverOnExternalDisplay = SettingsDefaults.showCoverOnExternalDisplay
+    @AppStorage(SettingsKey.incognitoMode.rawValue) private var incognitoMode: Bool =
+        SettingsDefaults.incognitoMode
+
     /// Continuous Reader
     @AppStorage(SettingsKey.CR_readingDirection.rawValue) private var continuousDirectionRawValue =
         SettingsDefaults.CR_readingDirection.rawValue
@@ -300,6 +303,7 @@ struct ReaderScreen: View {
     @State private var tabBarRequestID = UUID()
     @State private var isShowingChapters = false
     @State private var isShowingReaderSettings = false
+    @State private var isShowingDisableIncognitoConfirmation = false
     @State private var saveScheduled = false
     @State private var saveRequestGeneration = 0
     @State private var lastSavedPosition: ReaderSavedPosition?
@@ -600,6 +604,14 @@ struct ReaderScreen: View {
             }
             regroup(keepCurrentPageVisible: true)
         }
+        .onChange(of: incognitoMode) { _, isEnabled in
+            if isEnabled {
+                saveScheduled = false
+                saveRequestGeneration += 1
+            } else if loadPhase == .ready {
+                scheduleSave()
+            }
+        }
         .onAppear { setTabBarHidden(true, tabBarRequestID) }
         .onDisappear {
             setTabBarHidden(false, tabBarRequestID)
@@ -683,6 +695,10 @@ struct ReaderScreen: View {
             }
 
             Section {
+                Toggle(isOn: $incognitoMode) {
+                    Label("incognitoMode", systemImage: "eye.slash.fill")
+                }
+
                 Button {
                     isShowingReaderSettings = true
                 } label: {
@@ -753,13 +769,34 @@ struct ReaderScreen: View {
     private var displayedPage: Int { min(currentPage + 1, pageCount) }
 
     private var readerPageIndicator: some View {
-        Text(
-            verbatim: String.localizedStringWithFormat(
-                String(localized: "readerPageProgressFormat"), displayedPage, pageCount)
-        )
-        .font(.subheadline.weight(.semibold)).monospacedDigit().padding(.horizontal, 12)
-        .padding(.vertical, 6).adaptiveGlassBackground(in: Capsule()).padding()
-        .allowsHitTesting(false)
+        VStack(alignment: layoutDirection == .rightToLeft ? .leading : .trailing, spacing: 8) {
+            Text(
+                verbatim: String.localizedStringWithFormat(
+                    String(localized: "readerPageProgressFormat"), displayedPage, pageCount)
+            )
+            .monospacedDigit().padding(.horizontal, 12).padding(.vertical, 6)
+            .adaptiveGlassBackground(in: Capsule()).allowsHitTesting(false)
+
+            if incognitoMode {
+                Button {
+                    isShowingDisableIncognitoConfirmation = true
+                } label: {
+                    Label("incognitoMode", systemImage: "eye.slash.fill").padding(.horizontal, 12)
+                        .padding(.vertical, 6).contentShape(Capsule())
+                }
+                .buttonStyle(.plain).adaptiveGlassBackground(in: Capsule())
+                .confirmationDialog(
+                    "disableIncognitoMode", isPresented: $isShowingDisableIncognitoConfirmation,
+                    titleVisibility: .visible
+                ) {
+                    Button("disable", role: .destructive) { incognitoMode = false }
+                    Button("cancel", role: .cancel) {}
+                } message: {
+                    Text("disableIncognitoModeMessage")
+                }
+            }
+        }
+        .font(.subheadline.weight(.semibold)).padding()
     }
 
     private var readerSlider: some View {
@@ -1102,7 +1139,7 @@ struct ReaderScreen: View {
     }
 
     private func scheduleSave() {
-        guard currentChapter != nil, !saveScheduled else { return }
+        guard !incognitoMode, currentChapter != nil, !saveScheduled else { return }
         saveScheduled = true
         saveRequestGeneration += 1
     }
@@ -1119,7 +1156,7 @@ struct ReaderScreen: View {
     private func forceSaveCurrentPosition() {
         saveScheduled = false
         saveRequestGeneration += 1
-        guard let chapter = currentChapter else { return }
+        guard !incognitoMode, let chapter = currentChapter else { return }
         let page = currentPage
         Task { await persist(chapter: chapter, page: page) }
     }
@@ -1130,6 +1167,7 @@ struct ReaderScreen: View {
     }
 
     @MainActor private func persist(chapter: Chapter, page: Int) async {
+        guard !incognitoMode else { return }
         let position = ReaderSavedPosition(chapterID: chapter.id, page: page)
         guard lastSavedPosition != position else { return }
 
@@ -1155,6 +1193,7 @@ struct ReaderScreen: View {
     private func finishReading() {
         saveScheduled = false
         saveRequestGeneration += 1
+        guard !incognitoMode else { return }
         guard let chapter = currentChapter else { return }
         let page = currentPage
 

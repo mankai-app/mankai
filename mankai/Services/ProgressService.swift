@@ -44,8 +44,15 @@ import GRDB
         }
     }
 
+    private static var isIncognitoMode: Bool {
+        UserDefaults.standard.object(forKey: SettingsKey.incognitoMode.rawValue) as? Bool
+            ?? SettingsDefaults.incognitoMode
+    }
+
     /// Saves and queues a local edit, then lets CollectionService clear the update badge.
     func save(progress: ProgressModel) async throws -> Bool {
+        guard !Self.isIncognitoMode else { return false }
+
         let result = try await update(progress: progress, queueSync: true)
         if var libraryItem = CollectionService.shared.get(
             mangaId: progress.mangaId, pluginId: progress.pluginId), libraryItem.updates
