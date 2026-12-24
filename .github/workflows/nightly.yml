@@ -109,6 +109,7 @@ jobs:
 
           stable_release=$(gh api "repos/$GH_REPO/releases/latest")
           stable_tag=$(jq -er '.tag_name' <<< "$stable_release")
+          stable_release_url=$(jq -er '.html_url' <<< "$stable_release")
           stable_date=$(jq -er '.published_at' <<< "$stable_release")
           stable_url=$(jq -er '.assets[] | select(.name == "mankai.ipa" and .state == "uploaded") | .browser_download_url' <<< "$stable_release")
           stable_ipa="$RUNNER_TEMP/mankai-stable.ipa"
@@ -123,6 +124,11 @@ jobs:
           python3 .github/scripts/generate-altstore-source.py "$stable_ipa" \
             --channel stable --date "$stable_date" --icon-url "$icon_url" \
             --download-url "$stable_url" > releases/altstore-stable.json
+
+          nightly_version=$(jq -er '.apps[0].versions[0].version | strings | select(length > 0)' releases/altstore-nightly.json)
+          nightly_build=$(jq -er '.apps[0].versions[0].buildVersion | strings | select(length > 0)' releases/altstore-nightly.json)
+          stable_version=$(jq -er '.apps[0].versions[0].version | strings | select(length > 0)' releases/altstore-stable.json)
+          stable_build=$(jq -er '.apps[0].versions[0].buildVersion | strings | select(length > 0)' releases/altstore-stable.json)
 
           release_ids=$(jq -r '.[].id' <<< "$nightly_releases")
           while IFS= read -r release_id; do
@@ -139,8 +145,9 @@ jobs:
               -f sha="$BUILD_COMMIT" -F force=true --silent
           fi
 
-          release_notes=$(printf 'Built from commit [`%s`](%s/commit/%s).' \
-            "$BUILD_COMMIT" "$repository_url" "$BUILD_COMMIT")
+          release_notes=$(printf -- '- **Nightly:** `%s` (build `%s`), commit [`%s`](%s/commit/%s)\n- **Stable:** `%s` (build `%s`), release [`%s`](%s)' \
+            "$nightly_version" "$nightly_build" "$BUILD_COMMIT" "$repository_url" "$BUILD_COMMIT" \
+            "$stable_version" "$stable_build" "$stable_tag" "$stable_release_url")
           gh release create nightly releases/mankai.ipa releases/mankai.dmg \
             releases/altstore-nightly.json releases/altstore-stable.json \
             --verify-tag --prerelease --latest=false \
