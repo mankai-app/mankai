@@ -28,71 +28,67 @@ struct HistoryScreen: View {
     private let batchSize = 25
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if progressEntries.isEmpty && !isLoading {
-                    ContentUnavailableView(
-                        "noHistory", systemImage: "clock.badge.xmark",
-                        description: Text("noHistoryDescription"))
-                } else {
-                    List {
-                        Section {
-                            ForEach(progressEntries) { progress in
-                                HistoryItemView(progress: progress)
-                                    .swipeActions(edge: .trailing) {
-                                        Button(role: .destructive) {
-                                            Task { await removeProgress(progress) }
-                                        } label: {
-                                            Label("delete", systemImage: "trash")
-                                        }
-                                        .disabled(isClearingHistory)
+        ZStack {
+            if progressEntries.isEmpty && !isLoading {
+                ContentUnavailableView(
+                    "noHistory", systemImage: "clock.badge.xmark",
+                    description: Text("noHistoryDescription"))
+            } else {
+                List {
+                    Section {
+                        ForEach(progressEntries) { progress in
+                            HistoryItemView(progress: progress)
+                                .swipeActions(edge: .trailing) {
+                                    Button(role: .destructive) {
+                                        Task { await removeProgress(progress) }
+                                    } label: {
+                                        Label("delete", systemImage: "trash")
                                     }
-                                    .onAppear {
-                                        if progress.id == progressEntries.last?.id && !hasLoadedAll
-                                        {
-                                            loadMoreProgress()
-                                        }
+                                    .disabled(isClearingHistory)
+                                }
+                                .onAppear {
+                                    if progress.id == progressEntries.last?.id && !hasLoadedAll {
+                                        loadMoreProgress()
                                     }
-                            }
-
-                            if isLoading { ProgressView().frame(maxWidth: .infinity) }
-                        } header: {
-                            Spacer(minLength: 0)
+                                }
                         }
+
+                        if isLoading { ProgressView().frame(maxWidth: .infinity) }
+                    } header: {
+                        Spacer(minLength: 0)
                     }
                 }
             }
-            .navigationTitle("history").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showingClearHistoryConfirmation = true
-                    } label: {
-                        Label("clearHistory", systemImage: "trash")
-                    }
-                    .disabled(progressEntries.isEmpty || isClearingHistory)
-                    .confirmationDialog(
-                        "clearHistory", isPresented: $showingClearHistoryConfirmation,
-                        titleVisibility: .visible
-                    ) {
-                        Button("clearHistory", role: .destructive) { Task { await clearHistory() } }
-                        Button("cancel", role: .cancel) {}
-                    } message: {
-                        Text("clearHistoryMessage")
-                    }
+        }
+        .navigationTitle("history").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showingClearHistoryConfirmation = true
+                } label: {
+                    Label("clearHistory", systemImage: "trash")
+                }
+                .disabled(progressEntries.isEmpty || isClearingHistory)
+                .confirmationDialog(
+                    "clearHistory", isPresented: $showingClearHistoryConfirmation,
+                    titleVisibility: .visible
+                ) {
+                    Button("clearHistory", role: .destructive) { Task { await clearHistory() } }
+                    Button("cancel", role: .cancel) {}
+                } message: {
+                    Text("clearHistoryMessage")
                 }
             }
-            .onAppear { if progressEntries.isEmpty { loadInitialProgress() } }
-            .onReceive(ProgressService.shared.objectWillChange) { refreshProgress() }
-            .alert(
-                historyErrorTitle,
-                isPresented: .init(
-                    get: { historyError != nil }, set: { if !$0 { historyError = nil } })
-            ) {
-                Button("ok", role: .cancel) {}
-            } message: {
-                if let historyError { Text(historyError) }
-            }
+        }
+        .onAppear { if progressEntries.isEmpty { loadInitialProgress() } }
+        .onReceive(ProgressService.shared.objectWillChange) { refreshProgress() }
+        .alert(
+            historyErrorTitle,
+            isPresented: .init(get: { historyError != nil }, set: { if !$0 { historyError = nil } })
+        ) {
+            Button("ok", role: .cancel) {}
+        } message: {
+            if let historyError { Text(historyError) }
         }
     }
 
