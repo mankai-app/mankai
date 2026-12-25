@@ -185,8 +185,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mtgto/Unrar.swift",
       "state" : {
-        "revision" : "7216007a38ac122dbdeae26cfdaf7f10775c868f",
-        "version" : "0.5.4"
+        "revision" : "ad291067a05079da4f15aa223fc7bb21e883d40c",
+        "version" : "0.6.0"
       }
     },
     {
