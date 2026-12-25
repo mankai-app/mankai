@@ -2448,6 +2448,62 @@
         }
       }
     },
+    "clearModelCache" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Model Cache"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モデルキャッシュを消去"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除模型缓存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除模型快取"
+          }
+        }
+      }
+    },
+    "clearModelCacheMessage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This will remove compiled Core ML models from the cache. They will be recompiled when needed."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャッシュからコンパイル済みの Core ML モデルが削除されます。必要なときに再コンパイルされます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这将从缓存中移除已编译的 Core ML 模型。它们将在需要时重新编译。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這將從快取中移除已編譯的 Core ML 模型。它們將在需要時重新編譯。"
+          }
+        }
+      }
+    },
     "clearSyncCache" : {
       "localizations" : {
         "en" : {
@@ -12378,6 +12434,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缺少網址參數"
+          }
+        }
+      }
+    },
+    "modelCacheSize" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model Cache Size"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モデルキャッシュサイズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型缓存大小"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型快取大小"
           }
         }
       }

@@ -51,8 +51,10 @@ struct GeneralSettingsScreen: View {
     @ObservedObject private var updateService = UpdateService.shared
     @State private var cacheSize: String = ""
     @State private var indexCacheSize: String = ""
+    @State private var modelCacheSize: String = ""
     @State private var showClearCacheAlert = false
     @State private var showClearIndexCacheAlert = false
+    @State private var showClearModelCacheAlert = false
     @State private var showClearMangaLanguageCacheAlert = false
 
     var body: some View {
@@ -153,6 +155,30 @@ struct GeneralSettingsScreen: View {
                     Text("clearIndexMessage")
                 }
 
+                LabeledContent("modelCacheSize") {
+                    Button(role: .destructive) {
+                        showClearModelCacheAlert = true
+                    } label: {
+                        if modelCacheSize.isEmpty {
+                            ProgressView()
+                        } else {
+                            HStack(spacing: 4) {
+                                Text(modelCacheSize)
+                                Image(systemName: "trash")
+                            }
+                        }
+                    }
+                }
+                .confirmationDialog(
+                    "clearModelCache", isPresented: $showClearModelCacheAlert,
+                    titleVisibility: .visible
+                ) {
+                    Button("clear", role: .destructive) { clearModelCache() }
+                    Button("cancel", role: .cancel) {}
+                } message: {
+                    Text("clearModelCacheMessage")
+                }
+
                 Button("clearMangaLanguageCache", role: .destructive) {
                     showClearMangaLanguageCacheAlert = true
                 }
@@ -189,6 +215,7 @@ struct GeneralSettingsScreen: View {
         .onAppear {
             updateCacheSize()
             updateIndexCacheSize()
+            updateModelCacheSize()
         }
     }
 
@@ -225,6 +252,13 @@ struct GeneralSettingsScreen: View {
         }
     }
 
+    private func updateModelCacheSize() {
+        Task { @MainActor in
+            let size = await CoreMLImageModel.compiledCacheSize()
+            modelCacheSize = formattedCacheSize(size)
+        }
+    }
+
     private func clearCache() {
         Task { @MainActor in
             await ImageCacheManager.shared.clear()
@@ -243,6 +277,13 @@ struct GeneralSettingsScreen: View {
             .value
 
             updateIndexCacheSize()
+        }
+    }
+
+    private func clearModelCache() {
+        Task { @MainActor in
+            await CoreMLImageModel.clearCompiledCache()
+            updateModelCacheSize()
         }
     }
 }

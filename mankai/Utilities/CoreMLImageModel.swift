@@ -76,6 +76,41 @@ actor CoreMLImageModel {
         }
     }
 
+    static var compiledCacheDirectory: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("mlmodelcs", isDirectory: true)
+    }
+
+    static func compiledCacheSize() async -> Int64 {
+        await Task.detached(priority: .userInitiated) {
+            guard let directory = compiledCacheDirectory else { return Int64(0) }
+            let fm = FileManager.default
+            guard fm.fileExists(atPath: directory.path) else { return Int64(0) }
+            let size = (try? fm.allocatedSizeOfDirectory(at: directory)) ?? 0
+            return Int64(size)
+        }
+        .value
+    }
+
+    static func clearCompiledCache() async {
+        let loadedInstances = registryLock.withLock { Array(instances.values) }
+        for instance in loadedInstances { await instance.unloadImmediately() }
+
+        await Task.detached(priority: .userInitiated) {
+            guard let directory = compiledCacheDirectory else { return }
+            let fm = FileManager.default
+            guard fm.fileExists(atPath: directory.path) else { return }
+            do {
+                let contents = try fm.contentsOfDirectory(
+                    at: directory, includingPropertiesForKeys: nil)
+                for url in contents { try fm.removeItem(at: url) }
+            } catch {
+                Logger.coreMLImageProcessor.error("Failed to clear model cache", error: error)
+            }
+        }
+        .value
+    }
+
     static func fetchRemoteModels(from url: URL = remoteModelsURL) async throws
         -> [CoreMLModelMetadata]
     {
@@ -401,14 +436,14 @@ actor CoreMLImageModel {
             metadata.mlpackage?.isEmpty == false ? metadata.mlpackage! : "\(metadata.id).mlpackage"
 
         guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first,
-            let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            let compiledCacheDirectory
         else { throw MankaiErrorCode.imageProcessingModelExtractionFailed.makeError() }
 
         let modelDir = docs.appendingPathComponent("models", isDirectory: true)
             .appendingPathComponent(metadata.id, isDirectory: true)
         let packageURL = modelDir.appendingPathComponent(packageName, isDirectory: true)
-        let compiledURL = appSupport.appendingPathComponent("mlmodelcs", isDirectory: true)
-            .appendingPathComponent("\(metadata.id).mlmodelc", isDirectory: true)
+        let compiledURL = compiledCacheDirectory.appendingPathComponent(
+            "\(metadata.id).mlmodelc", isDirectory: true)
 
         // 1. Download into <Documents>/models/<id>/ if needed.
         if !fm.fileExists(atPath: packageURL.path) {

@@ -27,14 +27,6 @@
       }
     },
     {
-      "identity": "real-esrgan",
-      "location": "https://github.com/xinntao/Real-ESRGAN",
-      "name": "Real-ESRGAN",
-      "license": {
-        "file": "Licenses/real-esrgan.txt"
-      }
-    },
-    {
       "identity": "reach-swift-inline",
       "location": "",
       "name": "Reach.swift",
