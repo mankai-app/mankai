@@ -62,7 +62,7 @@ actor CoreMLImageModel {
     private static let unloadDelay: Duration = .seconds(600)
 
     static let remoteModelsURL = URL(
-        string: "https://raw.githubusercontent.com/mankai-app/upscale/refs/heads/dist/models.json")!
+        string: "https://cdn.jsdelivr.net/gh/mankai-app/upscale@dist/models.json")!
 
     private static let registryLock = NSLock()
     private nonisolated(unsafe) static var instances: [String: CoreMLImageModel] = [:]

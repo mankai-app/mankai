@@ -42,7 +42,7 @@ Built with SwiftUI and UIKit, Mankai brings local books, network libraries, and 
 - **Flexible sources** — JavaScript, file system, Mankai Compatible, Komga Server, Kavita Server, and Suwayomi Server sources, plus OPDS catalogs and SMB, FTP, SFTP, FTPS, NFS, and WebDAV shares.
 - **Local books** — Read MMA, CBZ, CBR, CB7, EPUB, and PDF files from your device or connected shares.
 - **Reader controls** — Paged and continuous layouts, horizontal and vertical navigation, and page-curl transitions.
-- **Image processing** — [Automatic spread grouping](#smart-grouping), optional [on-device 4× AI upscaling](#real-esrgan-upscaling), and configurable remote image processors.
+- **Image processing** — [Automatic spread grouping](#smart-grouping), optional [on-device AI upscaling](https://github.com/mankai-app/upscale) and Core ML models, and configurable remote image processors.
 - **Collections and downloads** — Bookmark titles, track reading history, and download chapters for offline reading.
 - **Optional sync** — Keep your collection, reading progress, URL-backed sources, and remote share settings in sync through an HTTP server or Supabase.
 
@@ -113,25 +113,11 @@ To let Mankai's HTTP plugin interact with your server, implement the [Mankai Com
 
 ## Models and Benchmarks
 
-### Real-ESRGAN Upscaling
+### AI Upscaling
 
-Mankai can optionally upscale low-resolution reader images to four times their original pixel dimensions with the `realesr-animevideov3` model.
+On-device upscaling and other Core ML image processing models are distributed separately rather than bundled with the app.
 
-- **Core ML Conversion**: [Real-ESRGAN-CoreML](https://github.com/nohackjustnoobb/Real-ESRGAN-CoreML)
-- **Original Model**: [`realesr-animevideov3`](https://github.com/xinntao/Real-ESRGAN/blob/master/docs/anime_video_model.md) from [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), licensed under the [BSD 3-Clause License](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE)
-
-#### Performance
-
-Core ML Performance Report medians on an **iPhone 15** running **iOS 26.6.1** for one 256 × 256 input tile (producing a 1024 × 1024 output tile):
-
-| Compute Units                     | Prediction (Median) | Load (Median) | Compilation (Median) |
-| :-------------------------------- | :------------------ | :------------ | :------------------- |
-| **All (CPU, GPU, Neural Engine)** | 20.02 ms            | 17.71 ms      | 59.85 ms             |
-| **CPU Only**                      | 102.59 ms           | 39.30 ms      | 122.43 ms            |
-| **CPU + GPU**                     | 103.57 ms           | 11.57 ms      | 59.34 ms             |
-| **CPU + Neural Engine**           | 20.34 ms            | 21.47 ms      | 60.64 ms             |
-
-End-to-end page processing time varies with the source image dimensions because larger pages require more tiles.
+- **Model Repository**: [upscale](https://github.com/mankai-app/upscale)
 
 ### Smart Grouping
 
