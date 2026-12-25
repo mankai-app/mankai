@@ -59,8 +59,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/supabase/supabase-swift.git",
       "state" : {
-        "revision" : "b6940fd0ca8ea5606e05ea47742638c60e0447b8",
-        "version" : "2.55.8"
+        "revision" : "40ea794decb356d3429128ae6433243c1eb0257a",
+        "version" : "2.55.9"
       }
     },
     {
