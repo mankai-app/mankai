@@ -9,7 +9,6 @@ import Foundation
 
 enum MankaiErrorDomain: String {
     case readerAdjacency = "app.mankai.reader.adjacency"
-    case readerUpscaling = "app.mankai.reader.upscaling"
     case imageProcessing = "app.mankai.image.processing"
     case auth = "app.mankai.auth"
     case browse = "app.mankai.browse"
@@ -42,9 +41,8 @@ enum MankaiErrorDomain: String {
     case update = "app.mankai.update"
 
     var codePrefix: Int {
-        switch self { case .readerAdjacency: return 10 case .readerUpscaling: return 11
-            case .imageProcessing: return 12
-            case .auth: return 20
+        switch self { case .readerAdjacency: return 10 case .imageProcessing: return 12 case .auth:
+            return 20
             case .browse: return 29
             case .browseArchive: return 30
             case .browseFilesystem: return 31
@@ -102,9 +100,6 @@ enum MankaiErrorUserInfoKey {
 enum MankaiErrorCode: CaseIterable, Hashable {
     case readerAdjacencyInvalidInputImage
     case readerAdjacencyFailedToCreatePixelBuffer
-    case readerUpscalingInvalidInputImage
-    case readerUpscalingFailedToCreatePixelBuffer
-    case readerUpscalingInvalidTileContext
     case imageProcessingDatabaseNotAvailable
     case imageProcessingFailedToLoad
     case imageProcessingFailedToSave
@@ -117,6 +112,13 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case imageProcessingRemoteInvalidMetadata
     case imageProcessingRemoteInvalidResponse
     case imageProcessingRemoteRequestFailed
+    case imageProcessingModelDownloadFailed
+    case imageProcessingModelExtractionFailed
+    case imageProcessingModelCompilationFailed
+    case imageProcessingModelUnsupportedType
+    case imageProcessingModelInvalidTileContext
+    case imageProcessingModelFailedToCreatePixelBuffer
+    case imageProcessingModelPredictionFailed
 
     case authMissingCredentialsOrServerUrl
     case authInvalidServerUrl
@@ -263,12 +265,6 @@ enum MankaiErrorCode: CaseIterable, Hashable {
             domain: .readerAdjacency, code: 1, messageKey: "invalidInputImage"),
         .readerAdjacencyFailedToCreatePixelBuffer: .init(
             domain: .readerAdjacency, code: 2, messageKey: "failedToCreatePixelBuffer"),
-        .readerUpscalingInvalidInputImage: .init(
-            domain: .readerUpscaling, code: 1, messageKey: "invalidInputImage"),
-        .readerUpscalingFailedToCreatePixelBuffer: .init(
-            domain: .readerUpscaling, code: 2, messageKey: "failedToCreatePixelBuffer"),
-        .readerUpscalingInvalidTileContext: .init(
-            domain: .readerUpscaling, code: 3, messageKey: "invalidTileContext"),
         .imageProcessingDatabaseNotAvailable: .init(
             domain: .imageProcessing, code: 1, messageKey: "databaseNotAvailable"),
         .imageProcessingFailedToLoad: .init(
@@ -293,6 +289,20 @@ enum MankaiErrorCode: CaseIterable, Hashable {
             domain: .imageProcessing, code: 12, messageKey: "invalidResponse"),
         .imageProcessingRemoteRequestFailed: .init(
             domain: .imageProcessing, code: 13, messageKey: "httpRequestFailed"),
+        .imageProcessingModelDownloadFailed: .init(
+            domain: .imageProcessing, code: 14, messageKey: "httpRequestFailed"),
+        .imageProcessingModelExtractionFailed: .init(
+            domain: .imageProcessing, code: 15, messageKey: "imageProcessingFailed"),
+        .imageProcessingModelCompilationFailed: .init(
+            domain: .imageProcessing, code: 16, messageKey: "imageProcessingFailed"),
+        .imageProcessingModelUnsupportedType: .init(
+            domain: .imageProcessing, code: 17, messageKey: "invalidImageProcessorConfiguration"),
+        .imageProcessingModelInvalidTileContext: .init(
+            domain: .imageProcessing, code: 18, messageKey: "invalidTileContext"),
+        .imageProcessingModelFailedToCreatePixelBuffer: .init(
+            domain: .imageProcessing, code: 19, messageKey: "failedToCreatePixelBuffer"),
+        .imageProcessingModelPredictionFailed: .init(
+            domain: .imageProcessing, code: 20, messageKey: "imageProcessingFailed"),
 
         .authMissingCredentialsOrServerUrl: .init(
             domain: .auth, code: 1, messageKey: "missingCredentialsOrServerUrl"),

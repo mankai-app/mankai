@@ -77,13 +77,16 @@ final class AppDirBrowsablePlugin: FsBrowsablePlugin, FileDeletable {
             type: .directory)
     }
 
+    private static let ignoredFolders: Set<String> = ["models"]
+
     override func getEntities(path: String?) async throws -> [Entity] {
         let entities = try await super.getEntities(path: path)
         guard (path ?? "").isEmpty else { return entities }
 
         let appFolders = [importsEntity, downloadsEntity, exportsEntity]
-        return entities.map { entity in
+        return entities.compactMap { entity in
             guard entity.type == .directory else { return entity }
+            if Self.ignoredFolders.contains(entity.path) { return nil }
             return appFolders.first(where: { $0.path == entity.path }) ?? entity
         }
     }

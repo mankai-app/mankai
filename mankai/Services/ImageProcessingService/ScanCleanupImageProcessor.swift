@@ -89,17 +89,19 @@ final class ScanCleanupImageProcessor: ImageProcessor, @unchecked Sendable {
     @MainActor func makeModel(id: String, order: Int, isEnabled: Bool) -> ImageProcessorModel {
         ImageProcessorModel(
             id: id, type: Self.type, order: order, isEnabled: isEnabled,
-            configuration: .init(blackPoint: blackPoint, whitePoint: whitePoint))
+            configuration: .init(scanCleanup: .init(blackPoint: blackPoint, whitePoint: whitePoint))
+        )
     }
 
     @MainActor static func fromDataModel(_ model: ImageProcessorModel) throws -> any ImageProcessor
     {
-        let blackPoint = model.configuration.blackPoint ?? Self.defaultBlackPoint
-        let whitePoint = model.configuration.whitePoint ?? Self.defaultWhitePoint
-        guard Self.blackPointRange.contains(blackPoint), Self.whitePointRange.contains(whitePoint)
+        guard let config = model.configuration.scanCleanup,
+            Self.blackPointRange.contains(config.blackPoint),
+            Self.whitePointRange.contains(config.whitePoint)
         else { throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError() }
 
-        return Self(instanceID: model.id, blackPoint: blackPoint, whitePoint: whitePoint)
+        return Self(
+            instanceID: model.id, blackPoint: config.blackPoint, whitePoint: config.whitePoint)
     }
 
     func process(image: CIImage, pointSize _: CGSize) async throws -> CIImage {

@@ -50,7 +50,6 @@ import GRDB
 
                 if !hasImageProcessorTable {
                     let defaults: [(processor: any ImageProcessor, isEnabled: Bool)] = [
-                        (UpscalingImageProcessor.defaultProcessor, false),
                         (DownsampleImageProcessor.defaultProcessor, true)
                     ]
                     for (order, entry) in defaults.enumerated() {

@@ -10,6 +10,25 @@ import CoreImage
 import Foundation
 import ReerCodable
 
+@Codable struct RemoteMetadata {
+    let id: String
+    let name: String?
+    let version: String?
+    let description: String?
+    @DecodingDefault([]) let authors: [String]
+    let repository: String?
+    @DecodingDefault(false) let authenticationEnabled: Bool
+    @DecodingDefault([]) let configs: [Config]
+    let localizations: [String: RemoteLocalization]?
+}
+
+struct RemoteLocalization: Codable {
+    var name: String?
+    var description: String?
+    var authors: [String]?
+    var repository: String?
+}
+
 final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
     static let type = "remote"
     static let titleKey: LocalizedStringResource = "remoteImageProcessor"
@@ -20,7 +39,7 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
 
     let instanceID: String
     let serverURL: String
-    private let metadata: ImageProcessorModel.RemoteMetadata
+    private let metadata: RemoteMetadata
     @MainActor private var storedConfigValues: [ConfigValue]
     @MainActor private var storedCredentials: JWTAuthSession.Credentials?
     @MainActor private var storedTokens: JWTAuthSession.Tokens?
@@ -36,7 +55,7 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
         }
     }()
 
-    private var localization: ImageProcessorModel.RemoteLocalization? {
+    private var localization: RemoteLocalization? {
         metadata.localizations?.localization(for: Bundle.main.preferredLocalizations.first)
     }
 
@@ -60,7 +79,7 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
     }
 
     @MainActor private init(
-        instanceID: String, serverURL: String, metadata: ImageProcessorModel.RemoteMetadata,
+        instanceID: String, serverURL: String, metadata: RemoteMetadata,
         configValues: [ConfigValue], credentials: JWTAuthSession.Credentials? = nil,
         tokens: JWTAuthSession.Tokens? = nil
     ) {
@@ -92,8 +111,8 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
             )
         }
 
-        let metadata: ImageProcessorModel.RemoteMetadata
-        do { metadata = try ImageProcessorModel.RemoteMetadata.decoded(from: data) } catch {
+        let metadata: RemoteMetadata
+        do { metadata = try RemoteMetadata.decoded(from: data) } catch {
             throw MankaiErrorCode.imageProcessingRemoteInvalidMetadata.makeError(
                 underlyingError: error)
         }
@@ -129,24 +148,24 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
         ImageProcessorModel(
             id: id, type: Self.type, order: order, isEnabled: isEnabled,
             configuration: .init(
-                serverURL: serverURL, metadata: metadata, configValues: storedConfigValues,
-                username: storedCredentials?.identifier, password: storedCredentials?.password,
-                authTokens: storedTokens))
+                remote: .init(
+                    serverURL: serverURL, metadata: metadata, configValues: storedConfigValues,
+                    username: storedCredentials?.identifier, password: storedCredentials?.password,
+                    authTokens: storedTokens)))
     }
 
     @MainActor static func fromDataModel(_ model: ImageProcessorModel) throws -> any ImageProcessor
     {
-        let configuration = model.configuration
-        guard let serverURL = configuration.serverURL, let metadata = configuration.metadata,
-            let configValues = configuration.configValues
-        else { throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError() }
+        guard let config = model.configuration.remote else {
+            throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
+        }
         let credentials: JWTAuthSession.Credentials? =
-            if let username = configuration.username, !username.isEmpty,
-                let password = configuration.password, !password.isEmpty
+            if let username = config.username, !username.isEmpty, let password = config.password,
+                !password.isEmpty
             { .init(identifier: username, password: password) } else { nil }
         return Self(
-            instanceID: model.id, serverURL: serverURL, metadata: metadata,
-            configValues: configValues, credentials: credentials, tokens: configuration.authTokens)
+            instanceID: model.id, serverURL: config.serverURL, metadata: config.metadata,
+            configValues: config.configValues, credentials: credentials, tokens: config.authTokens)
     }
 
     @MainActor func getConfig(_ key: String) -> Any {

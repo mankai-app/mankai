@@ -3206,6 +3206,62 @@
         }
       }
     },
+    "coreml" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Core ML"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Core ML"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Core ML"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Core ML"
+          }
+        }
+      }
+    },
+    "coremlDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Process reader images using a custom Core ML model."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタム Core ML モデルでリーダー画像を処理します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用自定义 Core ML 模型处理阅读器图像。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用自訂 Core ML 模型處理閱讀器圖片。"
+          }
+        }
+      }
+    },
     "cover" : {
       "localizations" : {
         "en" : {
@@ -7366,6 +7422,34 @@
         }
       }
     },
+    "fast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高速"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快速"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快速"
+          }
+        }
+      }
+    },
     "files" : {
       "localizations" : {
         "en" : {
@@ -8856,62 +8940,6 @@
         }
       }
     },
-    "imageUpscaling" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "4× Real-ESRGAN Upscaling"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "4倍 Real-ESRGANアップスケーリング"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "4× Real-ESRGAN 图片放大"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "4× Real-ESRGAN 圖片放大"
-          }
-        }
-      }
-    },
-    "imageUpscalingDescription" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upscale low-resolution reader images to four times their original resolution with Real-ESRGAN's realesr-animevideov3 model. Images already large enough for the display are left unchanged. Using this together with Downsample Images is recommended to keep memory usage reasonable."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Real-ESRGANのrealesr-animevideov3モデルを使用して、低解像度のリーダー画像を元の4倍の解像度に拡大します。画面表示に十分な大きさの画像は変更されません。メモリ使用量を適切に抑えるため、「画像をダウンサンプリング」と併用することをおすすめします。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 Real-ESRGAN 的 realesr-animevideov3 模型将低分辨率的阅读器图片放大到原始分辨率的四倍。分辨率已足够适配屏幕的图片不会被放大。建议与“降低图片分辨率”配合使用，以将内存占用保持在合理水平。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 Real-ESRGAN 的 realesr-animevideov3 模型將低解析度的閱讀器圖片放大至原始解析度的四倍。已足以配合螢幕顯示的圖片不會放大。建議與「縮小圖片」搭配使用，以將記憶體用量維持在合理範圍。"
-          }
-        }
-      }
-    },
     "importChaptersFromFile" : {
       "localizations" : {
         "en" : {
@@ -10336,34 +10364,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外掛模組"
-          }
-        }
-      }
-    },
-    "jsPluginSettings" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JavaScript Plugin Settings"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JavaScriptプラグイン設定"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JavaScript 插件设置"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JavaScript 外掛模組設定"
           }
         }
       }
@@ -12042,6 +12042,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "機甲"
+          }
+        }
+      }
+    },
+    "medium" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中速"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中速"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中速"
           }
         }
       }
@@ -18015,6 +18043,34 @@
         }
       }
     },
+    "slow" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slow"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低速"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "慢速"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "慢速"
+          }
+        }
+      }
+    },
     "smartGrouping" : {
       "localizations" : {
         "en" : {
@@ -20841,6 +20897,34 @@
         }
       }
     },
+    "upscale" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upscale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップスケール"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放大"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放大"
+          }
+        }
+      }
+    },
     "upscaleSensitivity" : {
       "localizations" : {
         "en" : {
@@ -21119,34 +21203,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "網址"
-          }
-        }
-      }
-    },
-    "useJson" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use JSON"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JSONを使用"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 JSON"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 JSON"
           }
         }
       }

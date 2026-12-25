@@ -53,11 +53,14 @@ struct ImageProcessingPreview: View {
 
     private var sample: Sample? {
         let enabledProcessors = service.processors.filter(\.isEnabled)
-        let hasUpscaling = enabledProcessors.contains { $0.processor is UpscalingImageProcessor }
+        let hasUpscaling = enabledProcessors.contains {
+            ($0.processor as? CoreMLImageProcessor)?.modelType == .upscale
+        }
         let hasDownsampling = enabledProcessors.contains {
             $0.processor is DownsampleImageProcessor
         }
         let useReducedImage = hasUpscaling && !hasDownsampling
+
         switch (selectedImage, useReducedImage) { case (.greatWave, false): return Self.greatWave
             case (.greatWave, true): return Self.greatWaveReduced
             case (.mangaBackground, false): return Self.mangaBackground
@@ -127,25 +130,25 @@ private struct ImageComparison: View {
         VStack(spacing: 8) {
             GeometryReader { geometry in comparison(in: geometry.size) }
                 .aspectRatio(Self.aspectRatio, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay {
                     if isRendering {
                         ProgressView().padding(8).background(.regularMaterial, in: Circle())
                             .allowsHitTesting(false)
-                    }
-                }
-                .overlay(alignment: .top) {
-                    if !isRendering && after == nil {
-                        VStack(spacing: 4) {
-                            Text("imageProcessorPreviewUnavailable").font(.caption)
-                                .multilineTextAlignment(.center)
-                            Button("retry", action: onRetry).buttonStyle(.bordered)
+                    } else if after == nil {
+                        ZStack {
+                            Color.black.opacity(0.65)
+
+                            VStack(spacing: 8) {
+                                Text("imageProcessorPreviewUnavailable").font(.subheadline)
+                                    .foregroundStyle(.white).multilineTextAlignment(.center)
+                                Button("retry", action: onRetry).buttonStyle(.bordered).tint(.white)
+                            }
+                            .padding()
                         }
-                        .padding(8)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                        .padding(8)
+                        .environment(\.colorScheme, .dark)
                     }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 8))
 
             HStack(alignment: .top, spacing: 12) {
                 caption("imageProcessorPreviewBefore", image: before, alignment: .leading)

@@ -8,38 +8,61 @@
 import SwiftUI
 
 struct JsPluginSetupView: View {
+    private enum InputMode: String, CaseIterable, Identifiable {
+        case url
+        case json
+
+        var id: String { rawValue }
+        var titleKey: LocalizedStringKey {
+            switch self { case .url: "url" case .json: "json"
+            }
+        }
+    }
+
     let onAdd: @MainActor (Plugin) -> Void
 
-    @State private var useJson = false
+    @State private var inputMode: InputMode = .url
     @State private var jsonInput = ""
     @State private var urlInput = ""
 
     var body: some View {
-        AuthenticatingPluginSetupForm(
-            title: "js", canSubmit: useJson ? !jsonInput.isEmpty : !urlInput.isEmpty,
-            load: loadPlugin, onAdd: onAdd
-        ) {
-            Section("jsPluginSettings") {
-                Toggle("useJson", isOn: $useJson)
-                if useJson {
-                    TextField("json", text: $jsonInput).textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                } else {
-                    TextField("pluginLink", text: $urlInput).keyboardType(.URL)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+        VStack(spacing: 0) {
+            Picker("source", selection: $inputMode) {
+                ForEach(InputMode.allCases) { mode in Text(mode.titleKey).tag(mode) }
+            }
+            .pickerStyle(.segmented).padding()
+
+            AuthenticatingPluginSetupForm(
+                title: "js", canSubmit: !trimmedInput.isEmpty, load: loadPlugin, onAdd: onAdd
+            ) {
+                switch inputMode { case .url:
+                    Section("url") {
+                        TextField("pluginLink", text: $urlInput).keyboardType(.URL)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    }
+                    case .json:
+                        Section("json") {
+                            TextEditor(text: $jsonInput).textInputAutocapitalization(.never)
+                                .autocorrectionDisabled().frame(minHeight: 200)
+                        }
                 }
             }
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private var trimmedInput: String {
+        switch inputMode { case .url: urlInput.trimmingCharacters(in: .whitespacesAndNewlines)
+            case .json: jsonInput.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 
     private func loadPlugin() async throws -> any Plugin & PluginSignIn {
         let plugin: JsPlugin?
-        if useJson {
-            plugin = jsonInput.data(using: .utf8)
+        switch inputMode { case .url: plugin = await JsPlugin.fromUrl(trimmedInput) case .json:
+            plugin = trimmedInput.data(using: .utf8)
                 .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
                 .flatMap { JsPlugin.fromJson($0) }
-        } else {
-            plugin = await JsPlugin.fromUrl(urlInput)
         }
 
         try Task.checkCancellation()

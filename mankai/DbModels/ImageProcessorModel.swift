@@ -1,5 +1,4 @@
 import GRDB
-import ReerCodable
 
 struct ImageProcessorModel {
     var id: String
@@ -25,37 +24,42 @@ extension ImageProcessorModel: Codable, FetchableRecord, PersistableRecord {}
 
 extension ImageProcessorModel {
     struct Configuration: Codable {
-        var aggressiveness: Double?
-        var context: Int?
-        var threshold: Double?
-        var color: String?
-        var intensity: Double?
-        var blackPoint: Double?
-        var whitePoint: Double?
-        var serverURL: String?
-        var metadata: RemoteMetadata?
-        var configValues: [ConfigValue]?
-        var username: String?
-        var password: String?
-        var authTokens: JWTAuthSession.Tokens?
-    }
+        var downsample: Downsample?
+        var monochromeTone: MonochromeTone?
+        var scanCleanup: ScanCleanup?
+        var paperTint: PaperTint?
+        var remote: Remote?
+        var coreML: CoreML?
 
-    @Codable struct RemoteMetadata {
-        let id: String
-        let name: String?
-        let version: String?
-        let description: String?
-        @DecodingDefault([]) let authors: [String]
-        let repository: String?
-        @DecodingDefault(false) let authenticationEnabled: Bool
-        @DecodingDefault([]) let configs: [Config]
-        let localizations: [String: RemoteLocalization]?
-    }
+        struct Downsample: Codable { var aggressiveness: Double }
 
-    struct RemoteLocalization: Codable {
-        var name: String?
-        var description: String?
-        var authors: [String]?
-        var repository: String?
+        struct MonochromeTone: Codable {
+            var color: String?
+            var intensity: Double
+        }
+
+        struct ScanCleanup: Codable {
+            var blackPoint: Double
+            var whitePoint: Double
+        }
+
+        struct PaperTint: Codable {
+            var color: String
+            var intensity: Double
+        }
+
+        struct Remote: Codable {
+            var serverURL: String
+            var metadata: RemoteMetadata
+            var configValues: [ConfigValue]
+            var username: String?
+            var password: String?
+            var authTokens: JWTAuthSession.Tokens?
+        }
+
+        struct CoreML: Codable {
+            var metadata: CoreMLModelMetadata
+            var threshold: Double?
+        }
     }
 }

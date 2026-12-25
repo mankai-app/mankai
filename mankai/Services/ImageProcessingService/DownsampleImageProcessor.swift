@@ -61,15 +61,15 @@ final class DownsampleImageProcessor: ImageProcessor, @unchecked Sendable {
     @MainActor func makeModel(id: String, order: Int, isEnabled: Bool) -> ImageProcessorModel {
         ImageProcessorModel(
             id: id, type: Self.type, order: order, isEnabled: isEnabled,
-            configuration: .init(aggressiveness: aggressiveness))
+            configuration: .init(downsample: .init(aggressiveness: aggressiveness)))
     }
 
     @MainActor static func fromDataModel(_ model: ImageProcessorModel) throws -> any ImageProcessor
     {
-        guard let aggressiveness = model.configuration.aggressiveness, aggressiveness.isFinite,
-            (0...1).contains(aggressiveness)
+        guard let config = model.configuration.downsample, config.aggressiveness.isFinite,
+            (0...1).contains(config.aggressiveness)
         else { throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError() }
-        return Self(instanceID: model.id, aggressiveness: aggressiveness)
+        return Self(instanceID: model.id, aggressiveness: config.aggressiveness)
     }
 
     func process(image: CIImage, pointSize: CGSize) async throws -> CIImage {

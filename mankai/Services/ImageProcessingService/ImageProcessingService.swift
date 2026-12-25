@@ -25,10 +25,8 @@ struct ImageProcessorInstance: Identifiable {
         id = model.id
         order = model.order
         isEnabled = model.isEnabled
-        switch model.type { case UpscalingImageProcessor.type:
-            processor = try UpscalingImageProcessor.fromDataModel(model)
-            case DownsampleImageProcessor.type:
-                processor = try DownsampleImageProcessor.fromDataModel(model)
+        switch model.type { case DownsampleImageProcessor.type:
+            processor = try DownsampleImageProcessor.fromDataModel(model)
             case MonochromeToneImageProcessor.type:
                 processor = try MonochromeToneImageProcessor.fromDataModel(model)
             case ScanCleanupImageProcessor.type:
@@ -37,6 +35,8 @@ struct ImageProcessorInstance: Identifiable {
                 processor = try PaperTintImageProcessor.fromDataModel(model)
             case RemoteImageProcessor.type:
                 processor = try RemoteImageProcessor.fromDataModel(model)
+            case CoreMLImageProcessor.type:
+                processor = try CoreMLImageProcessor.fromDataModel(model)
             default: throw MankaiErrorCode.imageProcessingUnknownProcessorType.makeError()
         }
     }

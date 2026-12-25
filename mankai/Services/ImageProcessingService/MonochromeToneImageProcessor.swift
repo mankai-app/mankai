@@ -88,15 +88,16 @@ final class MonochromeToneImageProcessor: ImageProcessor, @unchecked Sendable {
     @MainActor func makeModel(id: String, order: Int, isEnabled: Bool) -> ImageProcessorModel {
         ImageProcessorModel(
             id: id, type: Self.type, order: order, isEnabled: isEnabled,
-            configuration: .init(color: colorOverride, intensity: strength))
+            configuration: .init(monochromeTone: .init(color: colorOverride, intensity: strength)))
     }
 
     @MainActor static func fromDataModel(_ model: ImageProcessorModel) throws -> any ImageProcessor
     {
-        let configuration = model.configuration
-        let strength = configuration.intensity ?? Self.defaultStrength
+        guard let config = model.configuration.monochromeTone, (0...1).contains(config.intensity)
+        else { throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError() }
+
         let colorOverride: String?
-        if let color = configuration.color {
+        if let color = config.color {
             guard let color = Color(hex: color)?.hex else {
                 throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
             }
@@ -104,11 +105,8 @@ final class MonochromeToneImageProcessor: ImageProcessor, @unchecked Sendable {
         } else {
             colorOverride = nil
         }
-        guard (0...1).contains(strength) else {
-            throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
-        }
 
-        return Self(instanceID: model.id, colorOverride: colorOverride, strength: strength)
+        return Self(instanceID: model.id, colorOverride: colorOverride, strength: config.intensity)
     }
 
     func process(image: CIImage, pointSize: CGSize) async throws -> CIImage {

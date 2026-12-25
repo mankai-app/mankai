@@ -80,18 +80,16 @@ final class PaperTintImageProcessor: ImageProcessor, @unchecked Sendable {
     @MainActor func makeModel(id: String, order: Int, isEnabled: Bool) -> ImageProcessorModel {
         ImageProcessorModel(
             id: id, type: Self.type, order: order, isEnabled: isEnabled,
-            configuration: .init(color: color, intensity: strength))
+            configuration: .init(paperTint: .init(color: color, intensity: strength)))
     }
 
     @MainActor static func fromDataModel(_ model: ImageProcessorModel) throws -> any ImageProcessor
     {
-        let configuration = model.configuration
-        let strength = configuration.intensity ?? Self.defaultStrength
-        guard let color = Color(hex: configuration.color ?? Self.defaultColor)?.hex,
-            (0...1).contains(strength)
+        guard let config = model.configuration.paperTint, let color = Color(hex: config.color)?.hex,
+            (0...1).contains(config.intensity)
         else { throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError() }
 
-        return Self(instanceID: model.id, color: color, strength: strength)
+        return Self(instanceID: model.id, color: color, strength: config.intensity)
     }
 
     func process(image: CIImage, pointSize _: CGSize) async throws -> CIImage {
