@@ -78,7 +78,7 @@
       "kind": "remote",
       "repository": "https://github.com/mtgto/Unrar.swift",
       "version": {
-        "up-to-next-minor-version": "0.5.4",
+        "up-to-next-minor-version": "0.6.0",
       },
     }, {
       "kind": "remote",
