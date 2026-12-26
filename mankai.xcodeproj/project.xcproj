@@ -60,7 +60,7 @@
       "kind": "remote",
       "repository": "https://github.com/supabase/supabase-swift.git",
       "version": {
-        "up-to-next-minor-version": "2.55.0",
+        "up-to-next-minor-version": "2.56.0",
       },
     }, {
       "kind": "remote",
