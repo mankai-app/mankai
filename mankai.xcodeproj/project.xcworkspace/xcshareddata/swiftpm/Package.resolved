@@ -158,8 +158,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/RuiNelson/SwiftSMB",
       "state" : {
-        "revision" : "cd53c88bafca769a9eb13f33d1a5015bfdf58c0d",
-        "version" : "5.3.0"
+        "revision" : "074ff51ae3e38ca207be0ec4b19887bf59208189",
+        "version" : "5.4.0"
       }
     },
     {
