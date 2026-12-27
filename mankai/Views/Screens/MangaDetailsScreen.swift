@@ -631,14 +631,16 @@ struct MangaDetailsScreen: View {
                 }
             } else if horizontalSizeClass == .regular {
                 GeometryReader { geometry in
+                    let spacing: CGFloat = 12
                     let infoWidth = max(400, geometry.size.width / 3)
-                    let chaptersWidth = max(0, geometry.size.width - infoWidth)
+                    let chaptersWidth = max(0, geometry.size.width - infoWidth - spacing)
 
-                    HStack(spacing: 12) {
+                    HStack(spacing: spacing) {
                         info.frame(minWidth: 400).frame(width: infoWidth)
                         chaptersPane.frame(width: chaptersWidth)
                     }
                 }
+                .background(Color(.systemGroupedBackground).ignoresSafeArea())
             } else {
                 info
             }
