@@ -23,7 +23,7 @@ private enum HomeMangaStatus: CaseIterable, Hashable {
 }
 
 private enum HomeDataSource: Hashable {
-    case defaultCollection
+    case library
     case collection(String)
     case downloads
 }
@@ -63,7 +63,7 @@ struct HomeTab: View {
     @State private var shownSourceIDs: Set<String> = []
     @State private var shownShareIDs: Set<String> = []
     @State private var selectedStatuses = Set(HomeMangaStatus.allCases)
-    @State private var dataSource: HomeDataSource = .defaultCollection
+    @State private var dataSource: HomeDataSource = .library
     @State private var collections: [CollectionModel] = []
     @State private var unlockedCollectionId: String?
     @State private var isAuthenticatingCollection = false
@@ -111,8 +111,8 @@ struct HomeTab: View {
     }
 
     private var dataSourceTitle: String {
-        switch dataSource { case .defaultCollection: return String(localized: "default")
-            case .downloads: return String(localized: "downloads")
+        switch dataSource { case .library: return String(localized: "library") case .downloads:
+            return String(localized: "downloads")
             case .collection(let id):
                 return collections.first(where: { $0.id == id })?.displayName
                     ?? String(localized: "untitled")
@@ -192,7 +192,7 @@ struct HomeTab: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Section {
-                            dataSourceToggle(Text("default"), value: .defaultCollection)
+                            dataSourceToggle(Text("library"), value: .library)
                             dataSourceToggle(Text("downloads"), value: .downloads)
                         }
 
@@ -445,7 +445,7 @@ struct HomeTab: View {
     private func loadCollections() {
         collections = CollectionService.shared.getAllCollections()
         if case .collection(let id) = dataSource, !collections.contains(where: { $0.id == id }) {
-            dataSource = .defaultCollection
+            dataSource = .library
         }
     }
 

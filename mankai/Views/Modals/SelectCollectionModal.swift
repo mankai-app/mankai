@@ -40,7 +40,7 @@ struct SelectCollectionModal: View {
 
     static func showBookmarkNotification(mangaId: String, pluginId: String) {
         NotificationService.shared.showSuccess(
-            String(localized: "savedToDefaultCollection"),
+            String(localized: "savedToLibrary"),
             actions: [
                 .init(label: String(localized: "change")) { environment, dismiss in
                     dismiss()
@@ -58,7 +58,7 @@ struct SelectCollectionModal: View {
                         selectedCollectionId = nil
                     } label: {
                         HStack {
-                            Text("default").foregroundStyle(.primary)
+                            Text("library").foregroundStyle(.primary)
                             Spacer()
                             if selectedCollectionId == nil {
                                 Image(systemName: "checkmark").foregroundStyle(.tint)

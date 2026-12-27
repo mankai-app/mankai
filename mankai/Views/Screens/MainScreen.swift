@@ -66,7 +66,7 @@ extension EnvironmentValues {
 }
 
 struct MainScreen: View {
-    private enum Tab: Hashable { case home, library, files, settings }
+    private enum Tab: Hashable { case home, browse, files, settings }
 
     @State private var selectedTab: Tab = .home
     @State private var mangaDetailsRoute: MangaDetailsRoute?
@@ -97,8 +97,8 @@ struct MainScreen: View {
             Group {
                 HomeTab(mangaDetailsRoute: $mangaDetailsRoute).tag(Tab.home)
                     .tabItem { Label("home", systemImage: "house") }
-                LibraryTab().tag(Tab.library)
-                    .tabItem { Label("library", systemImage: "books.vertical.fill") }
+                BrowseTab().tag(Tab.browse)
+                    .tabItem { Label("browse", systemImage: "books.vertical.fill") }
                 FilesTab(
                     requestedDestination: $filesDestination,
                     onImport: { showingFileImporter = true },

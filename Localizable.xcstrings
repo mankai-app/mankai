@@ -1357,6 +1357,34 @@
         }
       }
     },
+    "browse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブラウズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浏览"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "瀏覽"
+          }
+        }
+      }
+    },
     "builtin" : {
       "localizations" : {
         "en" : {
@@ -3867,25 +3895,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Are you sure you want to delete this collection? Saved manga in this collection will be moved back to the default collection."
+            "value" : "Are you sure you want to delete this collection? Saved manga in this collection will be moved back to Library."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このコレクションを削除してもよろしいですか？このコレクション内の保存済み漫画はデフォルトのコレクションに戻されます。"
+            "value" : "このコレクションを削除してもよろしいですか？このコレクション内の保存済み漫画はライブラリに戻されます。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你确定要删除这个收藏吗？此收藏中已保存的漫画将被移回默认收藏。"
+            "value" : "你确定要删除这个收藏吗？此收藏中已保存的漫画将被移回书库。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你確定要刪除這個收藏嗎？此收藏中已儲存的漫畫將被移回預設收藏。"
+            "value" : "你確定要刪除這個收藏嗎？此收藏中已儲存的漫畫將被移回書庫。"
           }
         }
       }
@@ -8297,25 +8325,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hide from Library and Search"
+            "value" : "Hide from Browse and Search"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ライブラリと検索で非表示"
+            "value" : "ブラウズと検索で非表示"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在书库与搜索中隐藏"
+            "value" : "在浏览与搜索中隐藏"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在書庫與搜尋中隱藏"
+            "value" : "在瀏覽與搜尋中隱藏"
           }
         }
       }
@@ -17039,30 +17067,30 @@
         }
       }
     },
-    "savedToDefaultCollection" : {
+    "savedToLibrary" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved to Default"
+            "value" : "Saved to Library"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "デフォルトに保存しました"
+            "value" : "ライブラリに保存しました"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已保存到默认收藏"
+            "value" : "已保存到书库"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已儲存至預設收藏"
+            "value" : "已儲存至書庫"
           }
         }
       }

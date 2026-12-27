@@ -1,5 +1,5 @@
 //
-//  LibraryTab.swift
+//  BrowseTab.swift
 //  mankai
 //
 //  Created by Travis XU on 21/6/2025.
@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct LibraryTab: View {
+struct BrowseTab: View {
     let pluginService = PluginService.shared
     @AppStorage(SettingsKey.hideBuiltInPlugins.rawValue) private var hideBuiltInPlugins: Bool =
         SettingsDefaults.hideBuiltInPlugins
@@ -40,7 +40,7 @@ struct LibraryTab: View {
                     .scrollClipDisabled()
                 }
             }
-            .navigationTitle("library").onAppear { updatePlugins() }
+            .navigationTitle("browse").onAppear { updatePlugins() }
             .onReceive(pluginService.objectWillChange) { updatePlugins() }
             .onChange(of: hideBuiltInPlugins) {
                 updatePlugins()
