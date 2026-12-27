@@ -632,7 +632,7 @@ struct MangaDetailsScreen: View {
                     let infoWidth = max(400, geometry.size.width / 3)
                     let chaptersWidth = max(0, geometry.size.width - infoWidth)
 
-                    HStack(spacing: 0) {
+                    HStack(spacing: 12) {
                         info.frame(minWidth: 400).frame(width: infoWidth)
                         chaptersPane.frame(width: chaptersWidth)
                     }
