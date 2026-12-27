@@ -374,7 +374,7 @@ struct MangaDetailsScreen: View {
                             .frame(maxWidth: .infinity)
                         }
                         .adaptiveGlassButtonStyle()
-                        .tint(libraryItem != nil ? nil : Color.accentColor)
+                        .tint(libraryItem != nil ? Color.red : Color.accentColor)
                         .frame(maxWidth: .infinity)
                     }
 

@@ -9,6 +9,11 @@ import ImageIO
 import SwiftUI
 
 struct MangaCoverView: View {
+    private struct CoverRequest: Equatable {
+        let coverUrl: String
+        let pluginID: String
+    }
+
     private static let thumbnailMaxPixelSize: CGFloat = 1024
 
     let coverUrl: String?
@@ -17,8 +22,18 @@ struct MangaCoverView: View {
     var tagColor: Color? = nil
     var cornerRadius: CGFloat? = nil
 
-    @State private var image: UIImage?
+    @State private var loadedCover: (request: CoverRequest, image: UIImage)?
     @State private var isLoading = false
+
+    private var coverRequest: CoverRequest? {
+        guard let coverUrl, let plugin else { return nil }
+        return CoverRequest(coverUrl: coverUrl, pluginID: plugin.id)
+    }
+
+    private var image: UIImage? {
+        guard let loadedCover, loadedCover.request == coverRequest else { return nil }
+        return loadedCover.image
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -46,11 +61,7 @@ struct MangaCoverView: View {
             if let tag = tag, !tag.isEmpty { tagView(tag) }
         }
         .clipShape(RoundedRectangle(cornerRadius: effectiveCornerRadius))
-        .task(id: coverUrl) {
-            image = nil
-
-            await loadImage()
-        }
+        .task(id: coverRequest) { await loadImage() }
     }
 
     @ViewBuilder private func tagView(_ tag: String) -> some View {
@@ -84,12 +95,14 @@ struct MangaCoverView: View {
     }
 
     private func loadImage() async {
-        guard let coverUrl = coverUrl, let plugin = plugin, image == nil else { return }
+        guard let coverRequest, let plugin, loadedCover?.request != coverRequest else { return }
 
         isLoading = true
+        defer { isLoading = false }
 
         do {
             let data: Data
+            let coverUrl = coverRequest.coverUrl
             let cover = ChapterImage(url: coverUrl)
 
             if URL(string: coverUrl)?.scheme == "mankai-download" {
@@ -107,13 +120,12 @@ struct MangaCoverView: View {
 
             try Task.checkCancellation()
 
-            let thumbnail = Self.downsampledThumbnail(data: data)
-            image = thumbnail
+            if let thumbnail = Self.downsampledThumbnail(data: data) {
+                loadedCover = (coverRequest, thumbnail)
+            }
         } catch is CancellationError { return } catch {
             // Keep the existing failed-image state when neither source can load the cover.
         }
-
-        isLoading = false
     }
 
     private static func downsampledThumbnail(data: Data) -> UIImage? {
