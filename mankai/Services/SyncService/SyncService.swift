@@ -271,6 +271,8 @@ import GRDB
 
         let mutations = try await appDb.write { db in
             var current = plugins.filter(\.isValid)
+            current += try CollectionModel.fetchAll(db).map { SyncMutation(collection: $0) }
+                .filter(\.isValid)
             current += try SavedMangaModel.filter(Column("shouldSync") == true).fetchAll(db)
                 .compactMap { SyncMutation(savedManga: $0) }.filter(\.isValid)
             current += try ProgressModel.filter(Column("shouldSync") == true).fetchAll(db)
@@ -359,13 +361,18 @@ import GRDB
         }
 
         // Acknowledged operations leave the queue, so also check the current row's timestamp.
-        switch mutation.entry { case .savedManga(let key, _):
-            if let current = try SavedMangaModel.fetchOne(
-                db, key: ["mangaId": key.mangaId, "pluginId": key.pluginId])
-            {
+        switch mutation.entry { case .collection(let key, _):
+            if let current = try CollectionModel.fetchOne(db, key: ["id": key.id]) {
                 mutation.datetime = max(
                     mutation.datetime, SyncMutation.milliseconds(current.datetime) + 1)
             }
+            case .savedManga(let key, _):
+                if let current = try SavedMangaModel.fetchOne(
+                    db, key: ["mangaId": key.mangaId, "pluginId": key.pluginId])
+                {
+                    mutation.datetime = max(
+                        mutation.datetime, SyncMutation.milliseconds(current.datetime) + 1)
+                }
             case .progress(let key?, _):
                 if let current = try ProgressModel.fetchOne(
                     db, key: ["mangaId": key.mangaId, "pluginId": key.pluginId])
@@ -385,6 +392,26 @@ import GRDB
         return mutation
     }
 
+    nonisolated static func enqueue(_ collection: CollectionModel, in db: Database) throws
+        -> CollectionModel
+    {
+        var collection = collection
+        let mutation = SyncMutation(collection: collection)
+
+        if let current = try CollectionModel.fetchOne(db, key: ["id": collection.id]),
+            current.name == collection.name, current.icon == collection.icon,
+            current.color == collection.color, current.isPrivate == collection.isPrivate,
+            current.datetime >= collection.datetime
+        {
+            Logger.syncService.debug("Skipping unchanged collection sync state")
+            collection.datetime = current.datetime
+            return collection
+        }
+
+        collection.datetime = try enqueue(mutation, in: db).date
+        return collection
+    }
+
     nonisolated static func enqueue(_ savedManga: SavedMangaModel, in db: Database) throws
         -> SavedMangaModel
     {
@@ -397,7 +424,7 @@ import GRDB
             db, key: ["mangaId": savedManga.mangaId, "pluginId": savedManga.pluginId]),
             current.updates == savedManga.updates,
             current.latestChapter == savedManga.latestChapter,
-            current.datetime >= savedManga.datetime
+            current.collectionId == savedManga.collectionId, current.datetime >= savedManga.datetime
         {
             Logger.syncService.debug("Skipping unchanged library sync state")
             savedManga.datetime = current.datetime

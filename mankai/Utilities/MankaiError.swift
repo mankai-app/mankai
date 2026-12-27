@@ -184,6 +184,8 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case historyFailedToUpdateHistoryRecord
     case libraryFailedToUpdateSavedManga
     case libraryFailedToDeleteSavedManga
+    case libraryFailedToUpdateCollection
+    case libraryFailedToDeleteCollection
 
     case pluginMangaNotFound
     case pluginDuplicateId
@@ -409,6 +411,10 @@ enum MankaiErrorCode: CaseIterable, Hashable {
             domain: .library, code: 1, messageKey: "failedToUpdateSavedManga"),
         .libraryFailedToDeleteSavedManga: .init(
             domain: .library, code: 2, messageKey: "failedToDeleteSavedManga"),
+        .libraryFailedToUpdateCollection: .init(
+            domain: .library, code: 3, messageKey: "databaseNotAvailable"),
+        .libraryFailedToDeleteCollection: .init(
+            domain: .library, code: 4, messageKey: "databaseNotAvailable"),
 
         .pluginMangaNotFound: .init(domain: .plugin, code: 1, messageKey: "mangaNotFound"),
         .pluginDuplicateId: .init(

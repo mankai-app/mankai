@@ -5,6 +5,7 @@
 //  Created by Travis XU on 20/6/2025.
 //
 
+import LocalAuthentication
 import SwiftUI
 
 private enum HomeMangaStatus: CaseIterable, Hashable {
@@ -21,8 +22,9 @@ private enum HomeMangaStatus: CaseIterable, Hashable {
     }
 }
 
-private enum HomeDataSource {
-    case collections
+private enum HomeDataSource: Hashable {
+    case defaultCollection
+    case collection(String)
     case downloads
 }
 
@@ -61,7 +63,11 @@ struct HomeTab: View {
     @State private var shownSourceIDs: Set<String> = []
     @State private var shownShareIDs: Set<String> = []
     @State private var selectedStatuses = Set(HomeMangaStatus.allCases)
-    @State private var dataSource: HomeDataSource = .collections
+    @State private var dataSource: HomeDataSource = .defaultCollection
+    @State private var collections: [CollectionModel] = []
+    @State private var unlockedCollectionId: String?
+    @State private var isAuthenticatingCollection = false
+    @State private var showingManageCollections = false
     @State private var showingDownloads = false
     @State private var filesDestinationAfterDownloadsDismiss: FilesTab.Destination?
 
@@ -87,12 +93,39 @@ struct HomeTab: View {
 
     private var isDownloadsMode: Bool { dataSource == .downloads }
 
+    private var selectedCollectionId: String? {
+        if case .collection(let id) = dataSource { return id }
+        return nil
+    }
+
+    private var selectedCollection: CollectionModel? {
+        guard let selectedCollectionId else { return nil }
+        return collections.first(where: { $0.id == selectedCollectionId })
+    }
+
+    private var isSelectedCollectionLocked: Bool {
+        guard let collection = selectedCollection, collection.isPrivate == true else {
+            return false
+        }
+        return unlockedCollectionId != collection.id
+    }
+
+    private var dataSourceTitle: String {
+        switch dataSource { case .defaultCollection: return String(localized: "default")
+            case .downloads: return String(localized: "downloads")
+            case .collection(let id):
+                return collections.first(where: { $0.id == id })?.displayName
+                    ?? String(localized: "untitled")
+        }
+    }
+
     private var libraryEmptyState: MangasListView.EmptyState {
         guard library.orders.isEmpty else { return .noResults }
         return isDownloadsMode ? .noDownloadedManga : .noSavedManga
     }
 
     private var homeNavigationSubtitle: Text {
+        if isSelectedCollectionLocked { return Text("locked") }
         if syncService.isSyncing { return Text("syncing") }
 
         if let progress = updateService.progress {
@@ -122,26 +155,66 @@ struct HomeTab: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                MangasListView(
-                    mangas: library.mangas, plugins: library.plugins, keys: library.filteredOrders,
-                    progressEntries: library.progressEntries, libraryItems: library.libraryItems,
-                    showsUnreadTag: true, allowUnsupportedDetailsNavigation: isDownloadsMode,
-                    isLoading: isDownloadsMode && library.orders.isEmpty && isLoadingDownloads,
-                    emptyState: libraryEmptyState, onRead: { readerRoute = $0 })
-            }
-            .scrollBounceBehavior(.always, axes: .vertical)
-            .refreshable {
-                if isDownloadsMode { await reloadDownloads() } else { await performUpdate() }
+            Group {
+                if isSelectedCollectionLocked {
+                    ContentUnavailableView {
+                        Label("collectionLocked", systemImage: "lock.fill")
+                    } description: {
+                        Text("collectionLockedDescription")
+                    } actions: {
+                        Button("unlock") { Task { await authenticateSelectedCollection() } }
+                            .adaptiveGlassButtonStyle(prominent: true)
+                            .disabled(isAuthenticatingCollection)
+                    }
+                } else {
+                    ScrollView {
+                        MangasListView(
+                            mangas: library.mangas, plugins: library.plugins,
+                            keys: library.filteredOrders, progressEntries: library.progressEntries,
+                            libraryItems: library.libraryItems, showsUnreadTag: true,
+                            allowUnsupportedDetailsNavigation: isDownloadsMode,
+                            isLoading: isDownloadsMode && library.orders.isEmpty
+                                && isLoadingDownloads, emptyState: libraryEmptyState,
+                            onRead: { readerRoute = $0 })
+                    }
+                    .scrollBounceBehavior(.always, axes: .vertical)
+                    .refreshable {
+                        if isDownloadsMode {
+                            await reloadDownloads()
+                        } else {
+                            await performUpdate()
+                        }
+                    }
+                }
             }
             .navigationTitle("home").navigationSubtitleIfAvailable(homeNavigationSubtitle)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Picker("source", selection: $dataSource) {
-                        Text("collections").tag(HomeDataSource.collections)
-                        Text("downloads").tag(HomeDataSource.downloads)
+                    Menu {
+                        Section {
+                            dataSourceToggle(Text("default"), value: .defaultCollection)
+                            dataSourceToggle(Text("downloads"), value: .downloads)
+                        }
+
+                        Section("collections") {
+                            ForEach(collections) { collection in
+                                dataSourceToggle(
+                                    Text(verbatim: collection.displayName),
+                                    value: .collection(collection.id),
+                                    subtitle: collection.isPrivate == true ? Text("private") : nil,
+                                    systemImage: collection.resolvedIcon,
+                                    color: collection.resolvedColor)
+                            }
+
+                            Button {
+                                showingManageCollections = true
+                            } label: {
+                                Label("manage", systemImage: "folder.fill.badge.gearshape")
+                            }
+                        }
+                    } label: {
+                        Text(dataSourceTitle)
                     }
-                    .pickerStyle(.menu)
                 }
 
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -150,7 +223,7 @@ struct HomeTab: View {
                     }
 
                     FilterButton(hasActiveFilters: hasActiveFilters, menu: filterMenuContent)
-                        .disabled(isDownloadsMode)
+                        .disabled(isDownloadsMode || isSelectedCollectionLocked)
                 }
             }
             .searchable(
@@ -161,13 +234,14 @@ struct HomeTab: View {
             )
             .onChange(of: searchText) { filterManga() }
             .onChange(of: dataSource) {
-                Task { if isDownloadsMode { await reloadDownloads() } else { updateLibrary() } }
+                unlockedCollectionId = nil
+                Task { await loadCurrentDataSource() }
             }
             .onAppear {
                 shownSourceIDs = sourceIDs
                 shownShareIDs = shareIDs
-
-                if isDownloadsMode { Task { await reloadDownloads() } } else { updateLibrary() }
+                loadCollections()
+                Task { await loadCurrentDataSource() }
             }
             .onReceive(pluginService.objectWillChange) {
                 shownSourceIDs = sourceIDs
@@ -177,9 +251,7 @@ struct HomeTab: View {
                 shownShareIDs = shareIDs
                 if !isDownloadsMode { updateLibrary() }
             }
-            .onReceive(CollectionService.shared.changes) { change in
-                if !isDownloadsMode { applyLibraryChange(change) }
-            }
+            .onReceive(CollectionService.shared.changes) { change in applyLibraryChange(change) }
             .onReceive(MangaSnapshotService.shared.changes) { change in
                 if !isDownloadsMode { applySnapshotChange(change) }
             }
@@ -188,6 +260,14 @@ struct HomeTab: View {
             .onReceive(
                 NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
             ) { _ in checkInternetAndPrompt() }
+            .onReceive(
+                NotificationCenter.default.publisher(
+                    for: UIApplication.didEnterBackgroundNotification)
+            ) { _ in
+                unlockedCollectionId = nil
+                if isSelectedCollectionLocked { library = HomeLibraryState() }
+            }
+            .sheet(isPresented: $showingManageCollections) { ManageCollectionsModal() }
             .sheet(
                 isPresented: $showingDownloads,
                 onDismiss: {
@@ -259,6 +339,50 @@ struct HomeTab: View {
         }
     }
 
+    private func badgeSymbolImage(_ systemName: String, color: Color) -> UIImage {
+        let size = CGSize(width: 28, height: 28)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return
+            renderer.image { _ in
+                UIColor(color).setFill()
+                UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 7).fill()
+
+                let config = UIImage.SymbolConfiguration(pointSize: 14, weight: .medium)
+                if let symbol = UIImage(systemName: systemName, withConfiguration: config)?
+                    .withTintColor(.white, renderingMode: .alwaysOriginal)
+                {
+                    let origin = CGPoint(
+                        x: (size.width - symbol.size.width) / 2,
+                        y: (size.height - symbol.size.height) / 2)
+                    symbol.draw(at: origin)
+                }
+            }
+            .withRenderingMode(.alwaysOriginal)
+    }
+
+    private func dataSourceToggle(
+        _ label: Text, value: HomeDataSource, subtitle: Text? = nil, systemImage: String? = nil,
+        color: Color? = nil
+    ) -> some View {
+        Toggle(
+            isOn: Binding(
+                get: { dataSource == value },
+                set: { isSelected in if isSelected { dataSource = value } })
+        ) {
+            if let systemImage, let color {
+                Label {
+                    label
+                } icon: {
+                    Image(uiImage: badgeSymbolImage(systemImage, color: color))
+                }
+            } else {
+                label
+            }
+
+            if let subtitle { subtitle }
+        }
+    }
+
     private func filterToggle<Value: Hashable>(
         _ label: Text, value: Value, selection: Binding<Set<Value>>
     ) -> some View {
@@ -277,10 +401,63 @@ struct HomeTab: View {
         .menuActionDismissBehavior(.disabled)
     }
 
+    private func authenticateSelectedCollection() async {
+        guard let collection = selectedCollection, collection.isPrivate == true,
+            unlockedCollectionId != collection.id, !isAuthenticatingCollection
+        else { return }
+
+        let targetId = collection.id
+        isAuthenticatingCollection = true
+        defer { isAuthenticatingCollection = false }
+
+        let context = LAContext()
+        var authError: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &authError) else {
+            return
+        }
+
+        let reason = String(localized: "unlockPrivateCollectionReason")
+        do {
+            let success = try await context.evaluatePolicy(
+                .deviceOwnerAuthentication, localizedReason: reason)
+            if success, selectedCollectionId == targetId {
+                unlockedCollectionId = targetId
+                updateLibrary()
+            }
+        } catch {
+            Logger.ui.debug(
+                "Private collection authentication failed or cancelled: \(error.localizedDescription)"
+            )
+        }
+    }
+
+    private func loadCurrentDataSource() async {
+        if isDownloadsMode {
+            await reloadDownloads()
+        } else if isSelectedCollectionLocked {
+            library = HomeLibraryState()
+            await authenticateSelectedCollection()
+        } else {
+            updateLibrary()
+        }
+    }
+
+    private func loadCollections() {
+        collections = CollectionService.shared.getAllCollections()
+        if case .collection(let id) = dataSource, !collections.contains(where: { $0.id == id }) {
+            dataSource = .defaultCollection
+        }
+    }
+
     private func updateLibrary() {
+        guard !isSelectedCollectionLocked else {
+            library = HomeLibraryState()
+            return
+        }
         var next = HomeLibraryState()
 
-        let libraryItems: [SavedMangaModel] = CollectionService.shared.getAll()
+        let libraryItems: [SavedMangaModel] = CollectionService.shared.getAll(
+            inCollection: selectedCollectionId)
         let snapshots = MangaSnapshotService.shared.cachedSnapshots(
             ids: libraryItems.map { .init(pluginId: $0.pluginId, mangaId: $0.mangaId) })
         for libraryItem in libraryItems {
@@ -304,11 +481,32 @@ struct HomeTab: View {
         library = next
     }
 
+    private func belongsToSelectedCollection(
+        _ item: SavedMangaModel, validCollectionIds: Set<String>
+    ) -> Bool {
+        let effectiveId = item.collectionId.flatMap { validCollectionIds.contains($0) ? $0 : nil }
+        return effectiveId == selectedCollectionId
+    }
+
     private func applyLibraryChange(_ change: CollectionService.Change) {
         switch change { case .upserted(let changedLibraryItems):
-            updateLibraryItems(changedLibraryItems)
+            guard !isDownloadsMode else { return }
+            let validCollectionIds = Set(collections.map(\.id))
+            var itemsToUpsert: [SavedMangaModel] = []
+            for item in changedLibraryItems {
+                if belongsToSelectedCollection(item, validCollectionIds: validCollectionIds) {
+                    itemsToUpsert.append(item)
+                } else {
+                    removeLibraryItem(mangaId: item.mangaId, pluginId: item.pluginId)
+                }
+            }
+            updateLibraryItems(itemsToUpsert)
             case .deleted(let mangaId, let pluginId):
+                guard !isDownloadsMode else { return }
                 removeLibraryItem(mangaId: mangaId, pluginId: pluginId)
+            case .collectionsUpserted, .collectionDeleted:
+                loadCollections()
+                if !isDownloadsMode { updateLibrary() }
         }
     }
 
@@ -359,12 +557,16 @@ struct HomeTab: View {
         var next = library
 
         switch change { case .upserted(let snapshots):
+            let validCollectionIds = Set(collections.map(\.id))
             for snapshot in snapshots {
                 let key = "\(snapshot.pluginId)+\(snapshot.manga.id)"
 
-                if next.libraryItems[key] == nil {
-                    next.libraryItems[key] = CollectionService.shared.get(
-                        mangaId: snapshot.manga.id, pluginId: snapshot.pluginId)
+                if next.libraryItems[key] == nil,
+                    let item = CollectionService.shared.get(
+                        mangaId: snapshot.manga.id, pluginId: snapshot.pluginId),
+                    belongsToSelectedCollection(item, validCollectionIds: validCollectionIds)
+                {
+                    next.libraryItems[key] = item
                 }
 
                 guard next.libraryItems[key] != nil else { continue }

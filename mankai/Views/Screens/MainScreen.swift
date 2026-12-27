@@ -21,6 +21,10 @@ private struct OpenSettingsDestinationKey: EnvironmentKey {
     static let defaultValue: @MainActor (SettingsTab.Destination) -> Void = { _ in }
 }
 
+private struct PresentSelectCollectionKey: EnvironmentKey {
+    static let defaultValue: @MainActor (SelectCollectionModal.Request) -> Void = { _ in }
+}
+
 private struct PresentWebLoginKey: EnvironmentKey {
     static let defaultValue: @MainActor (WebLoginPage.Request) -> Void = { _ in }
 }
@@ -50,6 +54,11 @@ extension EnvironmentValues {
         set { self[OpenSettingsDestinationKey.self] = newValue }
     }
 
+    var presentSelectCollection: @MainActor (SelectCollectionModal.Request) -> Void {
+        get { self[PresentSelectCollectionKey.self] }
+        set { self[PresentSelectCollectionKey.self] = newValue }
+    }
+
     var presentWebLogin: @MainActor (WebLoginPage.Request) -> Void {
         get { self[PresentWebLoginKey.self] }
         set { self[PresentWebLoginKey.self] = newValue }
@@ -69,6 +78,7 @@ struct MainScreen: View {
     @State private var syncSetupRequest: SyncSetupRequest?
     @State private var isApplyingSyncSetup = false
     @State private var settingsDestination: SettingsTab.Destination?
+    @State private var selectCollectionRequest: SelectCollectionModal.Request?
     @State private var webLogin: WebLoginPage.Request?
     @State private var lastCheckedPasteboardChangeCount: Int?
 
@@ -104,7 +114,9 @@ struct MainScreen: View {
         .environment(\.openMankaiLinks, handleMankaiURLs)
         .environment(\.setTabBarHidden, setTabBarHidden)
         .overlay(alignment: .bottom) { NotificationContainerView() }
-        .environment(\.openSettingsDestination, openSettingsDestination).webLoginSheet($webLogin)
+        .environment(\.openSettingsDestination, openSettingsDestination)
+        .environment(\.presentSelectCollection) { selectCollectionRequest = $0 }
+        .webLoginSheet($webLogin)
         .fileImporter(
             isPresented: $showingFileImporter, allowedContentTypes: supportedContentTypes,
             allowsMultipleSelection: true
@@ -114,6 +126,9 @@ struct MainScreen: View {
             }
         }
         .sheet(isPresented: $showingURLImporter) { ImportURLModal(onImported: openImports) }
+        .sheet(item: $selectCollectionRequest) { request in
+            SelectCollectionModal(mangaId: request.mangaId, pluginId: request.pluginId)
+        }
         .sheet(item: $sourceImportRequest) { request in AddSourcesModal(sources: request.sources) }
         .alert(
             syncSetupTitle,

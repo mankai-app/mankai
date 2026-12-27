@@ -130,3 +130,19 @@ extension Color {
         return String(format: "#%06X%02X", rgb, alpha)
     }
 }
+
+extension CollectionModel {
+    var displayName: String { name ?? String(localized: "untitled") }
+    var resolvedIcon: String { Self.resolveIcon(icon) }
+    var resolvedColor: Color { Self.resolveColor(color) }
+
+    static func resolveIcon(_ icon: String?) -> String {
+        if let icon, !icon.isEmpty { return icon }
+        return "folder.fill"
+    }
+
+    static func resolveColor(_ color: String?) -> Color {
+        if let color, let accent = AppAccentColor(rawValue: color) { return accent.color }
+        return .accentColor
+    }
+}

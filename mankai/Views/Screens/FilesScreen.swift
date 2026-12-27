@@ -21,8 +21,8 @@ struct FilesScreen: View {
         }
 
         var confirmationMessage: LocalizedStringKey? {
-            switch self { case .download: return nil case .delete: return "deleteFilesConfirmation"
-                case .bookmark: return "bookmarkFilesConfirmation"
+            switch self { case .download, .bookmark: return nil case .delete:
+                return "deleteFilesConfirmation"
                 case .removeBookmark: return "removeBookmarksConfirmation"
                 case .removeRecords: return "removeRecordsConfirmation"
             }
@@ -100,6 +100,11 @@ struct FilesScreen: View {
         var isEmpty: Bool { files.isEmpty && unavailableNames.isEmpty }
     }
 
+    private struct BookmarkRequest: Identifiable {
+        let id = UUID()
+        let items: [FileItem]
+    }
+
     private struct TopRightCornerTriangle: Shape {
         func path(in rect: CGRect) -> Path {
             var path = Path()
@@ -134,6 +139,7 @@ struct FilesScreen: View {
     @State private var activeFileAction: FileAction?
 
     @State private var downloadRequest: DownloadRequest?
+    @State private var bookmarkRequest: BookmarkRequest?
     @State private var openDownloadsAfterDismiss = false
     @State private var isDownloadsFolderPresented = false
 
@@ -189,6 +195,12 @@ struct FilesScreen: View {
                 DownloadFilesModal(
                     files: request.files, unavailableFileNames: request.unavailableNames
                 ) { openDownloadsAfterDismiss = true }
+            }
+            .sheet(item: $bookmarkRequest) { request in
+                SelectCollectionModal { collectionId in
+                    await performFileAction(
+                        .bookmark, for: request.items, collectionId: collectionId)
+                }
             }
             .navigationDestination(isPresented: $isDownloadsFolderPresented) {
                 FilesScreen(
@@ -441,14 +453,18 @@ struct FilesScreen: View {
 
     private func requestBatchAction(_ action: FileAction, for items: [FileItem]) {
         guard canPerform(action, on: items) else { return }
-        if action.confirmationMessage != nil {
+        if action == .bookmark {
+            bookmarkRequest = BookmarkRequest(items: items)
+        } else if action.confirmationMessage != nil {
             pendingBatchAction = PendingBatchAction(action: action, items: items)
         } else {
             Task { await performFileAction(action, for: items) }
         }
     }
 
-    @MainActor private func performFileAction(_ action: FileAction, for items: [FileItem]) async {
+    @MainActor private func performFileAction(
+        _ action: FileAction, for items: [FileItem], collectionId: String? = nil
+    ) async {
         guard canPerform(action, on: items) else { return }
         let deletableShare = share as? any FileDeletable
 
@@ -475,7 +491,7 @@ struct FilesScreen: View {
                         if let manga = item.manga,
                             collectionService.get(mangaId: manga.id, pluginId: share.id) == nil
                         {
-                            try await bookmark(manga)
+                            try await bookmark(manga, collectionId: collectionId)
                         }
                     case .removeBookmark:
                         if let manga = item.manga,
@@ -504,13 +520,14 @@ struct FilesScreen: View {
         }
     }
 
-    private func bookmark(_ manga: DetailedManga) async throws {
+    private func bookmark(_ manga: DetailedManga, collectionId: String?) async throws {
         let snapshot = MangaSnapshotService.shared.makeSnapshot(
             for: manga.toManga(), pluginId: share.id)
         try await MangaSnapshotService.shared.upsert(snapshot)
         let libraryItem = SavedMangaModel(
             mangaId: manga.id, pluginId: share.id, datetime: Date(), updates: false,
-            latestChapter: manga.latestChapter, shouldSync: share.supports(.sync))
+            latestChapter: manga.latestChapter, collectionId: collectionId,
+            shouldSync: share.supports(.sync))
         _ = try await collectionService.save(libraryItem: libraryItem)
     }
 

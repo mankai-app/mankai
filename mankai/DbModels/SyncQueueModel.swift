@@ -12,7 +12,7 @@ import GRDB
 struct SyncQueueModel {
     var type: SyncMutation.Kind
     var pluginId: String
-    var mangaId: String
+    var itemId: String
     var datetime: Int64
     var operationId: String
     var mutation: SyncMutation
@@ -20,7 +20,7 @@ struct SyncQueueModel {
     init(_ mutation: SyncMutation) {
         type = mutation.type
         pluginId = mutation.pluginId ?? ""
-        mangaId = mutation.mangaId ?? ""
+        itemId = mutation.itemId ?? ""
         datetime = mutation.datetime
         operationId = mutation.operationId ?? UUID().uuidString
         self.mutation = mutation
@@ -31,7 +31,7 @@ struct SyncQueueModel {
         filter(
             Column("type") == mutation.type.rawValue
                 && Column("pluginId") == (mutation.pluginId ?? "")
-                && Column("mangaId") == (mutation.mangaId ?? ""))
+                && Column("itemId") == (mutation.itemId ?? ""))
     }
 
     static var progressClear: QueryInterfaceRequest<Self> {
@@ -40,10 +40,10 @@ struct SyncQueueModel {
 
     static func createTable(_ db: Database) throws {
         try db.create(table: databaseTableName, ifNotExists: true) {
-            $0.primaryKey(["type", "pluginId", "mangaId"])
+            $0.primaryKey(["type", "pluginId", "itemId"])
             $0.column("type", .text).notNull()
             $0.column("pluginId", .text).notNull()
-            $0.column("mangaId", .text).notNull()
+            $0.column("itemId", .text).notNull()
             $0.column("datetime", .integer).notNull()
             $0.column("operationId", .text).notNull()
             $0.column("mutation", .text).notNull()
@@ -51,6 +51,6 @@ struct SyncQueueModel {
     }
 }
 
-extension SyncQueueModel: TableRecord { static let databaseTableName = "syncQueueV3" }
+extension SyncQueueModel: TableRecord { static let databaseTableName = "syncqueue" }
 
 extension SyncQueueModel: Codable, FetchableRecord, PersistableRecord {}

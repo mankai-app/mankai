@@ -289,6 +289,7 @@ struct MangaItemContextMenu: ViewModifier {
             case .deleted(let mangaId, let pluginId):
                 guard recordKey.matches(mangaId: mangaId, pluginId: pluginId) else { return }
                 updated.libraryItem = nil
+            case .collectionsUpserted, .collectionDeleted: return
         }
         loadedRecords = updated
     }
@@ -328,6 +329,8 @@ struct MangaItemContextMenu: ViewModifier {
                     mangaId: manga.id, pluginId: plugin.id, datetime: Date(), updates: false,
                     latestChapter: manga.latestChapter, shouldSync: plugin.supports(.sync))
                 _ = try await CollectionService.shared.save(libraryItem: newLibraryItem)
+                SelectCollectionModal.showBookmarkNotification(
+                    mangaId: manga.id, pluginId: plugin.id)
             }
             if loadedRecords?.key == recordKey { refreshRecords() }
         }

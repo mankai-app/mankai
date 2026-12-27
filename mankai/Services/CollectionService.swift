@@ -13,6 +13,8 @@ import GRDB
     enum Change {
         case upserted([SavedMangaModel])
         case deleted(mangaId: String, pluginId: String)
+        case collectionsUpserted([CollectionModel])
+        case collectionDeleted(id: String)
     }
 
     static let shared = CollectionService()
@@ -60,6 +62,7 @@ import GRDB
         let updated = try await appDb.write { db in
             var updated: [SavedMangaModel] = []
             for var libraryItem in libraryItems {
+                if libraryItem.collectionId?.isEmpty == true { libraryItem.collectionId = nil }
                 if !queueSync {
                     guard let mutation = SyncMutation(savedManga: libraryItem),
                         try SyncService.shouldApply(mutation, in: db)
@@ -138,6 +141,152 @@ import GRDB
             Logger.collectionService.error("Failed to get library mangas", error: error)
             return []
         }
+    }
+
+    /// Returns saved manga in the given collection. Pass `nil` for the default collection,
+    /// which also includes items whose `collectionId` does not match any existing collection.
+    func getAll(inCollection collectionId: String?) -> [SavedMangaModel] {
+        do {
+            return try DbService.shared.appDb?
+                .read { db in
+                    var request = SavedMangaModel.order(Column("datetime").desc)
+                    if let collectionId, !collectionId.isEmpty {
+                        guard try CollectionModel.exists(db, key: ["id": collectionId]) else {
+                            return []
+                        }
+                        request = request.filter(Column("collectionId") == collectionId)
+                    } else {
+                        let existingIds = try String.fetchSet(
+                            db, CollectionModel.select(Column("id")))
+                        request = request.filter(
+                            Column("collectionId") == nil
+                                || !existingIds.contains(Column("collectionId")))
+                    }
+                    return try request.fetchAll(db)
+                } ?? []
+        } catch {
+            Logger.collectionService.error(
+                "Failed to get library mangas for collection", error: error)
+            return []
+        }
+    }
+
+    /// Moves a saved manga to a collection, or back to the default collection when `collectionId` is `nil`.
+    func setCollection(collectionId: String?, forMangaId mangaId: String, pluginId: String)
+        async throws -> Bool
+    {
+        guard var libraryItem = get(mangaId: mangaId, pluginId: pluginId) else { return false }
+        let normalizedId = collectionId?.isEmpty == false ? collectionId : nil
+        guard libraryItem.collectionId != normalizedId else { return false }
+        libraryItem.collectionId = normalizedId
+        libraryItem.datetime = Date()
+        return try await save(libraryItem: libraryItem)
+    }
+
+    // MARK: - Collections
+
+    func getAllCollections() -> [CollectionModel] {
+        do {
+            return try DbService.shared.appDb?
+                .read { db in try CollectionModel.order(Column("datetime").desc).fetchAll(db) }
+                ?? []
+        } catch {
+            Logger.collectionService.error("Failed to get collections", error: error)
+            return []
+        }
+    }
+
+    /// Creates or updates a collection and queues it for sync in the same transaction.
+    func save(collection: CollectionModel) async throws -> Bool {
+        try await batchUpdateCollections([collection], queueSync: true)
+    }
+
+    /// Updates local collections only when newer, without queueing sync.
+    func batchUpdateCollectionsLocal(_ collections: [CollectionModel]) async throws -> Bool {
+        try await batchUpdateCollections(collections, queueSync: false)
+    }
+
+    private func batchUpdateCollections(_ collections: [CollectionModel], queueSync: Bool)
+        async throws -> Bool
+    {
+        guard let appDb = DbService.shared.appDb else {
+            throw MankaiErrorCode.libraryFailedToUpdateCollection.makeError()
+        }
+        let updated = try await appDb.write { db in
+            var updated: [CollectionModel] = []
+            for var collection in collections {
+                if !queueSync {
+                    let mutation = SyncMutation(collection: collection)
+                    guard try SyncService.shouldApply(mutation, in: db) else { continue }
+                    if let current = try CollectionModel.fetchOne(db, key: ["id": collection.id]),
+                        !mutation.wins(over: SyncMutation.milliseconds(current.datetime))
+                    {
+                        continue
+                    }
+                }
+                if queueSync { collection = try SyncService.enqueue(collection, in: db) }
+                try collection.upsert(db)
+                updated.append(collection)
+            }
+            return updated
+        }
+
+        if !updated.isEmpty { publish(.collectionsUpserted(updated)) }
+        if queueSync { SyncService.shared.scheduleSync() }
+        return !updated.isEmpty
+    }
+
+    /// Deletes a collection and moves all of its saved manga back to the default collection.
+    func removeCollection(id: String) async throws -> Bool {
+        guard let appDb = DbService.shared.appDb else {
+            throw MankaiErrorCode.libraryFailedToDeleteCollection.makeError()
+        }
+        let now = Date()
+        let mutation = SyncMutation(
+            entry: .collection(key: .init(id: id), payload: nil), action: .delete, date: now)
+        let (deleted, movedItems) = try await appDb.write { db -> (Bool, [SavedMangaModel]) in
+            if try CollectionModel.exists(db, key: ["id": id]) {
+                try SyncService.enqueue(mutation, in: db)
+            }
+            let deleted = try CollectionModel.deleteOne(db, key: ["id": id])
+
+            let items = try SavedMangaModel.filter(Column("collectionId") == id).fetchAll(db)
+            var moved: [SavedMangaModel] = []
+            for var item in items {
+                item.collectionId = nil
+                item.datetime = now
+                item = try SyncService.enqueue(item, in: db)
+                try item.upsert(db)
+                moved.append(item)
+            }
+            return (deleted, moved)
+        }
+
+        if !movedItems.isEmpty { publish(.upserted(movedItems)) }
+        if deleted { publish(.collectionDeleted(id: id)) }
+        if deleted || !movedItems.isEmpty { SyncService.shared.scheduleSync() }
+        return deleted
+    }
+
+    /// Deletes a local collection only, without queueing sync, after checking the sync timestamp.
+    func deleteCollectionLocal(id: String, datetime: Date) async throws -> Bool {
+        guard let appDb = DbService.shared.appDb else {
+            throw MankaiErrorCode.libraryFailedToDeleteCollection.makeError()
+        }
+        let mutation = SyncMutation(
+            entry: .collection(key: .init(id: id), payload: nil), action: .delete, date: datetime)
+        let deleted = try await appDb.write { db -> Bool in
+            guard try SyncService.shouldApply(mutation, in: db) else { return false }
+            if let current = try CollectionModel.fetchOne(db, key: ["id": id]),
+                !mutation.wins(over: SyncMutation.milliseconds(current.datetime))
+            {
+                return false
+            }
+            return try CollectionModel.deleteOne(db, key: ["id": id])
+        }
+
+        if deleted { publish(.collectionDeleted(id: id)) }
+        return deleted
     }
 
     private func publish(_ change: Change) {

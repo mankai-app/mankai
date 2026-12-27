@@ -143,6 +143,7 @@ class MutationSyncEngine: SyncEngine {
     }
 
     private func apply(_ changes: [SyncMutation]) async throws {
+        var collections: [CollectionModel] = []
         var libraryItems: [SavedMangaModel] = []
         var progressEntries: [ProgressModel] = []
 
@@ -151,7 +152,10 @@ class MutationSyncEngine: SyncEngine {
 
             // Commit preceding upserts before a delete or clear changes their rows.
             if change.action != .upsert {
-                try await applyUpdates(libraryItems: libraryItems, progressEntries: progressEntries)
+                try await applyUpdates(
+                    collections: collections, libraryItems: libraryItems,
+                    progressEntries: progressEntries)
+                collections.removeAll()
                 libraryItems.removeAll()
                 progressEntries.removeAll()
             }
@@ -176,6 +180,19 @@ class MutationSyncEngine: SyncEngine {
                             datetime: change.date)
                     }
 
+                case .collection(let key, let payload):
+                    if change.action == .delete {
+                        Logger.syncEngine.debug("Applying collection deletion")
+                        _ = try await CollectionService.shared.deleteCollectionLocal(
+                            id: key.id, datetime: change.date)
+                    } else if let payload {
+                        collections.append(
+                            CollectionModel(
+                                id: key.id, name: payload.name, icon: payload.icon,
+                                color: payload.color, isPrivate: payload.isPrivate,
+                                datetime: change.date))
+                    }
+
                 case .savedManga(let key, let payload):
                     if change.action == .delete {
                         Logger.syncEngine.debug("Applying library deletion")
@@ -189,7 +206,8 @@ class MutationSyncEngine: SyncEngine {
                                 latestChapter: Chapter(
                                     id: payload.latestChapter.id,
                                     title: payload.latestChapter.title,
-                                    locked: payload.latestChapter.locked)))
+                                    locked: payload.latestChapter.locked),
+                                collectionId: payload.collectionId))
                     }
 
                 case .progress(let key, let payload):
@@ -212,12 +230,22 @@ class MutationSyncEngine: SyncEngine {
             }
         }
 
-        try await applyUpdates(libraryItems: libraryItems, progressEntries: progressEntries)
+        try await applyUpdates(
+            collections: collections, libraryItems: libraryItems, progressEntries: progressEntries)
     }
 
-    private func applyUpdates(libraryItems: [SavedMangaModel], progressEntries: [ProgressModel])
-        async throws
-    {
+    private func applyUpdates(
+        collections: [CollectionModel], libraryItems: [SavedMangaModel],
+        progressEntries: [ProgressModel]
+    ) async throws {
+        if !collections.isEmpty {
+            try Task.checkCancellation()
+            Logger.syncEngine.debug("Applying collection update batch: \(collections.count) items")
+            let updated = try await CollectionService.shared.batchUpdateCollectionsLocal(
+                collections)
+            Logger.syncEngine.debug("Collection update batch finished (changed: \(updated))")
+        }
+
         if !libraryItems.isEmpty {
             try Task.checkCancellation()
             Logger.syncEngine.debug("Applying library update batch: \(libraryItems.count) items")
@@ -225,6 +253,7 @@ class MutationSyncEngine: SyncEngine {
                 libraryItems: libraryItems)
             Logger.syncEngine.debug("Library update batch finished (changed: \(updated))")
         }
+
         if !progressEntries.isEmpty {
             try Task.checkCancellation()
             Logger.syncEngine.debug(

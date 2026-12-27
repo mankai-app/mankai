@@ -269,6 +269,8 @@ struct MangaDetailsScreen: View {
                     }
 
                     let _ = try await CollectionService.shared.save(libraryItem: newLibraryItem)
+                    SelectCollectionModal.showBookmarkNotification(
+                        mangaId: manga.id, pluginId: plugin.id)
                 }
             } catch { Logger.ui.error("Failed to delete or create library item") }
         }

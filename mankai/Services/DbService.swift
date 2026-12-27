@@ -38,6 +38,7 @@ import GRDB
 
             try dbPool.write { db in
                 try MangaModel.createTable(db)
+                try CollectionModel.createTable(db)
                 try SavedMangaModel.createTable(db)
                 try ProgressModel.createTable(db)
                 try SyncQueueModel.createTable(db)

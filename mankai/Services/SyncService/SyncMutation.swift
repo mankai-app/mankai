@@ -9,10 +9,12 @@ import Foundation
 import ReerCodable
 
 @Codable struct SyncMutation: Equatable {
-    enum Kind: String, Codable { case plugin, browsableplugin, savedManga, progress }
+    enum Kind: String, Codable { case plugin, browsableplugin, collection, savedManga, progress }
     enum Action: String, Codable { case upsert, delete, clear }
 
     struct PluginKey: Codable, Equatable { var pluginId: String }
+
+    struct CollectionKey: Codable, Equatable { var id: String }
 
     struct MangaKey: Codable, Hashable {
         var pluginId: String
@@ -29,6 +31,13 @@ import ReerCodable
         var type: String
     }
 
+    struct CollectionPayload: Codable, Equatable {
+        var name: String?
+        var icon: String?
+        var color: String?
+        var isPrivate: Bool?
+    }
+
     struct SavedMangaPayload: Codable, Equatable {
         struct LatestChapter: Codable, Equatable {
             var id: String
@@ -38,6 +47,7 @@ import ReerCodable
 
         var updates: Bool
         var latestChapter: LatestChapter
+        var collectionId: String?
     }
 
     @Codable struct ProgressPayload: Equatable {
@@ -54,6 +64,9 @@ import ReerCodable
 
         @CodingCase(match: .string("browsableplugin", at: "type")) case browsableplugin(
             key: PluginKey, payload: BrowsablePluginPayload?)
+
+        @CodingCase(match: .string("collection", at: "type")) case collection(
+            key: CollectionKey, payload: CollectionPayload?)
 
         @CodingCase(match: .string("savedManga", at: "type")) case savedManga(
             key: MangaKey, payload: SavedMangaPayload?)
@@ -79,6 +92,10 @@ import ReerCodable
                     try encoder.set("browsableplugin", forKey: "type")
                     try encoder.set(key, forKey: "key")
                     try encoder.set(payload, forKey: "payload")
+                case .collection(let key, let payload):
+                    try encoder.set("collection", forKey: "type")
+                    try encoder.set(key, forKey: "key")
+                    try encoder.set(payload, forKey: "payload")
                 case .savedManga(let key, let payload):
                     try encoder.set("savedManga", forKey: "type")
                     try encoder.set(key, forKey: "key")
@@ -97,6 +114,15 @@ import ReerCodable
         datetime = Self.milliseconds(date)
     }
 
+    init(collection: CollectionModel) {
+        self.init(
+            entry: .collection(
+                key: .init(id: collection.id),
+                payload: .init(
+                    name: collection.name, icon: collection.icon, color: collection.color,
+                    isPrivate: collection.isPrivate)), date: collection.datetime)
+    }
+
     init?(savedManga: SavedMangaModel) {
         guard let chapter = savedManga.latestChapter else { return nil }
         self.init(
@@ -105,8 +131,8 @@ import ReerCodable
                 payload: .init(
                     updates: savedManga.updates,
                     latestChapter: .init(
-                        id: chapter.id, title: chapter.title, locked: chapter.locked))),
-            date: savedManga.datetime)
+                        id: chapter.id, title: chapter.title, locked: chapter.locked),
+                    collectionId: savedManga.collectionId)), date: savedManga.datetime)
     }
 
     @MainActor init?(plugin: Plugin, browsable: Bool = false) {
@@ -137,6 +163,7 @@ import ReerCodable
 
     var type: Kind {
         switch entry { case .plugin: return .plugin case .browsableplugin: return .browsableplugin
+            case .collection: return .collection
             case .savedManga: return .savedManga
             case .progress: return .progress
         }
@@ -144,14 +171,16 @@ import ReerCodable
 
     var pluginId: String? {
         switch entry { case .plugin(let key, _), .browsableplugin(let key, _): return key.pluginId
+            case .collection: return nil
             case .savedManga(let key, _): return key.pluginId
             case .progress(let key, _): return key?.pluginId
         }
     }
 
-    var mangaId: String? {
-        switch entry { case .plugin, .browsableplugin: return nil case .savedManga(let key, _):
-            return key.mangaId
+    var itemId: String? {
+        switch entry { case .plugin, .browsableplugin: return nil case .collection(let key, _):
+            return key.id
+            case .savedManga(let key, _): return key.mangaId
             case .progress(let key, _): return key?.mangaId
         }
     }
@@ -179,12 +208,22 @@ import ReerCodable
                 guard action == .upsert, let payload else { return false }
                 return payload.type.utf16.count <= 64 && payload.data.utf16.count <= 16384
 
+            case .collection(let key, let payload):
+                guard !key.id.isEmpty, key.id.utf16.count <= 512 else { return false }
+                if action == .delete { return payload == nil }
+                guard action == .upsert, let payload else { return false }
+                return (payload.name?.utf16.count ?? 0) <= 1024
+                    && (payload.icon?.utf16.count ?? 0) <= 16384
+                    && (payload.color?.utf16.count ?? 0) <= 64
+
             case .savedManga(let key, let payload):
                 guard !key.pluginId.isEmpty, !key.mangaId.isEmpty else { return false }
-                return action == .delete
-                    ? payload == nil
-                    : action == .upsert && payload?.latestChapter.id.isEmpty == false
-                        && (payload?.latestChapter.title?.utf16.count ?? 0) <= 1024
+                if action == .delete { return payload == nil }
+                guard action == .upsert, let payload else { return false }
+                let validCollectionId =
+                    payload.collectionId.map { !$0.isEmpty && $0.utf16.count <= 512 } ?? true
+                return !payload.latestChapter.id.isEmpty
+                    && (payload.latestChapter.title?.utf16.count ?? 0) <= 1024 && validCollectionId
 
             case .progress(let key, let payload):
                 if action == .clear { return key == nil && payload == nil }

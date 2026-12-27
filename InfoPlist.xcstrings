@@ -111,35 +111,6 @@
         }
       }
     },
-    "EPUB Publication" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EPUB Publication"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EPUB出版物"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EPUB 出版物"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EPUB 出版物"
-          }
-        }
-      }
-    },
     "Mankai Manga Archive" : {
       "localizations" : {
         "en" : {
@@ -169,7 +140,7 @@
       }
     },
     "NSCameraUsageDescription" : {
-      "extractionState" : "manual",
+      "comment" : "Privacy - Camera Usage Description",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -197,31 +168,31 @@
         }
       }
     },
-    "PDF Document" : {
-      "extractionState" : "manual",
+    "NSFaceIDUsageDescription" : {
+      "comment" : "Privacy - Face ID Usage Description",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PDF Document"
+            "value" : "Mankai uses Face ID to unlock private collections."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PDF書類"
+            "value" : "Mankaiは、非公開コレクションのロックを解除するためにFace IDを使用します。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PDF 文档"
+            "value" : "Mankai 使用面容 ID 来解锁私密收藏。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PDF 文件"
+            "value" : "Mankai 使用 Face ID 來解鎖私密收藏。"
           }
         }
       }
