@@ -60,10 +60,12 @@ extension PluginSignIn where Self: Plugin {
 
         let notificationID = NotificationService.shared.showWarning(
             String(format: String(localized: "sourceSignInRequiredFormat"), name ?? id),
-            onTap: { [weak self] environment, dismiss in
-                dismiss()
-                self?.presentSignIn(in: environment)
-            }, onManualDismiss: { [weak self] in self?.signInNotificationState = .suppressed },
+            actions: [
+                .init(label: String(localized: "signIn")) { [weak self] environment, dismiss in
+                    dismiss()
+                    self?.presentSignIn(in: environment)
+                }
+            ], onManualDismiss: { [weak self] in self?.signInNotificationState = .suppressed },
             onAutomaticDismiss: { [weak self] in self?.signInNotificationState = .idle })
         signInNotificationState = .visible(notificationID)
     }

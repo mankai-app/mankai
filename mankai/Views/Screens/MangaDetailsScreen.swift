@@ -359,7 +359,7 @@ struct MangaDetailsScreen: View {
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
+                        .adaptiveGlassButtonStyle(prominent: true).frame(maxWidth: .infinity)
                         .disabled(!hasReadableChapter)
 
                         Button(action: handleBookmarkAction) {
@@ -371,7 +371,8 @@ struct MangaDetailsScreen: View {
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.bordered).tint(libraryItem != nil ? nil : Color.accentColor)
+                        .adaptiveGlassButtonStyle()
+                        .tint(libraryItem != nil ? nil : Color.accentColor)
                         .frame(maxWidth: .infinity)
                     }
 

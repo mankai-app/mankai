@@ -17,12 +17,25 @@ enum NotificationType {
 
 struct AppNotification: Identifiable {
     typealias DismissAction = @MainActor () -> Void
-    typealias TapAction = @MainActor (EnvironmentValues, @escaping DismissAction) -> Void
+    typealias ActionHandler = @MainActor (EnvironmentValues, @escaping DismissAction) -> Void
+
+    struct Action: Identifiable {
+        let id = UUID()
+        let label: String
+        let role: ButtonRole?
+        let action: ActionHandler
+
+        init(label: String, role: ButtonRole? = nil, action: @escaping ActionHandler) {
+            self.label = label
+            self.role = role
+            self.action = action
+        }
+    }
 
     let id = UUID()
     let type: NotificationType
     let message: String
-    let onTap: TapAction?
+    let actions: [Action]
     let onManualDismiss: DismissAction?
     let onAutomaticDismiss: DismissAction?
 }
@@ -43,17 +56,17 @@ struct AppNotification: Identifiable {
     private init() {}
 
     /// Pass `nil` for `duration` to keep the notification visible until dismissed.
-    /// `onTap` receives the view's environment and a closure for programmatic dismissal.
+    /// Each action receives the view's environment and a closure for programmatic dismissal.
     /// Closing or swiping the notification calls `onManualDismiss`.
     /// Expiration and programmatic removal call `onAutomaticDismiss`.
     @discardableResult func show(
         type: NotificationType, message: String, duration: TimeInterval? = 5.0,
-        onTap: AppNotification.TapAction? = nil,
+        actions: [AppNotification.Action] = [],
         onManualDismiss: AppNotification.DismissAction? = nil,
         onAutomaticDismiss: AppNotification.DismissAction? = nil
     ) -> UUID {
         let notification = AppNotification(
-            type: type, message: message, onTap: onTap, onManualDismiss: onManualDismiss,
+            type: type, message: message, actions: actions, onManualDismiss: onManualDismiss,
             onAutomaticDismiss: onAutomaticDismiss)
         let id = notification.id
         notifications.append(notification)
@@ -69,42 +82,42 @@ struct AppNotification: Identifiable {
     }
 
     @discardableResult func showError(
-        _ message: String, duration: TimeInterval? = 5.0, onTap: AppNotification.TapAction? = nil,
+        _ message: String, duration: TimeInterval? = 5.0, actions: [AppNotification.Action] = [],
         onManualDismiss: AppNotification.DismissAction? = nil,
         onAutomaticDismiss: AppNotification.DismissAction? = nil
     ) -> UUID {
         show(
-            type: .error, message: message, duration: duration, onTap: onTap,
+            type: .error, message: message, duration: duration, actions: actions,
             onManualDismiss: onManualDismiss, onAutomaticDismiss: onAutomaticDismiss)
     }
 
     @discardableResult func showWarning(
-        _ message: String, duration: TimeInterval? = 5.0, onTap: AppNotification.TapAction? = nil,
+        _ message: String, duration: TimeInterval? = 5.0, actions: [AppNotification.Action] = [],
         onManualDismiss: AppNotification.DismissAction? = nil,
         onAutomaticDismiss: AppNotification.DismissAction? = nil
     ) -> UUID {
         show(
-            type: .warning, message: message, duration: duration, onTap: onTap,
+            type: .warning, message: message, duration: duration, actions: actions,
             onManualDismiss: onManualDismiss, onAutomaticDismiss: onAutomaticDismiss)
     }
 
     @discardableResult func showSuccess(
-        _ message: String, duration: TimeInterval? = 5.0, onTap: AppNotification.TapAction? = nil,
+        _ message: String, duration: TimeInterval? = 5.0, actions: [AppNotification.Action] = [],
         onManualDismiss: AppNotification.DismissAction? = nil,
         onAutomaticDismiss: AppNotification.DismissAction? = nil
     ) -> UUID {
         show(
-            type: .success, message: message, duration: duration, onTap: onTap,
+            type: .success, message: message, duration: duration, actions: actions,
             onManualDismiss: onManualDismiss, onAutomaticDismiss: onAutomaticDismiss)
     }
 
     @discardableResult func showInfo(
-        _ message: String, duration: TimeInterval? = 5.0, onTap: AppNotification.TapAction? = nil,
+        _ message: String, duration: TimeInterval? = 5.0, actions: [AppNotification.Action] = [],
         onManualDismiss: AppNotification.DismissAction? = nil,
         onAutomaticDismiss: AppNotification.DismissAction? = nil
     ) -> UUID {
         show(
-            type: .info, message: message, duration: duration, onTap: onTap,
+            type: .info, message: message, duration: duration, actions: actions,
             onManualDismiss: onManualDismiss, onAutomaticDismiss: onAutomaticDismiss)
     }
 

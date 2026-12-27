@@ -57,7 +57,7 @@ struct AddSourcesView: View {
                         Button(action: addSelectedPlugins) {
                             Text("add").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .adaptiveGlassButtonStyle(prominent: true)
                         .disabled(isLoading || isAdding || selectedSourceIds.isEmpty)
                     }
                 } else {

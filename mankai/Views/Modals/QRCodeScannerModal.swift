@@ -206,11 +206,7 @@ struct QRCodeScannerModal: View {
                     .disabled(isReadingPhoto || isPreparingCamera)
                 }
 
-                if #available(iOS 26.0, *) {
-                    buttons.buttonStyle(.glass)
-                } else {
-                    buttons.buttonStyle(.bordered)
-                }
+                buttons.adaptiveGlassButtonStyle()
             }
             .padding()
         }

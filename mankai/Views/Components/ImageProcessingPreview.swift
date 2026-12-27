@@ -141,7 +141,8 @@ private struct ImageComparison: View {
                             VStack(spacing: 8) {
                                 Text("imageProcessorPreviewUnavailable").font(.subheadline)
                                     .foregroundStyle(.white).multilineTextAlignment(.center)
-                                Button("retry", action: onRetry).buttonStyle(.bordered).tint(.white)
+                                Button("retry", action: onRetry).adaptiveGlassButtonStyle()
+                                    .tint(.white)
                             }
                             .padding()
                         }

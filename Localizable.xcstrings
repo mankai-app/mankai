@@ -18720,25 +18720,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign-in failed for %@. Tap to sign in again."
+            "value" : "Sign-in failed for %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ の認証に失敗しました。タップして再ログインしてください。"
+            "value" : "%@ の認証に失敗しました。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 身份验证失败。点按以重新登录。"
+            "value" : "%@ 身份验证失败。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 驗證失敗。點一下以重新登入。"
+            "value" : "%@ 驗證失敗。"
           }
         }
       }
@@ -18776,25 +18776,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verification required for %@. Tap to continue."
+            "value" : "Verification required for %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ では確認が必要です。タップして続行してください。"
+            "value" : "%@ では確認が必要です。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "访问 %@ 需要验证。轻点以继续。"
+            "value" : "访问 %@ 需要验证。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "存取 %@ 需要驗證。點一下以繼續。"
+            "value" : "存取 %@ 需要驗證。"
           }
         }
       }

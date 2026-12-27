@@ -19,6 +19,26 @@ struct AdaptiveGlassBackgroundModifier<BackgroundShape: Shape>: ViewModifier {
     }
 }
 
+struct AdaptiveGlassButtonStyleModifier: ViewModifier {
+    let prominent: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            if prominent {
+                content.buttonStyle(.glassProminent)
+            } else {
+                content.buttonStyle(.glass)
+            }
+        } else {
+            if prominent {
+                content.buttonStyle(.borderedProminent)
+            } else {
+                content.buttonStyle(.bordered)
+            }
+        }
+    }
+}
+
 struct ToolbarIcon: View {
     let systemName: String
     let legacySystemName: String
@@ -71,6 +91,10 @@ private struct NavigationSubtitleIfAvailableModifier: ViewModifier {
 extension View {
     func adaptiveGlassBackground<BackgroundShape: Shape>(in shape: BackgroundShape) -> some View {
         modifier(AdaptiveGlassBackgroundModifier(shape: shape))
+    }
+
+    func adaptiveGlassButtonStyle(prominent: Bool = false) -> some View {
+        modifier(AdaptiveGlassButtonStyleModifier(prominent: prominent))
     }
 
     func navigationSubtitleIfAvailable(_ subtitle: Text?) -> some View {

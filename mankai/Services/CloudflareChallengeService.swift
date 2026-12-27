@@ -148,12 +148,14 @@ import GRDB
         let notificationID = NotificationService.shared.showWarning(
             String(format: String(localized: "sourceVerificationRequiredFormat"), origin.host),
             duration: nil,
-            onTap: { [weak self] environment, _ in
-                guard let self, self.challengeStatuses[origin]?.status != .dismissed,
-                    let request = self.verificationRequest(for: origin)
-                else { return }
-                environment.presentWebLogin(request)
-            }, onManualDismiss: markDismissed, onAutomaticDismiss: markDismissed)
+            actions: [
+                .init(label: String(localized: "verify")) { [weak self] environment, _ in
+                    guard let self, self.challengeStatuses[origin]?.status != .dismissed,
+                        let request = self.verificationRequest(for: origin)
+                    else { return }
+                    environment.presentWebLogin(request)
+                }
+            ], onManualDismiss: markDismissed, onAutomaticDismiss: markDismissed)
         challengeStatuses[origin] = Challenge(
             id: origin, status: .pending, url: url, notificationID: notificationID)
     }

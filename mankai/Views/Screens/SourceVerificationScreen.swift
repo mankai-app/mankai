@@ -36,7 +36,7 @@ struct SourceVerificationScreen: View {
                                     presentWebLogin(request)
                                 }
                             }
-                            .buttonStyle(.bordered)
+                            .adaptiveGlassButtonStyle()
                         }
                     }
                 }

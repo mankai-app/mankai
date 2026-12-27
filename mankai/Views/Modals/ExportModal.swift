@@ -125,7 +125,7 @@ struct ExportModal: View {
                     onDownload()
                     dismiss()
                 }
-                .buttonStyle(.borderedProminent)
+                .adaptiveGlassButtonStyle(prominent: true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

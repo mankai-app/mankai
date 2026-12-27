@@ -328,7 +328,7 @@ struct FilesScreen: View {
                     Button("done", systemImage: "checkmark") {
                         withAnimation { editMode = .inactive }
                     }
-                    .labelStyle(.iconOnly).buttonStyle(.borderedProminent)
+                    .labelStyle(.iconOnly).adaptiveGlassButtonStyle(prominent: true)
                     .buttonBorderShape(.circle).disabled(isBusy)
                 } else {
                     Button("done") { withAnimation { editMode = .inactive } }.disabled(isBusy)
