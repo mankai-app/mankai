@@ -90,9 +90,7 @@ struct ImageProcessorSettingsScreen: View {
             }
         }
         .sheet(isPresented: $showingAdd) { AddImageProcessorModal() }
-        .confirmationDialog(
-            "remove", isPresented: $showingDeleteConfirmation, titleVisibility: .visible
-        ) {
+        .alert("remove", isPresented: $showingDeleteConfirmation) {
             Button("remove", role: .destructive) {
                 service.remove(ids: processorIdsToRemove)
                 processorIdsToRemove = []

@@ -185,9 +185,7 @@ struct UpdateChapterModal: View {
                 }
             }
         }
-        .confirmationDialog(
-            "delete", isPresented: $showingDeleteConfirmation, titleVisibility: .visible
-        ) {
+        .alert("delete", isPresented: $showingDeleteConfirmation) {
             Button("delete", role: .destructive) {
                 let idsToRemove = imageIdsToDelete
                 imageIdsToDelete = []

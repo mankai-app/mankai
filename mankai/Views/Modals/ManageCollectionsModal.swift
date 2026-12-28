@@ -34,11 +34,11 @@ struct ManageCollectionsModal: View {
                             } label: {
                                 CollectionLabel(collection: collection)
                             }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button("delete", role: .destructive) {
-                                    collectionToDelete = collection
-                                }
-                            }
+                        }
+                        .onDelete { offsets in
+                            guard let index = offsets.first, collections.indices.contains(index)
+                            else { return }
+                            collectionToDelete = collections[index]
                         }
 
                         NavigationLink {
@@ -62,11 +62,11 @@ struct ManageCollectionsModal: View {
                     case .upserted, .deleted: break
                 }
             }
-            .confirmationDialog(
+            .alert(
                 "deleteCollection",
                 isPresented: Binding(
                     get: { collectionToDelete != nil }, set: { if !$0 { collectionToDelete = nil } }
-                ), titleVisibility: .visible
+                )
             ) {
                 Button("delete", role: .destructive) {
                     guard let collection = collectionToDelete else { return }

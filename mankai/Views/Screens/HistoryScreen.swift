@@ -37,20 +37,21 @@ struct HistoryScreen: View {
                 List {
                     Section {
                         ForEach(progressEntries) { progress in
-                            HistoryItemView(progress: progress)
-                                .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) {
-                                        Task { await removeProgress(progress) }
-                                    } label: {
-                                        Label("delete", systemImage: "trash")
-                                    }
-                                    .disabled(isClearingHistory)
-                                }
+                            HistoryItemView(progress: progress).deleteDisabled(isClearingHistory)
                                 .onAppear {
                                     if progress.id == progressEntries.last?.id && !hasLoadedAll {
                                         loadMoreProgress()
                                     }
                                 }
+                        }
+                        .onDelete { offsets in
+                            guard !isClearingHistory else { return }
+                            let entries = offsets.compactMap { index in
+                                progressEntries.indices.contains(index)
+                                    ? progressEntries[index] : nil
+                            }
+
+                            Task { for entry in entries { await removeProgress(entry) } }
                         }
 
                         if isLoading { ProgressView().frame(maxWidth: .infinity) }

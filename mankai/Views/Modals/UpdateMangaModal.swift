@@ -345,9 +345,7 @@ struct UpdateMangaModal: View {
                     }
                 }
             }
-            .confirmationDialog(
-                "remove", isPresented: $showingRemoveAuthorsConfirmation, titleVisibility: .visible
-            ) {
+            .alert("remove", isPresented: $showingRemoveAuthorsConfirmation) {
                 Button("remove", role: .destructive) {
                     manga.authors.removeAll { authorsToRemove.contains($0) }
                     authorsToRemove = []
@@ -389,9 +387,7 @@ struct UpdateMangaModal: View {
                 }
                 .disabled(manga.genres.count >= Genre.allCases.count)
             }
-            .confirmationDialog(
-                "remove", isPresented: $showingRemoveGenresConfirmation, titleVisibility: .visible
-            ) {
+            .alert("remove", isPresented: $showingRemoveGenresConfirmation) {
                 Button("remove", role: .destructive) {
                     manga.genres.removeAll { genresToRemove.contains($0) }
                     genresToRemove = []
@@ -479,11 +475,7 @@ struct UpdateMangaModal: View {
         } message: {
             Text("enterChapterGroup")
         }
-        // FIXME: maybe offed
-        .confirmationDialog(
-            "removeChapterGroup", isPresented: $showingRemoveChapterGroupAlert,
-            titleVisibility: .visible
-        ) {
+        .alert("removeChapterGroup", isPresented: $showingRemoveChapterGroupAlert) {
             Button("remove", role: .destructive) { Task { await deleteChapterGroup() } }
 
             Button("cancel", role: .cancel) { chapterGroupIndexToRemove = nil }

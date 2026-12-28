@@ -71,9 +71,7 @@ struct SourceSettingsScreen: View {
         }
         .navigationTitle("sources").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showModal) { AddSourceModal() }
-        .confirmationDialog(
-            "removeSource", isPresented: $showingRemoveConfirmation, titleVisibility: .visible
-        ) {
+        .alert("removeSource", isPresented: $showingRemoveConfirmation) {
             Button("remove", role: .destructive) {
                 let ids = pluginIdsToRemove
                 pluginIdsToRemove = []

@@ -118,11 +118,11 @@ struct FilesTab: View {
             } message: {
                 if let removalError { Text(removalError) }
             }
-            .confirmationDialog(
+            .alert(
                 "removeShare",
                 isPresented: .init(
                     get: { sharePendingDeletion != nil },
-                    set: { if !$0 { sharePendingDeletion = nil } }), titleVisibility: .visible
+                    set: { if !$0 { sharePendingDeletion = nil } })
             ) {
                 Button("remove", role: .destructive) {
                     if let share = sharePendingDeletion {

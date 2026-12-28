@@ -56,9 +56,7 @@ struct ShareSettingsScreen: View {
         }
         .navigationTitle("shares").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showingAddShareModal) { AddShareModal() }
-        .confirmationDialog(
-            "removeShare", isPresented: $showingRemoveConfirmation, titleVisibility: .visible
-        ) {
+        .alert("removeShare", isPresented: $showingRemoveConfirmation) {
             Button("remove", role: .destructive) {
                 let ids = shareIdsToRemove
                 shareIdsToRemove = []

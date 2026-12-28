@@ -207,9 +207,7 @@ struct UpdateChaptersModal: View {
         } message: {
             Text(errorMessage)
         }
-        .confirmationDialog(
-            "delete", isPresented: $showingDeleteConfirmation, titleVisibility: .visible
-        ) {
+        .alert("delete", isPresented: $showingDeleteConfirmation) {
             Button("delete", role: .destructive) {
                 let idsToDelete = chapterIdsToDelete
                 chapterIdsToDelete = []

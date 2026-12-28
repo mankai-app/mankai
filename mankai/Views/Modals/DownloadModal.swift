@@ -56,9 +56,9 @@ struct DownloadModal: View {
                             }
                         }
                     }
-                    .confirmationDialog(
+                    .alert(
                         "deleteManga", isPresented: $showDeleteConfirmation,
-                        titleVisibility: .visible, presenting: mangaToDelete
+                        presenting: mangaToDelete
                     ) { manga in
                         Button("remove", role: .destructive) {
                             Task {
