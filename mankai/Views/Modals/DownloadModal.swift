@@ -76,7 +76,10 @@ struct DownloadModal: View {
             .navigationTitle("downloads").navigationBarTitleDisplayMode(.inline)
             .presentationDetents([.medium, .large]).presentationDragIndicator(.hidden)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("close") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("close") { dismiss() }
+                        .accessibilityIdentifier(AccessibilityID.Downloads.closeButton)
+                }
             }
             .task {
                 do { try await downloadService.start() } catch {
@@ -134,7 +137,7 @@ struct DownloadedMangaRow: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).accessibilityIdentifier(AccessibilityID.Downloads.savedManga(manga.id))
         .contextMenu {
             if manga.meta != nil, !downloadedChapterIds.isEmpty {
                 Button("export", systemImage: "square.and.arrow.up") { showingExportModal = true }

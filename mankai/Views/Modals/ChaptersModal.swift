@@ -82,6 +82,7 @@ struct ChaptersModal: View {
                                     }
                                 }
                                 .disabled(!isAvailable)
+                                .accessibilityIdentifier(AccessibilityID.Chapters.row(chapter.id))
                             }
                         }
                     } header: {
@@ -112,7 +113,10 @@ struct ChaptersModal: View {
                         }
                     }
 
-                    ToolbarItem(placement: .confirmationAction) { Button("close") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("close") { dismiss() }
+                            .accessibilityIdentifier(AccessibilityID.Chapters.closeButton)
+                    }
                 }
                 .navigationTitleWithSubtitle(
                     title: Text(LocalizedStringKey(chapterGroup?.title ?? "")),

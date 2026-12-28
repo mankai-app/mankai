@@ -82,16 +82,19 @@ struct FilesTab: View {
                             Button(action: onImportURL) {
                                 Label("downloadFromLink", systemImage: "link")
                             }
+                            .accessibilityIdentifier(AccessibilityID.Files.downloadFromLinkButton)
 
                             Button {
                                 showingWiFiUploadModal = true
                             } label: {
                                 Label("wifiUpload", systemImage: "wifi")
                             }
+                            .accessibilityIdentifier(AccessibilityID.Files.wifiUploadButton)
                         }
                     } label: {
                         Label("importFiles", systemImage: "square.and.arrow.down")
                     }
+                    .accessibilityIdentifier(AccessibilityID.Files.importMenu)
                 }
 
                 ToolbarItem(placement: .primaryAction) {
@@ -102,6 +105,7 @@ struct FilesTab: View {
                             ToolbarIcon(systemName: "plus", legacySystemName: "plus.circle")
                         }
                     }
+                    .accessibilityIdentifier(AccessibilityID.Files.addShareButton)
                 }
             }
             .navigationTitle("files")

@@ -128,7 +128,10 @@ struct AddImageProcessorModal: View {
             }
             .navigationTitle("addImageProcessor").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("cancel") { dismiss() }
+                        .accessibilityIdentifier(AccessibilityID.AddImageProcessor.cancelButton)
+                }
             }
             .alert(
                 "error",

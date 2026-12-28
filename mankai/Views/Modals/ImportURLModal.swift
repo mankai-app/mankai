@@ -25,11 +25,14 @@ struct ImportURLModal: View {
                     TextField("url", text: $urlText).keyboardType(.URL).textContentType(.URL)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .disabled(isDownloading)
+                        .accessibilityIdentifier(AccessibilityID.ImportURL.urlField)
 
                     Button(downloadTitle, action: startDownload)
                         .disabled(
                             isDownloading
-                                || urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                                || urlText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        )
+                        .accessibilityIdentifier(AccessibilityID.ImportURL.downloadButton)
                 } footer: {
                     let formats = AppDirBrowsablePlugin.shared.supportedExtensions
                         .map { $0.uppercased() }.joined(separator: ", ")

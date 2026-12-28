@@ -151,6 +151,10 @@ Performance benchmarks on **iPhone 15**:
 - macOS with Xcode 27.2 or later and the iOS SDK.
 - Bun for the asset minifiers. The first build downloads the tools through `bunx`.
 
+### UI Tests
+
+Automated screenshot UI tests live in `mankaiUITests`. See [docs/ui-tests.md](docs/ui-tests.md) for the required environment variables and `xcodebuild` command.
+
 ### Development Notes
 
 **Automatic Build Numbers**

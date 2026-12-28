@@ -89,6 +89,7 @@ struct SelectChaptersModal: View {
                         dismiss()
                     }
                     .disabled(totalSelectedCount == 0)
+                    .accessibilityIdentifier(AccessibilityID.SelectChapters.downloadButton)
                 }
             }
             .navigationTitleWithSubtitle(

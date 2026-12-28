@@ -86,6 +86,7 @@ struct ImageProcessorSettingsScreen: View {
                 } label: {
                     ToolbarIcon(systemName: "plus", legacySystemName: "plus.circle")
                 }
+                .accessibilityIdentifier(AccessibilityID.ImageProcessing.addButton)
             }
         }
         .sheet(isPresented: $showingAdd) { AddImageProcessorModal() }

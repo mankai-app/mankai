@@ -47,6 +47,7 @@ struct SourceSettingsScreen: View {
                     PluginListItemView(plugin: plugin)
                 }
                 .deleteDisabled(plugin is AppDirPlugin)
+                .accessibilityIdentifier(AccessibilityID.Sources.item(plugin.id))
             }
             .onDelete { offsets in
                 let plugins = sortedPlugins
@@ -65,6 +66,7 @@ struct SourceSettingsScreen: View {
                 Button(action: { showModal = true }) {
                     ToolbarIcon(systemName: "plus", legacySystemName: "plus.circle")
                 }
+                .accessibilityIdentifier(AccessibilityID.Sources.addButton)
             }
         }
         .navigationTitle("sources").navigationBarTitleDisplayMode(.inline)

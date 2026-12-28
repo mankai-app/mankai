@@ -363,6 +363,7 @@ struct MangaDetailsScreen: View {
                         }
                         .adaptiveGlassButtonStyle(prominent: true).frame(maxWidth: .infinity)
                         .disabled(!hasReadableChapter)
+                        .accessibilityIdentifier(AccessibilityID.MangaDetails.continueButton)
 
                         Button(action: handleBookmarkAction) {
                             HStack {
@@ -496,6 +497,8 @@ struct MangaDetailsScreen: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
+                        .accessibilityIdentifier(
+                            AccessibilityID.MangaDetails.chapterGroup(groupIndex))
                     }
                 } header: {
                     HStack {
@@ -538,7 +541,7 @@ struct MangaDetailsScreen: View {
                 Image(systemName: chapterIcon).foregroundColor(.secondary)
             }
         }
-        .disabled(!isAvailable)
+        .disabled(!isAvailable).accessibilityIdentifier(AccessibilityID.Chapters.row(chapter.id))
     }
 
     @ViewBuilder private var chaptersPane: some View {
@@ -769,6 +772,7 @@ struct MangaDetailsScreen: View {
                         }
                     }
                     .disabled(detailedManga == nil || isPreparingFileDownload)
+                    .accessibilityIdentifier(AccessibilityID.MangaDetails.downloadButton)
                 }
 
                 if plugin.supportsChapterDownloads, mangaData == nil || detailedManga != nil {
@@ -776,6 +780,7 @@ struct MangaDetailsScreen: View {
                         Label("export", systemImage: "square.and.arrow.up")
                     }
                     .disabled(mangaData == nil)
+                    .accessibilityIdentifier(AccessibilityID.MangaDetails.exportButton)
                 }
 
                 if let mangaShareURL {
@@ -809,6 +814,7 @@ struct MangaDetailsScreen: View {
                 } icon: {
                     ToolbarIcon(systemName: "ellipsis", legacySystemName: "ellipsis.circle")
                 }
+                .accessibilityIdentifier(AccessibilityID.MangaDetails.actionsMenu)
             }
         }
         .navigationTitleWithSubtitle(

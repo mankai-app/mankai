@@ -43,6 +43,7 @@ struct MangasRowListView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .accessibilityIdentifier(AccessibilityID.Browse.sourceHeader(plugin.id))
 
             if let errorMessage {
                 let title: LocalizedStringKey =

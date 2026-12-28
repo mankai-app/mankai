@@ -44,7 +44,10 @@ struct AddSourceModal: View {
             }
             .navigationBarTitleDisplayMode(.inline).navigationTitle("addSource")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("cancel") { dismiss() }
+                        .accessibilityIdentifier(AccessibilityID.AddSource.cancelButton)
+                }
             }
         }
         .webLoginSheet($webLogin)

@@ -108,6 +108,8 @@ struct ChapterSelector<ChapterRow: View>: View {
             .onTapGesture {
                 withAnimation { expandedGroupIndex = expandedGroupIndex == index ? nil : index }
             }
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier(AccessibilityID.ChapterSelector.group(index))
         }
         .padding(.trailing, 4)
     }
@@ -133,5 +135,6 @@ struct ChapterSelector<ChapterRow: View>: View {
             }
         }
         .disabled(!isSelectable(chapter))
+        .accessibilityIdentifier(AccessibilityID.ChapterSelector.chapter(chapter.id))
     }
 }

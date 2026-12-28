@@ -96,17 +96,30 @@ struct MainScreen: View {
         TabView(selection: $selectedTab) {
             Group {
                 HomeTab(mangaDetailsRoute: $mangaDetailsRoute).tag(Tab.home)
-                    .tabItem { Label("home", systemImage: "house") }
+                    .tabItem {
+                        Label("home", systemImage: "house")
+                            .accessibilityIdentifier(AccessibilityID.Tab.home)
+                    }
                 BrowseTab().tag(Tab.browse)
-                    .tabItem { Label("browse", systemImage: "books.vertical.fill") }
+                    .tabItem {
+                        Label("browse", systemImage: "books.vertical.fill")
+                            .accessibilityIdentifier(AccessibilityID.Tab.browse)
+                    }
                 FilesTab(
                     requestedDestination: $filesDestination,
                     onImport: { showingFileImporter = true },
                     onImportURL: { showingURLImporter = true }, onWiFiImported: openImports
                 )
-                .tag(Tab.files).tabItem { Label("files", systemImage: "folder.fill") }
+                .tag(Tab.files)
+                .tabItem {
+                    Label("files", systemImage: "folder.fill")
+                        .accessibilityIdentifier(AccessibilityID.Tab.files)
+                }
                 SettingsTab(requestedDestination: $settingsDestination).tag(Tab.settings)
-                    .tabItem { Label("settings", systemImage: "gearshape") }
+                    .tabItem {
+                        Label("settings", systemImage: "gearshape")
+                            .accessibilityIdentifier(AccessibilityID.Tab.settings)
+                    }
             }
             .toolbar(tabBarHideRequests.isEmpty ? .automatic : .hidden, for: .tabBar)
         }

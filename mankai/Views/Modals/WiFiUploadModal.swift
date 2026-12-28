@@ -27,6 +27,7 @@ import UIKit
             Form {
                 Section {
                     LabeledContent("status") { StatusDot(color: status.color, label: status.label) }
+                        .accessibilityIdentifier(AccessibilityID.WiFiUpload.status)
                     if server.state == .running, let uploadAddress = server.uploadAddress {
                         LabeledContent("serverUrl") {
                             Text(verbatim: uploadAddress).monospaced().textSelection(.enabled)
@@ -64,7 +65,10 @@ import UIKit
             }
             .navigationTitle("wifiUpload").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("close") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("close") { dismiss() }
+                        .accessibilityIdentifier(AccessibilityID.WiFiUpload.closeButton)
+                }
             }
         }
         .alert(

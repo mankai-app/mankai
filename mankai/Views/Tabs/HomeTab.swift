@@ -211,16 +211,19 @@ struct HomeTab: View {
                             } label: {
                                 Label("manage", systemImage: "folder.fill.badge.gearshape")
                             }
+                            .accessibilityIdentifier(AccessibilityID.Home.manageCollections)
                         }
                     } label: {
                         Text(dataSourceTitle)
                     }
+                    .accessibilityIdentifier(AccessibilityID.Home.dataSourceMenu)
                 }
 
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button(action: { showingDownloads = true }) {
                         ToolbarIcon(systemName: "arrow.down", legacySystemName: "arrow.down.circle")
                     }
+                    .accessibilityIdentifier(AccessibilityID.Home.downloadsButton)
 
                     FilterButton(hasActiveFilters: hasActiveFilters, menu: filterMenuContent)
                         .disabled(isDownloadsMode || isSelectedCollectionLocked)

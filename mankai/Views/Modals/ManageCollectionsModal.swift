@@ -51,7 +51,10 @@ struct ManageCollectionsModal: View {
             }
             .navigationTitle("collections").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("done") { dismiss() }
+                        .accessibilityIdentifier(AccessibilityID.Collections.doneButton)
+                }
             }
             .onAppear { loadCollections() }
             .onReceive(CollectionService.shared.changes) { change in

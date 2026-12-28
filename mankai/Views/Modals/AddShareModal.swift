@@ -56,6 +56,7 @@ struct AddShareModal: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("cancel") { dismiss() }.disabled(isProcessing)
+                        .accessibilityIdentifier(AccessibilityID.AddShare.cancelButton)
                 }
             }
         }

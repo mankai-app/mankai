@@ -114,6 +114,7 @@ struct SourceInfoScreen: View {
                             Text("syncMangaDescription").font(.caption).foregroundStyle(.secondary)
                         }
                     }
+                    .accessibilityIdentifier(AccessibilityID.SourceInfo.syncManga)
                 }
 
                 if plugin is AppDirPlugin {

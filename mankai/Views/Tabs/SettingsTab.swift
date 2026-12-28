@@ -52,6 +52,7 @@ struct SettingsTab: View {
                         )
                         .labelStyle(ColorfulIconLabelStyle(color: .purple))
                     }
+                    .accessibilityIdentifier(AccessibilityID.Settings.imageProcessing)
                 }
 
                 Section("libraryAndData") {
@@ -59,6 +60,7 @@ struct SettingsTab: View {
                         Label("sources", systemImage: "square.stack.3d.up.fill")
                             .labelStyle(ColorfulIconLabelStyle(color: .red))
                     }
+                    .accessibilityIdentifier(AccessibilityID.Settings.sources)
 
                     NavigationLink(destination: ShareSettingsScreen()) {
                         Label("shares", systemImage: "folder.fill")
@@ -69,6 +71,7 @@ struct SettingsTab: View {
                         Label("sync", systemImage: "arrow.triangle.2.circlepath")
                             .labelStyle(ColorfulIconLabelStyle(color: .blue))
                     }
+                    .accessibilityIdentifier(AccessibilityID.Settings.sync)
                 }
 
                 Section {
@@ -76,11 +79,13 @@ struct SettingsTab: View {
                         Label("history", systemImage: "clock.arrow.circlepath")
                             .labelStyle(ColorfulIconLabelStyle(color: .indigo))
                     }
+                    .accessibilityIdentifier(AccessibilityID.Settings.history)
 
                     Toggle(isOn: $incognitoMode) {
                         Label("incognitoMode", systemImage: "eye.slash.fill")
                             .labelStyle(ColorfulIconLabelStyle(color: .teal))
                     }
+                    .accessibilityIdentifier(AccessibilityID.Settings.incognitoMode)
                 } header: {
                     Text("activity")
                 } footer: {

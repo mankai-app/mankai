@@ -61,6 +61,8 @@ struct MangaItemView: View {
                 itemContent
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier(
+                AccessibilityID.Manga.item(pluginId: plugin.id, mangaId: sourceManga.id))
         } else {
             itemContent
         }

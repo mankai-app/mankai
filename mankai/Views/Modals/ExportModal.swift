@@ -76,10 +76,14 @@ struct ExportModal: View {
                 if !isExporting {
                     ToolbarItem(
                         placement: exportURLs.isEmpty ? .cancellationAction : .confirmationAction
-                    ) { Button("close") { dismiss() } }
+                    ) {
+                        Button("close") { dismiss() }
+                            .accessibilityIdentifier(AccessibilityID.Export.closeButton)
+                    }
                     if exportURLs.isEmpty, !availableGroups.isEmpty {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("export") { startExport() }.disabled(selectedCount == 0)
+                                .accessibilityIdentifier(AccessibilityID.Export.exportButton)
                         }
                     }
                 }
@@ -149,6 +153,7 @@ struct ExportModal: View {
                 Picker("exportFormat", selection: $selectedExporter) {
                     ForEach(Exporter.allCases) { exporter in Text(exporter.name).tag(exporter) }
                 }
+                .accessibilityIdentifier(AccessibilityID.Export.formatPicker)
             } footer: {
                 switch selectedExporter { case .mma: Text("exportMmaSingleFile") case .pdf:
                     Text("exportPdfOneFilePerChapter")

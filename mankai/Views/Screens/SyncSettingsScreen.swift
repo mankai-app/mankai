@@ -29,6 +29,7 @@ struct SyncSettingsScreen: View {
                         Text(engine.name).tag(engine as SyncEngine?)
                     }
                 }
+                .accessibilityIdentifier(AccessibilityID.Sync.enginePicker)
             }
 
             if let engine = syncService.engine {
@@ -59,6 +60,7 @@ struct SyncSettingsScreen: View {
                         }
                     }
                     .disabled(isBusy || !engine.active)
+                    .accessibilityIdentifier(AccessibilityID.Sync.syncNowButton)
                 }
             }
 
@@ -145,6 +147,7 @@ struct HttpEngineConfigView: View {
                 } else {
                     TextField("serverUrl", text: $serverUrl).textContentType(.URL)
                         .keyboardType(.URL).autocapitalization(.none)
+                        .accessibilityIdentifier(AccessibilityID.Sync.serverUrlField)
 
                     Button {
                         let trimmedServerUrl = serverUrl.trimmingCharacters(
@@ -184,6 +187,7 @@ struct HttpEngineConfigView: View {
                         Text("saveConfigs")
                     }
                     .disabled(serverUrl.isEmpty)
+                    .accessibilityIdentifier(AccessibilityID.Sync.saveConfigsButton)
                 }
             }
 

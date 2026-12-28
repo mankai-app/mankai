@@ -708,7 +708,7 @@ struct ReaderScreen: View {
         } label: {
             Label("settings", systemImage: "gearshape")
         }
-        .menuOrder(.fixed)
+        .menuOrder(.fixed).accessibilityIdentifier(AccessibilityID.Reader.settingsMenu)
     }
 
     @ViewBuilder private var renderer: some View {
@@ -776,6 +776,7 @@ struct ReaderScreen: View {
             )
             .monospacedDigit().padding(.horizontal, 12).padding(.vertical, 6)
             .adaptiveGlassBackground(in: Capsule()).allowsHitTesting(false)
+            .accessibilityIdentifier(AccessibilityID.Reader.pageIndicator)
 
             if incognitoMode {
                 Button {
