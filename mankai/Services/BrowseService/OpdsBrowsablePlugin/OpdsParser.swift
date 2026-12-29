@@ -17,6 +17,14 @@ struct OpdsNavigationEntry: Sendable {
     let id: String?
     let title: String?
     let url: URL
+    let modificationDate: Date?
+
+    init(id: String?, title: String?, url: URL, modificationDate: Date? = nil) {
+        self.id = id
+        self.title = title
+        self.url = url
+        self.modificationDate = modificationDate
+    }
 }
 
 enum OpdsMediaType: Codable, Sendable {
@@ -32,6 +40,24 @@ struct OpdsBookEntry: Codable, Sendable {
     let genres: [String]
     let coverURL: URL?
     let mediaType: OpdsMediaType
+    let fileSize: Int64?
+    let modificationDate: Date?
+
+    init(
+        id: String, title: String?, authors: [String], description: String?, genres: [String],
+        coverURL: URL?, mediaType: OpdsMediaType, fileSize: Int64? = nil,
+        modificationDate: Date? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.authors = authors
+        self.description = description
+        self.genres = genres
+        self.coverURL = coverURL
+        self.mediaType = mediaType
+        self.fileSize = fileSize
+        self.modificationDate = modificationDate
+    }
 }
 
 struct OpdsFeed: Sendable {
@@ -91,6 +117,9 @@ enum OpdsParser {
             let titleValue = children.first(where: { localName($0.name) == "title" })?.recursiveText
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             let title = titleValue?.isEmpty == false ? titleValue : nil
+            let updatedValue = children.first(where: { localName($0.name) == "updated" })?
+                .recursiveText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let modificationDate = updatedValue.flatMap(parseISO8601Date)
 
             let links = children.filter { localName($0.name) == "link" }
             let hasAcquisitionRelation = links.contains { link in
@@ -107,16 +136,20 @@ enum OpdsParser {
                 let id = idElement.recursiveText.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !id.isEmpty else { continue }
 
-                let regularMediaType = links.lazy
-                    .compactMap { link -> OpdsMediaType? in
+                let regularMedia = links.lazy
+                    .compactMap { link -> (mediaType: OpdsMediaType, fileSize: Int64?)? in
                         guard relation(of: link)?.hasPrefix(acquisitionRelation) == true,
                             let href = attribute(link, named: "href"),
                             let url = resolvedURL(href, for: link, baseURL: baseURL)
                         else { return nil }
 
-                        return .regular(url: url, type: attribute(link, named: "type"))
+                        let length = attribute(link, named: "length")
+                            .flatMap { Int64($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                        return (.regular(url: url, type: attribute(link, named: "type")), length)
                     }
                     .first
+                let regularMediaType = regularMedia?.mediaType
+                let fileSize = regularMedia?.fileSize
                 let pageStreamingMediaType = links.lazy
                     .compactMap { link -> OpdsMediaType? in
                         guard relation(of: link) == pageStreamingRelation,
@@ -193,7 +226,8 @@ enum OpdsParser {
                     .book(
                         OpdsBookEntry(
                             id: id, title: title, authors: authors, description: description,
-                            genres: genres, coverURL: coverURL, mediaType: mediaType)))
+                            genres: genres, coverURL: coverURL, mediaType: mediaType,
+                            fileSize: fileSize, modificationDate: modificationDate)))
                 continue
             }
 
@@ -215,7 +249,7 @@ enum OpdsParser {
                 .navigation(
                     OpdsNavigationEntry(
                         id: navigationIdValue?.isEmpty == false ? navigationIdValue : nil,
-                        title: title, url: navigationURL)))
+                        title: title, url: navigationURL, modificationDate: modificationDate)))
         }
 
         return OpdsFeed(metadata: feedEntry, entries: entries)
@@ -224,6 +258,14 @@ enum OpdsParser {
     private static func relation(of element: SWXMLHash.XMLElement) -> String? {
         attribute(element, named: "rel")?.trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
+    }
+
+    private static func parseISO8601Date(_ value: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: value) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: value)
     }
 
     private static func localName(_ name: String) -> String {

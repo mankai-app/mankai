@@ -49,7 +49,7 @@ struct FilesScreen: View {
         enum ParseState {
             case queued
             case parsing(Double?)
-            case ready(DetailedManga, isUnread: Bool)
+            case ready(DetailedManga, lastProgressDate: Date?)
             case failed(String)
         }
 
@@ -68,9 +68,14 @@ struct FilesScreen: View {
             return manga
         }
 
+        var lastProgressDate: Date? {
+            guard case .ready(_, let lastProgressDate) = state else { return nil }
+            return lastProgressDate
+        }
+
         var isUnread: Bool {
-            guard case .ready(_, let isUnread) = state else { return false }
-            return isUnread
+            guard case .ready(_, let lastProgressDate) = state else { return false }
+            return lastProgressDate == nil
         }
 
         var errorMessage: String? {
@@ -125,6 +130,10 @@ struct FilesScreen: View {
 
     @AppStorage(SettingsKey.filesViewMode.rawValue) private var viewModeRawValue = SettingsDefaults
         .filesViewMode.rawValue
+    @AppStorage(SettingsKey.filesSortOption.rawValue) private var sortOptionRawValue =
+        SettingsDefaults.filesSortOption.rawValue
+    @AppStorage(SettingsKey.filesSortAscending.rawValue) private var sortAscending =
+        SettingsDefaults.filesSortAscending
 
     @State private var items: [FileItem] = []
     @State private var listingState: ListingState = .loading
@@ -253,7 +262,7 @@ struct FilesScreen: View {
     }
 
     private var fileRows: some View {
-        ForEach(items) { item in
+        ForEach(sortedItems) { item in
             if let fileType = item.fileType {
                 bookView(item, fileType: fileType).tag(item.id)
             } else {
@@ -297,6 +306,50 @@ struct FilesScreen: View {
 
     private var viewMode: FilesViewMode {
         FilesViewMode(rawValue: viewModeRawValue) ?? SettingsDefaults.filesViewMode
+    }
+
+    private var sortOption: FilesSortOption {
+        FilesSortOption(rawValue: sortOptionRawValue) ?? SettingsDefaults.filesSortOption
+    }
+
+    private var sortedItems: [FileItem] {
+        items.sorted { lhs, rhs in
+            switch (lhs.entity.type, rhs.entity.type) { case (.directory, .book): return true
+                case (.book, .directory): return false
+                default: break
+            }
+
+            let comparison: ComparisonResult
+            switch sortOption { case .filename:
+                comparison = lhs.entity.name.localizedStandardCompare(rhs.entity.name)
+                case .title: comparison = lhs.displayName.localizedStandardCompare(rhs.displayName)
+                case .fileSize:
+                    comparison = compareOptional(lhs.entity.fileSize, rhs.entity.fileSize)
+                case .modificationDate:
+                    comparison = compareOptional(
+                        lhs.entity.modificationDate, rhs.entity.modificationDate)
+                case .lastProgress:
+                    comparison = compareOptional(lhs.lastProgressDate, rhs.lastProgressDate)
+            }
+
+            if comparison != .orderedSame {
+                return sortAscending
+                    ? comparison == .orderedAscending : comparison == .orderedDescending
+            }
+
+            return lhs.entity.name.localizedStandardCompare(rhs.entity.name) == .orderedAscending
+        }
+    }
+
+    private func compareOptional<T: Comparable>(_ lhs: T?, _ rhs: T?) -> ComparisonResult {
+        switch (lhs, rhs) { case (let lhs?, let rhs?):
+            if lhs < rhs { return .orderedAscending }
+            if lhs > rhs { return .orderedDescending }
+            return .orderedSame
+            case (.some, .none): return sortAscending ? .orderedAscending : .orderedDescending
+            case (.none, .some): return sortAscending ? .orderedDescending : .orderedAscending
+            case (.none, .none): return .orderedSame
+        }
     }
 
     private var navigationTitle: String {
@@ -395,6 +448,28 @@ struct FilesScreen: View {
                             systemImage: viewMode == .grid ? "square.grid.2x2" : "list.bullet")
                     }
                     .pickerStyle(.inline)
+
+                    Section {
+                        ForEach(FilesSortOption.allCases, id: \.self) { option in
+                            Toggle(
+                                isOn: Binding(
+                                    get: { sortOption == option },
+                                    set: { _ in
+                                        if sortOption == option {
+                                            sortAscending.toggle()
+                                        } else {
+                                            sortOptionRawValue = option.rawValue
+                                        }
+                                    })
+                            ) {
+                                Text(option.localizedName)
+                                if sortOption == option {
+                                    Text(sortAscending ? "ascending" : "descending")
+                                }
+                            }
+                        }
+                    }
+
                 } label: {
                     Label {
                         Text("actions")
@@ -601,8 +676,9 @@ struct FilesScreen: View {
 
                     items[index].state = .ready(
                         manga,
-                        isUnread: ProgressService.shared.get(mangaId: manga.id, pluginId: share.id)
-                            == nil)
+                        lastProgressDate: ProgressService.shared.get(
+                            mangaId: manga.id, pluginId: share.id)?
+                            .datetime)
                 } catch is CancellationError { return } catch {
                     guard loadId == currentLoadId, !Task.isCancelled else { return }
                     items[index].state = .failed(error.localizedDescription)
@@ -615,20 +691,28 @@ struct FilesScreen: View {
     }
 
     private func updateUnreadMangas(_ change: ProgressService.Change) {
-        let mangaIds: Set<String>
-        let isUnread: Bool
         switch change { case .upserted(let records):
-            mangaIds = Set(records.filter { $0.pluginId == share.id }.map(\.mangaId))
-            isUnread = false
-            case .deleted(let keys):
-                mangaIds = Set(keys.filter { $0.pluginId == share.id }.map(\.mangaId))
-                isUnread = true
-        }
-        guard !mangaIds.isEmpty else { return }
+            let datesByMangaId = Dictionary(
+                records.filter { $0.pluginId == share.id }.map { ($0.mangaId, $0.datetime) },
+                uniquingKeysWith: { _, latest in latest })
+            guard !datesByMangaId.isEmpty else { return }
 
-        for index in items.indices {
-            guard let manga = items[index].manga, mangaIds.contains(manga.id) else { continue }
-            items[index].state = .ready(manga, isUnread: isUnread)
+            for index in items.indices {
+                guard let manga = items[index].manga, let date = datesByMangaId[manga.id] else {
+                    continue
+                }
+                items[index].state = .ready(manga, lastProgressDate: date)
+            }
+            case .deleted(let keys):
+                let mangaIds = Set(keys.filter { $0.pluginId == share.id }.map(\.mangaId))
+                guard !mangaIds.isEmpty else { return }
+
+                for index in items.indices {
+                    guard let manga = items[index].manga, mangaIds.contains(manga.id) else {
+                        continue
+                    }
+                    items[index].state = .ready(manga, lastProgressDate: nil)
+                }
         }
     }
 

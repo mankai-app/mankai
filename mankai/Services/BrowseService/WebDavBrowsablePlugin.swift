@@ -63,7 +63,9 @@ actor WebDavSession: BrowsableSession {
                     let entries = files.map { file in
                         BrowsableSessionEntry(
                             name: file.fileName, isDirectory: file.isDirectory,
-                            isRegularFile: !file.isDirectory)
+                            isRegularFile: !file.isDirectory,
+                            fileSize: file.isDirectory ? nil : Int64(file.size),
+                            modificationDate: file.lastModified)
                     }
                     continuation.resume(returning: entries)
                 } else {

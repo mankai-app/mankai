@@ -14,6 +14,8 @@ enum SettingsKey: String {
     case checkClipboard
     case incognitoMode
     case filesViewMode
+    case filesSortOption
+    case filesSortAscending
     case accentColor
     case mangaLanguages
     case imageProcessorPreviewImage
@@ -51,6 +53,23 @@ enum SettingsKey: String {
 enum FilesViewMode: String {
     case grid
     case list
+}
+
+enum FilesSortOption: String, CaseIterable {
+    case filename
+    case title
+    case fileSize
+    case modificationDate
+    case lastProgress
+
+    var localizedName: String {
+        switch self { case .filename: return String(localized: "filename") case .title:
+            return String(localized: "title")
+            case .fileSize: return String(localized: "fileSize")
+            case .modificationDate: return String(localized: "modificationDate")
+            case .lastProgress: return String(localized: "lastRead")
+        }
+    }
 }
 
 enum ImageProcessorPreviewImage: String {

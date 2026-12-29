@@ -14,6 +14,8 @@ enum SettingsDefaults {
     static let checkClipboard: Bool = false
     static let incognitoMode: Bool = false
     static let filesViewMode: FilesViewMode = .list
+    static let filesSortOption: FilesSortOption = .filename
+    static let filesSortAscending: Bool = true
     static let accentColor: AppAccentColor = .sakura
     static let imageProcessorPreviewImage: ImageProcessorPreviewImage = .greatWave
 

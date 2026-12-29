@@ -87,9 +87,14 @@ actor NfsSession: BrowsableSession {
                             value -> BrowsableSessionEntry? in
                             guard let name = value[.nameKey] as? String else { return nil }
                             let type = value[.fileResourceTypeKey] as? URLFileResourceType
+                            let isRegularFile = type == .regular
+                            let fileSize =
+                                isRegularFile ? (value[.fileSizeKey] as? NSNumber)?.int64Value : nil
+                            let modificationDate = value[.contentModificationDateKey] as? Date
                             return BrowsableSessionEntry(
                                 name: name, isDirectory: type == .directory,
-                                isRegularFile: type == .regular)
+                                isRegularFile: isRegularFile, fileSize: fileSize,
+                                modificationDate: modificationDate)
                         }
                         continuation.resume(returning: entries)
                         case .failure(let error): continuation.resume(throwing: error)

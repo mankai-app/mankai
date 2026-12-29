@@ -180,7 +180,8 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
                 entities.append(
                     Entity(
                         path: navigation.url.absoluteString, displayName: displayName,
-                        name: displayName, type: .directory))
+                        name: displayName, type: .directory,
+                        modificationDate: navigation.modificationDate))
                 case .book(let book):
                     let fileName: String
                     let fileType: String
@@ -199,7 +200,8 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
                     entities.append(
                         Entity(
                             path: book.id, displayName: book.title ?? fileName, name: fileName,
-                            type: .book(fileType: fileType)))
+                            type: .book(fileType: fileType), fileSize: book.fileSize,
+                            modificationDate: book.modificationDate))
             }
         }
 

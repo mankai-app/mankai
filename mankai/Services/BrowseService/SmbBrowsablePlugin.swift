@@ -80,7 +80,9 @@ actor SmbSession: BrowsableSession {
                 .map { entry in
                     let isDirectory = entry.stat.type == .directory
                     return BrowsableSessionEntry(
-                        name: entry.name, isDirectory: isDirectory, isRegularFile: !isDirectory)
+                        name: entry.name, isDirectory: isDirectory, isRegularFile: !isDirectory,
+                        fileSize: isDirectory ? nil : Int64(exactly: entry.stat.size),
+                        modificationDate: entry.stat.modificationTime)
                 }
         }
     }

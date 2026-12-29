@@ -22,16 +22,22 @@ struct FilesystemSession: BrowsableSession {
 
     func list(path: String) async throws -> [BrowsableSessionEntry] {
         let target = try sourceURL(for: path)
-        let resourceKeys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey]
+        let resourceKeys: Set<URLResourceKey> = [
+            .isDirectoryKey, .isRegularFileKey, .fileSizeKey, .contentModificationDateKey
+        ]
         let entries = try FileManager.default.contentsOfDirectory(
             at: target, includingPropertiesForKeys: Array(resourceKeys))
 
         return try entries.compactMap { entry in
             let values = try entry.resourceValues(forKeys: resourceKeys)
-            guard values.isDirectory == true || values.isRegularFile == true else { return nil }
+            let isDirectory = values.isDirectory == true
+            let isRegularFile = values.isRegularFile == true
+            guard isDirectory || isRegularFile else { return nil }
             return BrowsableSessionEntry(
-                name: entry.lastPathComponent, isDirectory: values.isDirectory == true,
-                isRegularFile: values.isRegularFile == true)
+                name: entry.lastPathComponent, isDirectory: isDirectory,
+                isRegularFile: isRegularFile,
+                fileSize: isRegularFile ? values.fileSize.map(Int64.init) : nil,
+                modificationDate: values.contentModificationDate)
         }
     }
 

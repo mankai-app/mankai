@@ -104,22 +104,26 @@ final class FtpSession: BrowsableSession {
 
             try Self.checkCancellation(cancelled)
 
-            let candidates: [(name: String, type: String?)]
+            let candidates: [(name: String, facts: [String: String])]
             if let details {
-                candidates = details.map { ($0.name, $0.facts["type"]?.lowercased()) }
+                candidates = details.map { ($0.name, $0.facts) }
             } else {
-                candidates = try client.list(path).map { ($0, nil) }
+                candidates = try client.list(path).map { ($0, [:]) }
             }
 
             let isSFTP = self.configuration.transferProtocol == .sftp
-            return try candidates.compactMap { name, type in
+            return try candidates.compactMap { name, facts in
                 guard Self.isValidComponent(name) else { return nil }
+                let type = facts["type"]?.lowercased()
                 switch type { case "dir":
                     return BrowsableSessionEntry(
-                        name: name, isDirectory: true, isRegularFile: false)
+                        name: name, isDirectory: true, isRegularFile: false,
+                        modificationDate: Self.modificationDate(from: facts))
                     case "file":
                         return BrowsableSessionEntry(
-                            name: name, isDirectory: false, isRegularFile: true)
+                            name: name, isDirectory: false, isRegularFile: true,
+                            fileSize: Self.fileSize(from: facts),
+                            modificationDate: Self.modificationDate(from: facts))
                     case nil where details == nil || isSFTP, "slink" where isSFTP: break
                     default: return nil
                 }
@@ -129,7 +133,8 @@ final class FtpSession: BrowsableSession {
                 do {
                     _ = try client.list(entryPath)
                     return BrowsableSessionEntry(
-                        name: name, isDirectory: true, isRegularFile: false)
+                        name: name, isDirectory: true, isRegularFile: false,
+                        modificationDate: Self.modificationDate(from: facts))
                 } catch let error as FTPClientError where Self.isEntryProbeFailure(error) {}
 
                 // SFTP itemInfo reports a link's metadata without resolving its target.
@@ -140,7 +145,10 @@ final class FtpSession: BrowsableSession {
                     let itemType = item.facts["type"]?.lowercased()
                     guard itemType == nil || itemType == "file" else { return nil }
                     return BrowsableSessionEntry(
-                        name: name, isDirectory: false, isRegularFile: true)
+                        name: name, isDirectory: false, isRegularFile: true,
+                        fileSize: Self.fileSize(from: item.facts) ?? Self.fileSize(from: facts),
+                        modificationDate: Self.modificationDate(from: item.facts)
+                            ?? Self.modificationDate(from: facts))
                 } catch let error as FTPClientError where Self.isEntryProbeFailure(error) {
                     return nil
                 }
@@ -222,5 +230,33 @@ final class FtpSession: BrowsableSession {
 
     private static func isValidComponent(_ name: String) -> Bool {
         PathUtilities.isValidComponent(name) && name.rangeOfCharacter(from: .newlines) == nil
+    }
+
+    private static func fileSize(from facts: [String: String]) -> Int64? {
+        facts["size"].flatMap { Int64($0) }
+    }
+
+    private static func modificationDate(from facts: [String: String]) -> Date? {
+        if let modify = facts["modify"] {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+            for format in ["yyyyMMddHHmmss.SSS", "yyyyMMddHHmmss"] {
+                formatter.dateFormat = format
+                if let date = formatter.date(from: modify) { return date }
+            }
+        }
+
+        if let mtime = facts["sftp.mtime"] {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "MMM d yyyy"
+            if let date = formatter.date(from: mtime) { return date }
+            let year = Calendar.current.component(.year, from: Date())
+            formatter.dateFormat = "MMM d HH:mm yyyy"
+            if let date = formatter.date(from: "\(mtime) \(year)") { return date }
+        }
+
+        return nil
     }
 }

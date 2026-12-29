@@ -87,7 +87,13 @@ final class AppDirBrowsablePlugin: FsBrowsablePlugin, FileDeletable {
         return entities.compactMap { entity in
             guard entity.type == .directory else { return entity }
             if Self.ignoredFolders.contains(entity.path) { return nil }
-            return appFolders.first(where: { $0.path == entity.path }) ?? entity
+            if let appFolder = appFolders.first(where: { $0.path == entity.path }) {
+                return Entity(
+                    path: appFolder.path, displayName: appFolder.displayName, name: appFolder.name,
+                    type: appFolder.type, fileSize: entity.fileSize,
+                    modificationDate: entity.modificationDate)
+            }
+            return entity
         }
     }
 

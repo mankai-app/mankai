@@ -19,6 +19,20 @@ struct Entity: Hashable {
     let displayName: String
     let name: String
     let type: Kind
+    let fileSize: Int64?
+    let modificationDate: Date?
+
+    init(
+        path: String, displayName: String, name: String, type: Kind, fileSize: Int64? = nil,
+        modificationDate: Date? = nil
+    ) {
+        self.path = path
+        self.displayName = displayName
+        self.name = name
+        self.type = type
+        self.fileSize = fileSize
+        self.modificationDate = modificationDate
+    }
 
     /// Display name for a file after its manga metadata has been parsed.
     func displayName(using manga: DetailedManga?) -> String {

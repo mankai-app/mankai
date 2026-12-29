@@ -14,6 +14,19 @@ struct BrowsableEntry: Sendable {
     let path: String
     let isDirectory: Bool
     let isRegularFile: Bool
+    let fileSize: Int64?
+    let modificationDate: Date?
+
+    init(
+        path: String, isDirectory: Bool, isRegularFile: Bool, fileSize: Int64? = nil,
+        modificationDate: Date? = nil
+    ) {
+        self.path = path
+        self.isDirectory = isDirectory
+        self.isRegularFile = isRegularFile
+        self.fileSize = fileSize
+        self.modificationDate = modificationDate
+    }
 
     var fileName: String { (path as NSString).lastPathComponent }
 }
@@ -23,6 +36,19 @@ struct BrowsableSessionEntry: Sendable {
     let name: String
     let isDirectory: Bool
     let isRegularFile: Bool
+    let fileSize: Int64?
+    let modificationDate: Date?
+
+    init(
+        name: String, isDirectory: Bool, isRegularFile: Bool, fileSize: Int64? = nil,
+        modificationDate: Date? = nil
+    ) {
+        self.name = name
+        self.isDirectory = isDirectory
+        self.isRegularFile = isRegularFile
+        self.fileSize = fileSize
+        self.modificationDate = modificationDate
+    }
 }
 
 /// A backend session that can be created from its connection configuration.
@@ -249,7 +275,8 @@ where Session: BrowsableSession, Session.Config == Config {
                 let entryPath = PathUtilities.appending(entry.name, to: parentPath)
                 return BrowsableEntry(
                     path: entryPath, isDirectory: entry.isDirectory,
-                    isRegularFile: entry.isRegularFile)
+                    isRegularFile: entry.isRegularFile, fileSize: entry.fileSize,
+                    modificationDate: entry.modificationDate)
             }
     }
 
@@ -713,7 +740,7 @@ where Session: BrowsableSession, Session.Config == Config {
                 entities.append(
                     Entity(
                         path: entry.path, displayName: entry.fileName, name: entry.fileName,
-                        type: .directory))
+                        type: .directory, modificationDate: entry.modificationDate))
                 continue
             }
             guard entry.isRegularFile else { continue }
@@ -724,7 +751,8 @@ where Session: BrowsableSession, Session.Config == Config {
             entities.append(
                 Entity(
                     path: entry.path, displayName: entry.fileName, name: entry.fileName,
-                    type: .book(fileType: ext)))
+                    type: .book(fileType: ext), fileSize: entry.fileSize,
+                    modificationDate: entry.modificationDate))
         }
 
         return entities
