@@ -56,6 +56,7 @@ import ReerCodable
             try encoder.set(title.map { AnyCodable($0) } ?? .null, forKey: "chapterTitle")
         }) var chapterTitle: String?
         var page: Int
+        var percentage: Double
     }
 
     @Decodable enum Entry: Equatable {
@@ -151,7 +152,7 @@ import ReerCodable
                 key: .init(pluginId: progress.pluginId, mangaId: progress.mangaId),
                 payload: .init(
                     chapterId: progress.chapterId, chapterTitle: progress.chapterTitle,
-                    page: progress.page)), date: progress.datetime)
+                    page: progress.page, percentage: progress.percentage)), date: progress.datetime)
     }
 
     static func milliseconds(_ date: Date) -> Int64 {
@@ -231,6 +232,7 @@ import ReerCodable
                 if action == .delete { return payload == nil }
                 guard let payload else { return false }
                 return !payload.chapterId.isEmpty && payload.page >= 0
+                    && payload.percentage.isFinite && (0...1).contains(payload.percentage)
                     && (payload.chapterTitle?.utf16.count ?? 0) <= 1024
         }
     }

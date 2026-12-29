@@ -224,7 +224,8 @@ class MutationSyncEngine: SyncEngine {
                                 ProgressModel(
                                     mangaId: key.mangaId, pluginId: key.pluginId,
                                     datetime: change.date, chapterId: payload.chapterId,
-                                    chapterTitle: payload.chapterTitle, page: payload.page))
+                                    chapterTitle: payload.chapterTitle, page: payload.page,
+                                    percentage: payload.percentage))
                         }
                     }
             }

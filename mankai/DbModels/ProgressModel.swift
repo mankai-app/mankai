@@ -15,6 +15,7 @@ struct ProgressModel {
     var chapterId: String
     var chapterTitle: String?
     var page: Int
+    var percentage: Double
 
     var shouldSync: Bool = true
 
@@ -26,6 +27,7 @@ struct ProgressModel {
             $0.column("pluginId", .text).notNull()
             $0.column("datetime", .datetime).notNull()
             $0.column("page", .integer).notNull()
+            $0.column("percentage", .real).notNull()
             $0.column("chapterId", .text).notNull()
             $0.column("chapterTitle", .text)
 
