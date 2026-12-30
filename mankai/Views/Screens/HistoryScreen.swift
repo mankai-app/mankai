@@ -199,11 +199,10 @@ struct HistoryItemView: View {
                             .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
 
                             HStack(spacing: 8) {
-                                ProgressView(value: progress.clampedPercentage)
-                                    .progressViewStyle(.linear)
+                                ProgressView(value: progress.percentage).progressViewStyle(.linear)
 
                                 Text(
-                                    progress.clampedPercentage,
+                                    progress.percentage,
                                     format: .percent.precision(.fractionLength(0))
                                 )
                                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()

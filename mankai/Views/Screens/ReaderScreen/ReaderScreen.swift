@@ -1168,16 +1168,6 @@ struct ReaderScreen: View {
         await persist(chapter: chapter, page: currentPage, totalPages: pageIDs.count)
     }
 
-    private func progressPercentage(chapter: Chapter, page: Int, totalPages: Int) -> Double {
-        guard !chapters.isEmpty,
-            let chapterIndex = chapters.firstIndex(where: { $0.id == chapter.id })
-        else { return 0 }
-        let chapterProgress: Double =
-            totalPages > 0 ? Double(min(max(page + 1, 0), totalPages)) / Double(totalPages) : 0
-        let percentage = (Double(chapterIndex) + chapterProgress) / Double(chapters.count)
-        return min(max(percentage, 0), 1)
-    }
-
     @MainActor private func persist(chapter: Chapter, page: Int, totalPages: Int) async {
         guard !incognitoMode else { return }
         let position = ReaderSavedPosition(chapterID: chapter.id, page: page)
@@ -1186,11 +1176,12 @@ struct ReaderScreen: View {
         let sourceTitle = sourceManga.chapters.lazy.flatMap(\.chapters)
             .first { $0.id == chapter.id }?
             .title
-        let percentage = progressPercentage(chapter: chapter, page: page, totalPages: totalPages)
+        let chapterIndex = chapters.firstIndex(where: { $0.id == chapter.id })
         let progress = ProgressModel(
             mangaId: manga.id, pluginId: plugin.id, datetime: Date(), chapterId: chapter.id,
-            chapterTitle: sourceTitle, page: page, percentage: percentage,
-            shouldSync: plugin.supports(.sync))
+            chapterTitle: sourceTitle, chapterIndex: chapterIndex ?? 0,
+            chapterCount: chapterIndex == nil ? 0 : chapters.count, page: page,
+            pageCount: max(totalPages, 0), shouldSync: plugin.supports(.sync))
 
         do {
             if !usesDownloadedMetadata {

@@ -80,7 +80,7 @@ struct MangaItemView: View {
                         chapterTitle: progress.chapterTitle?.localizedChapterLabel
                             ?? String(
                                 format: String(localized: "chapterFormat"), progress.chapterId),
-                        percentage: progress.clampedPercentage)
+                        percentage: progress.percentage)
                 } else if isUnread {
                     progressOverlay(chapterTitle: String(localized: "unread"), percentage: 0)
                 }

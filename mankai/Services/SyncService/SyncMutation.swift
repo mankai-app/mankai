@@ -55,8 +55,10 @@ import ReerCodable
         @CustomCoding<String?>(encode: { encoder, title in
             try encoder.set(title.map { AnyCodable($0) } ?? .null, forKey: "chapterTitle")
         }) var chapterTitle: String?
+        var chapterIndex: Int
+        var chapterCount: Int
         var page: Int
-        var percentage: Double
+        var pageCount: Int
     }
 
     @Decodable enum Entry: Equatable {
@@ -152,7 +154,8 @@ import ReerCodable
                 key: .init(pluginId: progress.pluginId, mangaId: progress.mangaId),
                 payload: .init(
                     chapterId: progress.chapterId, chapterTitle: progress.chapterTitle,
-                    page: progress.page, percentage: progress.percentage)), date: progress.datetime)
+                    chapterIndex: progress.chapterIndex, chapterCount: progress.chapterCount,
+                    page: progress.page, pageCount: progress.pageCount)), date: progress.datetime)
     }
 
     static func milliseconds(_ date: Date) -> Int64 {
@@ -231,8 +234,8 @@ import ReerCodable
                 guard let key, !key.pluginId.isEmpty, !key.mangaId.isEmpty else { return false }
                 if action == .delete { return payload == nil }
                 guard let payload else { return false }
-                return !payload.chapterId.isEmpty && payload.page >= 0
-                    && payload.percentage.isFinite && (0...1).contains(payload.percentage)
+                return !payload.chapterId.isEmpty && payload.chapterIndex >= 0
+                    && payload.chapterCount >= 0 && payload.page >= 0 && payload.pageCount >= 0
                     && (payload.chapterTitle?.utf16.count ?? 0) <= 1024
         }
     }

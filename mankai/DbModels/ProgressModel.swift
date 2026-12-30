@@ -14,8 +14,10 @@ struct ProgressModel {
     var datetime: Date
     var chapterId: String
     var chapterTitle: String?
+    var chapterIndex: Int
+    var chapterCount: Int
     var page: Int
-    var percentage: Double
+    var pageCount: Int
 
     var shouldSync: Bool = true
 
@@ -26,10 +28,12 @@ struct ProgressModel {
             $0.column("mangaId", .text).notNull()
             $0.column("pluginId", .text).notNull()
             $0.column("datetime", .datetime).notNull()
-            $0.column("page", .integer).notNull()
-            $0.column("percentage", .real).notNull()
             $0.column("chapterId", .text).notNull()
             $0.column("chapterTitle", .text)
+            $0.column("chapterIndex", .integer).notNull()
+            $0.column("chapterCount", .integer).notNull()
+            $0.column("page", .integer).notNull()
+            $0.column("pageCount", .integer).notNull()
 
             $0.column("shouldSync", .boolean).notNull().defaults(to: true)
         }

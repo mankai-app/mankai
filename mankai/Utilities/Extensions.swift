@@ -148,5 +148,12 @@ extension CollectionModel {
 }
 
 extension ProgressModel {
-    var clampedPercentage: Double { percentage.isFinite ? min(max(percentage, 0), 1) : 0 }
+    var percentage: Double {
+        guard chapterCount > 0 else { return 0 }
+        let clampedChapterIndex = min(max(chapterIndex, 0), chapterCount - 1)
+        let chapterProgress: Double =
+            pageCount > 0 ? Double(min(max(page + 1, 0), pageCount)) / Double(pageCount) : 0
+        let percentage = (Double(clampedChapterIndex) + chapterProgress) / Double(chapterCount)
+        return min(max(percentage, 0), 1)
+    }
 }
