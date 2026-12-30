@@ -703,7 +703,7 @@ where Session: BrowsableSession, Session.Config == Config {
         try FileUtilities.removeIfPresent(at: cacheDir)
     }
 
-    override func deletePlugin() throws {
+    override func deletePlugin(db: Database? = nil) throws {
         try clearCache()
         try clearTemporaryDirectory()
         disconnectSessionIfNeeded()

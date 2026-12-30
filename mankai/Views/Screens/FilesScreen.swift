@@ -601,8 +601,7 @@ struct FilesScreen: View {
         try await MangaSnapshotService.shared.upsert(snapshot)
         let libraryItem = SavedMangaModel(
             mangaId: manga.id, pluginId: share.id, datetime: Date(), updates: false,
-            latestChapter: manga.latestChapter, collectionId: collectionId,
-            shouldSync: share.supports(.sync))
+            latestChapter: manga.latestChapter, collectionId: collectionId)
         _ = try await collectionService.save(libraryItem: libraryItem)
     }
 

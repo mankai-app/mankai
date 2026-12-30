@@ -78,21 +78,26 @@ import GRDB
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.historyFailedToUpdateHistoryRecord.makeError()
         }
+        let syncablePluginIds = queueSync ? SyncService.syncablePluginIds : []
+        let nonSyncablePluginIds = queueSync ? [] : SyncService.nonSyncablePluginIds
         let updated = try await appDb.write { db in
             var updated: [ProgressModel] = []
             for var progress in progressEntries {
                 if !queueSync {
                     let mutation = SyncMutation(progress: progress)
-                    guard try SyncService.shouldApply(mutation, in: db) else { continue }
+                    guard !nonSyncablePluginIds.contains(progress.pluginId),
+                        try SyncService.shouldApply(mutation, in: db)
+                    else { continue }
                     if let current = try ProgressModel.fetchOne(
                         db, key: ["mangaId": progress.mangaId, "pluginId": progress.pluginId]),
-                        !current.shouldSync
-                            || !mutation.wins(over: SyncMutation.milliseconds(current.datetime))
+                        !mutation.wins(over: SyncMutation.milliseconds(current.datetime))
                     {
                         continue
                     }
                 }
-                if queueSync { progress = try SyncService.enqueue(progress, in: db) }
+                if queueSync, syncablePluginIds.contains(progress.pluginId) {
+                    progress = try SyncService.enqueue(progress, in: db)
+                }
                 try progress.upsert(db)
                 updated.append(progress)
             }
@@ -120,6 +125,7 @@ import GRDB
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.historyFailedToUpdateHistoryRecord.makeError()
         }
+        let shouldSync = SyncService.shouldSync(pluginId: pluginId, default: !queueSync)
         let mutation = SyncMutation(
             entry: .progress(key: .init(pluginId: pluginId, mangaId: mangaId), payload: nil),
             action: .delete, date: datetime ?? Date())
@@ -127,15 +133,14 @@ import GRDB
             let key = ["mangaId": mangaId, "pluginId": pluginId]
             let current = try ProgressModel.fetchOne(db, key: key)
             if !queueSync {
-                guard try SyncService.shouldApply(mutation, in: db) else { return false }
-                if let current,
-                    !current.shouldSync
-                        || !mutation.wins(over: SyncMutation.milliseconds(current.datetime))
-                {
+                guard shouldSync, try SyncService.shouldApply(mutation, in: db) else {
+                    return false
+                }
+                if let current, !mutation.wins(over: SyncMutation.milliseconds(current.datetime)) {
                     return false
                 }
             }
-            if queueSync, current?.shouldSync == true { try SyncService.enqueue(mutation, in: db) }
+            if queueSync, shouldSync, current != nil { try SyncService.enqueue(mutation, in: db) }
             return try ProgressModel.deleteOne(db, key: key)
         }
         if deleted { publish(.deleted([(mangaId: mangaId, pluginId: pluginId)])) }
@@ -143,15 +148,12 @@ import GRDB
         return deleted
     }
 
-    func getAll(limit: Int? = nil, offset: Int = 0, shouldSync: Bool? = nil) -> [ProgressModel] {
+    func getAll(limit: Int? = nil, offset: Int = 0) -> [ProgressModel] {
         do {
             return try DbService.shared.appDb?
                 .read { db in
                     var request = ProgressModel.order(Column("datetime").desc)
                     if let limit { request = request.limit(limit, offset: offset) }
-                    if let shouldSync {
-                        request = request.filter(Column("shouldSync") == shouldSync)
-                    }
                     return try request.fetchAll(db)
                 } ?? []
         } catch {
@@ -172,6 +174,7 @@ import GRDB
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.historyFailedToUpdateHistoryRecord.makeError()
         }
+        let nonSyncablePluginIds = queueSync ? [] : SyncService.nonSyncablePluginIds
         let deleted = try await appDb.write { db in
             let mutation: SyncMutation
             if queueSync {
@@ -188,7 +191,8 @@ import GRDB
             var request = ProgressModel.all()
             if !queueSync {
                 request = request.filter(
-                    Column("shouldSync") == true && Column("datetime") <= mutation.date)
+                    !nonSyncablePluginIds.contains(Column("pluginId"))
+                        && Column("datetime") <= mutation.date)
             }
             let deleted = try request.fetchAll(db)
             try request.deleteAll(db)

@@ -170,14 +170,13 @@ final class WebDavBrowsablePlugin: GenericBrowsablePlugin<
 
     override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding, .download] }
 
-    override func encodeURL() -> String { BrowsablePluginUtilities.encode(model) }
+    override func encodeURL() -> String { BrowsablePluginUtilities.encode(model.payload) }
 
     override class func decodeURL(_ url: String, sourceId: String? = nil) async -> Plugin? {
-        guard var model: WebDavBrowsablePluginModel = BrowsablePluginUtilities.decode(url) else {
-            return nil
-        }
-        if let sourceId { model.id = sourceId }
-        return try? fromDataModel(model)
+        guard var payload: WebDavBrowsablePluginModel.Payload = BrowsablePluginUtilities.decode(url)
+        else { return nil }
+        if let sourceId { payload.id = sourceId }
+        return try? fromDataModel(WebDavBrowsablePluginModel(payload: payload))
     }
 
     private static func fromDataModel(_ model: WebDavBrowsablePluginModel) throws
@@ -192,8 +191,12 @@ final class WebDavBrowsablePlugin: GenericBrowsablePlugin<
 
     override class func loadStoredURL(_ id: String, in db: Database) throws -> String? {
         try WebDavBrowsablePluginModel.fetchOne(db, key: id)
-            .map { BrowsablePluginUtilities.encode($0) }
+            .map { BrowsablePluginUtilities.encode($0.payload) }
     }
+
+    nonisolated override class func loadStoredDatetime(_ id: String, in db: Database) throws
+        -> Date?
+    { try WebDavBrowsablePluginModel.fetchDatetime(id: id, in: db) }
 
     override class func deleteStoredPlugin(_ id: String, in db: Database) throws {
         _ = try WebDavBrowsablePluginModel.deleteOne(db, key: id)
@@ -222,14 +225,7 @@ final class WebDavBrowsablePlugin: GenericBrowsablePlugin<
 
         var results: [WebDavBrowsablePlugin] = []
         for model in models {
-            do {
-                let configuration = try WebDavConnectionConfiguration(
-                    baseURL: model.baseURL, username: model.username, password: model.password)
-                try results.append(
-                    WebDavBrowsablePlugin(
-                        id: model.id, name: model.name, configuration: configuration,
-                        shouldSync: model.shouldSync))
-            } catch {
+            do { try results.append(fromDataModel(model)) } catch {
                 Logger.webDavBrowsablePlugin.error(
                     "Failed to load WebDAV plugin \(model.id)", error: error)
             }
@@ -237,27 +233,35 @@ final class WebDavBrowsablePlugin: GenericBrowsablePlugin<
         return results
     }
 
-    override func savePlugin(db: Database? = nil) throws {
+    override func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {
         Logger.webDavBrowsablePlugin.debug("Saving WebDAV plugin: \(id)")
-        let model = model
         if let db {
-            try model.save(db)
+            try savePlugin(in: db, datetime: datetime)
         } else {
             guard let dbPool = DbService.shared.appDb else {
                 throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError()
             }
-            try dbPool.write { db in try model.save(db) }
+            try dbPool.write { db in try savePlugin(in: db, datetime: datetime) }
         }
     }
 
-    override func deletePlugin() throws {
-        Logger.webDavBrowsablePlugin.debug("Deleting WebDAV plugin: \(id)")
-        guard let db = DbService.shared.appDb else {
-            throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError()
-        }
+    private func savePlugin(in db: Database, datetime: Date?) throws {
+        var model = model
+        model.datetime = try datetime ?? Self.loadStoredDatetime(id, in: db) ?? Date()
+        try model.save(db)
+    }
 
-        _ = try db.write { db in try WebDavBrowsablePluginModel.deleteOne(db, key: id) }
-        try super.deletePlugin()
+    override func deletePlugin(db: Database? = nil) throws {
+        Logger.webDavBrowsablePlugin.debug("Deleting WebDAV plugin: \(id)")
+        if let db {
+            _ = try WebDavBrowsablePluginModel.deleteOne(db, key: id)
+        } else {
+            guard let dbPool = DbService.shared.appDb else {
+                throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError()
+            }
+            _ = try dbPool.write { db in try WebDavBrowsablePluginModel.deleteOne(db, key: id) }
+        }
+        try super.deletePlugin(db: db)
     }
 
 }

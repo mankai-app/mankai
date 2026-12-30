@@ -265,18 +265,36 @@ import GRDB
         }
 
         Logger.syncService.debug("Preparing bootstrap sync mutations")
+        let syncablePluginIds = Self.syncablePluginIds
         let plugins =
             PluginService.shared.plugins.compactMap { SyncMutation(plugin: $0) }
             + BrowseService.shared.plugins.compactMap { SyncMutation(plugin: $0, browsable: true) }
 
         let mutations = try await appDb.write { db in
-            var current = plugins.filter(\.isValid)
+            var current =
+                try plugins.map { mutation -> SyncMutation in
+                    var mutation = mutation
+                    switch mutation.entry { case .plugin(let key, _):
+                        if let date = try PluginService.storedDatetime(for: key.pluginId, in: db) {
+                            mutation.datetime = SyncMutation.milliseconds(date)
+                        }
+                        case .browsableplugin(let key, _):
+                            if let date = try BrowseService.storedDatetime(
+                                for: key.pluginId, in: db)
+                            {
+                                mutation.datetime = SyncMutation.milliseconds(date)
+                            }
+                        default: break
+                    }
+                    return mutation
+                }
+                .filter(\.isValid)
             current += try CollectionModel.fetchAll(db).map { SyncMutation(collection: $0) }
                 .filter(\.isValid)
-            current += try SavedMangaModel.filter(Column("shouldSync") == true).fetchAll(db)
-                .compactMap { SyncMutation(savedManga: $0) }.filter(\.isValid)
-            current += try ProgressModel.filter(Column("shouldSync") == true).fetchAll(db)
-                .map { SyncMutation(progress: $0) }.filter(\.isValid)
+            current += try SavedMangaModel.filter(syncablePluginIds.contains(Column("pluginId")))
+                .fetchAll(db).compactMap { SyncMutation(savedManga: $0) }.filter(\.isValid)
+            current += try ProgressModel.filter(syncablePluginIds.contains(Column("pluginId")))
+                .fetchAll(db).map { SyncMutation(progress: $0) }.filter(\.isValid)
 
             return try current.compactMap { mutation in
                 // A pending local edit already has the state and ID we must retry.
@@ -304,6 +322,22 @@ import GRDB
         }
         Logger.syncService.debug(
             "Acknowledged \(ids.count) sent operations, removed \(deleted) queue entries")
+    }
+
+    static func shouldSync(pluginId: String, default defaultValue: Bool) -> Bool {
+        let plugin =
+            PluginService.shared.getPlugin(pluginId) ?? BrowseService.shared.getPlugin(pluginId)
+        return plugin?.supports(.sync) ?? defaultValue
+    }
+
+    static var syncablePluginIds: Set<String> {
+        let allPlugins: [Plugin] = PluginService.shared.plugins + BrowseService.shared.plugins
+        return Set(allPlugins.filter { $0.supports(.sync) }.map(\.id))
+    }
+
+    static var nonSyncablePluginIds: Set<String> {
+        let allPlugins: [Plugin] = PluginService.shared.plugins + BrowseService.shared.plugins
+        return Set(allPlugins.filter { !$0.supports(.sync) }.map(\.id))
     }
 
     /// Services check pending edits inside the same transaction as their remote write.
@@ -361,11 +395,20 @@ import GRDB
         }
 
         // Acknowledged operations leave the queue, so also check the current row's timestamp.
-        switch mutation.entry { case .collection(let key, _):
-            if let current = try CollectionModel.fetchOne(db, key: ["id": key.id]) {
-                mutation.datetime = max(
-                    mutation.datetime, SyncMutation.milliseconds(current.datetime) + 1)
+        switch mutation.entry { case .plugin(let key, _):
+            if let current = try PluginService.storedDatetime(for: key.pluginId, in: db) {
+                mutation.datetime = max(mutation.datetime, SyncMutation.milliseconds(current) + 1)
             }
+            case .browsableplugin(let key, _):
+                if let current = try BrowseService.storedDatetime(for: key.pluginId, in: db) {
+                    mutation.datetime = max(
+                        mutation.datetime, SyncMutation.milliseconds(current) + 1)
+                }
+            case .collection(let key, _):
+                if let current = try CollectionModel.fetchOne(db, key: ["id": key.id]) {
+                    mutation.datetime = max(
+                        mutation.datetime, SyncMutation.milliseconds(current.datetime) + 1)
+                }
             case .savedManga(let key, _):
                 if let current = try SavedMangaModel.fetchOne(
                     db, key: ["mangaId": key.mangaId, "pluginId": key.pluginId])
@@ -416,9 +459,7 @@ import GRDB
         -> SavedMangaModel
     {
         var savedManga = savedManga
-        guard savedManga.shouldSync, let mutation = SyncMutation(savedManga: savedManga) else {
-            return savedManga
-        }
+        guard let mutation = SyncMutation(savedManga: savedManga) else { return savedManga }
 
         if let current = try SavedMangaModel.fetchOne(
             db, key: ["mangaId": savedManga.mangaId, "pluginId": savedManga.pluginId]),
@@ -439,27 +480,27 @@ import GRDB
         -> ProgressModel
     {
         var progress = progress
-        guard progress.shouldSync else { return progress }
         progress.datetime = try enqueue(SyncMutation(progress: progress), in: db).date
         return progress
     }
 
-    nonisolated static func enqueuePlugin(
-        id: String, url: String?, type: String, browsable: Bool = false, in db: Database
-    ) throws {
-        guard let url else { return }
+    @discardableResult nonisolated static func enqueuePlugin(
+        id: String, url: String?, type: String, browsable: Bool = false, date: Date = Date(),
+        in db: Database
+    ) throws -> Date? {
+        guard let url else { return nil }
         let key = SyncMutation.PluginKey(pluginId: id)
         let mutation = SyncMutation(
             entry: browsable
                 ? .browsableplugin(key: key, payload: .init(data: url, type: type))
-                : .plugin(key: key, payload: .init(url: url, type: type)))
+                : .plugin(key: key, payload: .init(url: url, type: type)), date: date)
         if let queued = try SyncQueueModel.request(for: mutation).fetchOne(db),
             queued.mutation.action == .upsert, queued.mutation.entry == mutation.entry
         {
             Logger.syncService.debug("Plugin sync state is already queued")
-            return
+            return queued.mutation.date
         }
-        try enqueue(mutation, in: db)
+        return try enqueue(mutation, in: db).date
     }
 
     nonisolated static func enqueueClear(in db: Database) throws -> SyncMutation {

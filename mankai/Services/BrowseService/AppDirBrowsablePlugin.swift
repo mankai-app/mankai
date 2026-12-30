@@ -252,8 +252,8 @@ final class AppDirBrowsablePlugin: FsBrowsablePlugin, FileDeletable {
     }
 
     /// Built-in plugin, do nothing
-    override func savePlugin(db: Database? = nil) throws {}
+    override func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {}
 
     /// Built-in plugin, do nothing
-    override func deletePlugin() throws {}
+    override func deletePlugin(db: Database? = nil) throws {}
 }

@@ -327,7 +327,7 @@ struct MangaItemContextMenu: ViewModifier {
                 try await MangaSnapshotService.shared.upsert(snapshot)
                 let newLibraryItem = SavedMangaModel(
                     mangaId: manga.id, pluginId: plugin.id, datetime: Date(), updates: false,
-                    latestChapter: manga.latestChapter, shouldSync: plugin.supports(.sync))
+                    latestChapter: manga.latestChapter)
                 _ = try await CollectionService.shared.save(libraryItem: newLibraryItem)
                 SelectCollectionModal.showBookmarkNotification(
                     mangaId: manga.id, pluginId: plugin.id)

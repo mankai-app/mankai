@@ -5,6 +5,7 @@
 //  Created by Travis XU on 19/7/2025.
 //
 
+import Foundation
 import GRDB
 import ReerCodable
 
@@ -13,6 +14,7 @@ import ReerCodable
     var meta: Metadata
     @DecodingDefault([]) var configValues: [ConfigValue]
     var sourceURL: String? = nil
+    var datetime: Date
 
     static func createTable(_ db: Database) throws {
         try db.create(table: JsPluginModel.databaseTableName, ifNotExists: true) {
@@ -21,6 +23,7 @@ import ReerCodable
             $0.column("meta", .text).notNull()
             $0.column("configValues", .text).notNull()
             $0.column("sourceURL", .text)
+            $0.column("datetime", .datetime).notNull()
         }
     }
 }

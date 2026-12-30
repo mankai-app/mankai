@@ -5,6 +5,7 @@
 //  Created by Travis XU on 8/10/2026.
 //
 
+import Foundation
 import GRDB
 
 struct KomgaPluginModel {
@@ -15,6 +16,7 @@ struct KomgaPluginModel {
     var password: String
     var apiKey: String
     var authMode: String
+    var datetime: Date
 
     static func createTable(_ db: Database) throws {
         try db.create(table: databaseTableName, ifNotExists: true) {
@@ -26,6 +28,7 @@ struct KomgaPluginModel {
             $0.column("password", .text).notNull()
             $0.column("apiKey", .text).notNull()
             $0.column("authMode", .text).notNull()
+            $0.column("datetime", .datetime).notNull()
         }
     }
 }

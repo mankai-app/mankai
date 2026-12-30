@@ -114,7 +114,7 @@ enum PluginCapability: String, Codable, CaseIterable {
     // MARK: - Sync
 
     /// Exports source configuration with `encodeURL()`.
-    /// Requires a stable `syncType` and transactional saves through `savePlugin(db:)`.
+    /// Requires a stable `syncType` and transactional saves and deletes through `savePlugin(db:datetime:)` and `deletePlugin(db:)`.
     case urlEncoding
 
     /// Enables synchronization of saved manga and reading progress.
@@ -219,8 +219,9 @@ enum SourceSort: Hashable, Sendable {
 
 /// Behaviors supplied by a plugin type, separate from its instance capabilities.
 enum PluginTypeCapability: String, Codable, CaseIterable {
-    /// Requires `decodeURL(_:sourceId:)`, `loadStoredURL(_:in:)`, and `deleteStoredPlugin(_:in:)`.
-    /// Decoded instances must support `savePlugin(db:)` within the caller's sync transaction.
+    /// Requires `decodeURL(_:sourceId:)`, `loadStoredURL(_:in:)`, `loadStoredDatetime(_:in:)`,
+    /// and `deleteStoredPlugin(_:in:)`.
+    /// Decoded instances must support `savePlugin(db:datetime:)` within the caller's sync transaction.
     case urlDecoding
 
     /// Caches responses from supported operations, requires no additional plugin methods.
@@ -257,6 +258,10 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
     /// Reads the saved portable URL within the caller's database transaction.
     /// Required by `PluginTypeCapability.urlDecoding` to compare saved URLs before syncing changes.
     class func loadStoredURL(_ id: String, in db: Database) throws -> String? { nil }
+
+    /// Reads the saved sync timestamp within the caller's database transaction.
+    /// Required by `PluginTypeCapability.urlDecoding` for local sync conflict checks.
+    nonisolated class func loadStoredDatetime(_ id: String, in db: Database) throws -> Date? { nil }
 
     /// Deletes only this type's saved configuration within the caller's transaction.
     /// Required by `PluginTypeCapability.urlDecoding` for synced replacements and deletions.
@@ -324,14 +329,20 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
     /// Saves the plugin configuration or state.
     /// Required for all registered plugins, independent of capabilities, built-in plugins may do nothing.
     /// When a database is supplied, save directly without opening another database transaction.
-    /// - Parameter db: The caller's database transaction, or `nil` to use the application database.
+    /// - Parameters:
+    ///   - db: The caller's database transaction, or `nil` to use the application database.
+    ///   - datetime: The sync timestamp to persist, or `nil` to preserve the stored timestamp.
     /// - Throws: An error if saving fails.
-    func savePlugin(db: Database? = nil) throws { fatalError("Not Implemented") }
+    func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {
+        fatalError("Not Implemented")
+    }
 
     /// Deletes the plugin and cleans up resources.
     /// Required for all registered plugins, independent of capabilities, built-in plugins may do nothing.
+    /// When a database is supplied, delete directly without opening another database transaction.
+    /// - Parameter db: The caller's database transaction, or `nil` to use the application database.
     /// - Throws: An error if deletion fails.
-    func deletePlugin() throws { fatalError("Not Implemented") }
+    func deletePlugin(db: Database? = nil) throws { fatalError("Not Implemented") }
 
     /// Checks if the plugin is currently online and reachable.
     /// Required by `PluginCapability.onlineCheck`.

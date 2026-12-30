@@ -59,23 +59,27 @@ import GRDB
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.libraryFailedToUpdateSavedManga.makeError()
         }
+        let syncablePluginIds = queueSync ? SyncService.syncablePluginIds : []
+        let nonSyncablePluginIds = queueSync ? [] : SyncService.nonSyncablePluginIds
         let updated = try await appDb.write { db in
             var updated: [SavedMangaModel] = []
             for var libraryItem in libraryItems {
                 if libraryItem.collectionId?.isEmpty == true { libraryItem.collectionId = nil }
                 if !queueSync {
-                    guard let mutation = SyncMutation(savedManga: libraryItem),
+                    guard !nonSyncablePluginIds.contains(libraryItem.pluginId),
+                        let mutation = SyncMutation(savedManga: libraryItem),
                         try SyncService.shouldApply(mutation, in: db)
                     else { continue }
                     if let current = try SavedMangaModel.fetchOne(
                         db, key: ["mangaId": libraryItem.mangaId, "pluginId": libraryItem.pluginId]),
-                        !current.shouldSync
-                            || !mutation.wins(over: SyncMutation.milliseconds(current.datetime))
+                        !mutation.wins(over: SyncMutation.milliseconds(current.datetime))
                     {
                         continue
                     }
                 }
-                if queueSync { libraryItem = try SyncService.enqueue(libraryItem, in: db) }
+                if queueSync, syncablePluginIds.contains(libraryItem.pluginId) {
+                    libraryItem = try SyncService.enqueue(libraryItem, in: db)
+                }
                 try libraryItem.upsert(db)
                 updated.append(libraryItem)
             }
@@ -101,6 +105,7 @@ import GRDB
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.libraryFailedToDeleteSavedManga.makeError()
         }
+        let shouldSync = SyncService.shouldSync(pluginId: pluginId, default: !queueSync)
         let mutation = SyncMutation(
             entry: .savedManga(key: .init(pluginId: pluginId, mangaId: mangaId), payload: nil),
             action: .delete, date: datetime ?? Date())
@@ -108,15 +113,12 @@ import GRDB
             let key = ["mangaId": mangaId, "pluginId": pluginId]
             let current = try SavedMangaModel.fetchOne(db, key: key)
             if datetime != nil {
-                guard try SyncService.shouldApply(mutation, in: db) else { return nil }
-                if let current,
-                    !current.shouldSync
-                        || !mutation.wins(over: SyncMutation.milliseconds(current.datetime))
-                {
+                guard shouldSync, try SyncService.shouldApply(mutation, in: db) else { return nil }
+                if let current, !mutation.wins(over: SyncMutation.milliseconds(current.datetime)) {
                     return nil
                 }
             }
-            if queueSync, current?.shouldSync == true { try SyncService.enqueue(mutation, in: db) }
+            if queueSync, shouldSync, current != nil { try SyncService.enqueue(mutation, in: db) }
             return try SavedMangaModel.deleteOne(db, key: key)
         }
 
@@ -127,16 +129,11 @@ import GRDB
         return result
     }
 
-    func getAll(shouldSync: Bool? = nil) -> [SavedMangaModel] {
+    func getAll() -> [SavedMangaModel] {
         do {
             return try DbService.shared.appDb?
-                .read { db in
-                    var request = SavedMangaModel.order(Column("datetime").desc)
-                    if let shouldSync {
-                        request = request.filter(Column("shouldSync") == shouldSync)
-                    }
-                    return try request.fetchAll(db)
-                } ?? []
+                .read { db in try SavedMangaModel.order(Column("datetime").desc).fetchAll(db) }
+                ?? []
         } catch {
             Logger.collectionService.error("Failed to get library mangas", error: error)
             return []
@@ -242,6 +239,7 @@ import GRDB
             throw MankaiErrorCode.libraryFailedToDeleteCollection.makeError()
         }
         let now = Date()
+        let syncablePluginIds = SyncService.syncablePluginIds
         let mutation = SyncMutation(
             entry: .collection(key: .init(id: id), payload: nil), action: .delete, date: now)
         let (deleted, movedItems) = try await appDb.write { db -> (Bool, [SavedMangaModel]) in
@@ -255,7 +253,9 @@ import GRDB
             for var item in items {
                 item.collectionId = nil
                 item.datetime = now
-                item = try SyncService.enqueue(item, in: db)
+                if syncablePluginIds.contains(item.pluginId) {
+                    item = try SyncService.enqueue(item, in: db)
+                }
                 try item.upsert(db)
                 moved.append(item)
             }

@@ -172,7 +172,7 @@ class FsBrowsablePlugin: GenericBrowsablePlugin<URL, FilesystemSession> {
         return results
     }
 
-    override func savePlugin(db: Database? = nil) throws {
+    override func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {
         Logger.fsBrowsablePlugin.debug("Saving plugin: \(id)")
         let bookmarkData = try url.bookmarkData(
             options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
@@ -188,14 +188,17 @@ class FsBrowsablePlugin: GenericBrowsablePlugin<URL, FilesystemSession> {
         }
     }
 
-    override func deletePlugin() throws {
+    override func deletePlugin(db: Database? = nil) throws {
         Logger.fsBrowsablePlugin.debug("Deleting plugin: \(id)")
-        guard let db = DbService.shared.appDb else {
-            throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError()
+        if let db {
+            _ = try FsBrowsablePluginModel.deleteOne(db, key: id)
+        } else {
+            guard let dbPool = DbService.shared.appDb else {
+                throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError()
+            }
+            _ = try dbPool.write { db in try FsBrowsablePluginModel.deleteOne(db, key: id) }
         }
-
-        _ = try db.write { db in try FsBrowsablePluginModel.deleteOne(db, key: id) }
-        try super.deletePlugin()
+        try super.deletePlugin(db: db)
     }
 
     override func parserFile(relativePath: String, cacheKey: String) async throws -> ParserFile {

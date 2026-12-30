@@ -16,8 +16,6 @@ struct SavedMangaModel {
     var latestChapter: Chapter?
     var collectionId: String?
 
-    var shouldSync: Bool = true
-
     static func createTable(_ db: Database) throws {
         try db.create(table: SavedMangaModel.databaseTableName, ifNotExists: true) {
             $0.primaryKey(["mangaId", "pluginId"])
@@ -28,8 +26,6 @@ struct SavedMangaModel {
             $0.column("updates", .boolean).notNull()
             $0.column("latestChapter", .text)
             $0.column("collectionId", .text)
-
-            $0.column("shouldSync", .boolean).notNull().defaults(to: true)
         }
     }
 }

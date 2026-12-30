@@ -265,14 +265,13 @@ final class NfsBrowsablePlugin: GenericBrowsablePlugin<NfsConnectionConfiguratio
 
     override class var typeCapabilities: [PluginTypeCapability] { [.urlDecoding, .download] }
 
-    override func encodeURL() -> String { BrowsablePluginUtilities.encode(model) }
+    override func encodeURL() -> String { BrowsablePluginUtilities.encode(model.payload) }
 
     override class func decodeURL(_ url: String, sourceId: String? = nil) async -> Plugin? {
-        guard var model: NfsBrowsablePluginModel = BrowsablePluginUtilities.decode(url) else {
-            return nil
-        }
-        if let sourceId { model.id = sourceId }
-        return try? fromDataModel(model)
+        guard var payload: NfsBrowsablePluginModel.Payload = BrowsablePluginUtilities.decode(url)
+        else { return nil }
+        if let sourceId { payload.id = sourceId }
+        return try? fromDataModel(NfsBrowsablePluginModel(payload: payload))
     }
 
     private static func fromDataModel(_ model: NfsBrowsablePluginModel) throws -> NfsBrowsablePlugin
@@ -285,8 +284,12 @@ final class NfsBrowsablePlugin: GenericBrowsablePlugin<NfsConnectionConfiguratio
 
     override class func loadStoredURL(_ id: String, in db: Database) throws -> String? {
         try NfsBrowsablePluginModel.fetchOne(db, key: id)
-            .map { BrowsablePluginUtilities.encode($0) }
+            .map { BrowsablePluginUtilities.encode($0.payload) }
     }
+
+    nonisolated override class func loadStoredDatetime(_ id: String, in db: Database) throws
+        -> Date?
+    { try NfsBrowsablePluginModel.fetchDatetime(id: id, in: db) }
 
     override class func deleteStoredPlugin(_ id: String, in db: Database) throws {
         _ = try NfsBrowsablePluginModel.deleteOne(db, key: id)
@@ -313,14 +316,7 @@ final class NfsBrowsablePlugin: GenericBrowsablePlugin<NfsConnectionConfiguratio
 
         var results: [NfsBrowsablePlugin] = []
         for model in models {
-            do {
-                let configuration = try NfsConnectionConfiguration(
-                    host: model.host, export: model.export)
-                try results.append(
-                    NfsBrowsablePlugin(
-                        id: model.id, name: model.name, configuration: configuration,
-                        shouldSync: model.shouldSync))
-            } catch {
+            do { try results.append(fromDataModel(model)) } catch {
                 Logger.nfsBrowsablePlugin.error(
                     "Failed to load NFS plugin \(model.id)", error: error)
             }
@@ -328,27 +324,35 @@ final class NfsBrowsablePlugin: GenericBrowsablePlugin<NfsConnectionConfiguratio
         return results
     }
 
-    override func savePlugin(db: Database? = nil) throws {
+    override func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {
         Logger.nfsBrowsablePlugin.debug("Saving NFS plugin: \(id)")
-        let model = model
         if let db {
-            try model.save(db)
+            try savePlugin(in: db, datetime: datetime)
         } else {
             guard let dbPool = DbService.shared.appDb else {
                 throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError()
             }
-            try dbPool.write { db in try model.save(db) }
+            try dbPool.write { db in try savePlugin(in: db, datetime: datetime) }
         }
     }
 
-    override func deletePlugin() throws {
-        Logger.nfsBrowsablePlugin.debug("Deleting NFS plugin: \(id)")
-        guard let db = DbService.shared.appDb else {
-            throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError()
-        }
+    private func savePlugin(in db: Database, datetime: Date?) throws {
+        var model = model
+        model.datetime = try datetime ?? Self.loadStoredDatetime(id, in: db) ?? Date()
+        try model.save(db)
+    }
 
-        _ = try db.write { db in try NfsBrowsablePluginModel.deleteOne(db, key: id) }
-        try super.deletePlugin()
+    override func deletePlugin(db: Database? = nil) throws {
+        Logger.nfsBrowsablePlugin.debug("Deleting NFS plugin: \(id)")
+        if let db {
+            _ = try NfsBrowsablePluginModel.deleteOne(db, key: id)
+        } else {
+            guard let dbPool = DbService.shared.appDb else {
+                throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError()
+            }
+            _ = try dbPool.write { db in try NfsBrowsablePluginModel.deleteOne(db, key: id) }
+        }
+        try super.deletePlugin(db: db)
     }
 
 }

@@ -1181,7 +1181,7 @@ struct ReaderScreen: View {
             mangaId: manga.id, pluginId: plugin.id, datetime: Date(), chapterId: chapter.id,
             chapterTitle: sourceTitle, chapterIndex: chapterIndex ?? 0,
             chapterCount: chapterIndex == nil ? 0 : chapters.count, page: page,
-            pageCount: max(totalPages, 0), shouldSync: plugin.supports(.sync))
+            pageCount: max(totalPages, 0))
 
         do {
             if !usesDownloadedMetadata {

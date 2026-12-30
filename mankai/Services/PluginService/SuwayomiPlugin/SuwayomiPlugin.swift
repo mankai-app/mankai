@@ -51,7 +51,7 @@ final class SuwayomiPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         model = SuwayomiPluginModel(
             id: id ?? configuration.baseURL.stablePluginID(prefix: "suwayomi"),
             baseUrl: configuration.baseURL.absoluteString, name: name, username: username,
-            password: password, authMode: authMode)
+            password: password, authMode: authMode, datetime: Date())
         session = SuwayomiSession(configuration: configuration)
 
         super.init()
@@ -177,29 +177,42 @@ final class SuwayomiPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         return try fromDataModel(model).encodeURL()
     }
 
+    nonisolated override class func loadStoredDatetime(_ id: String, in db: Database) throws
+        -> Date?
+    { try SuwayomiPluginModel.fetchDatetime(id: id, in: db) }
+
     override class func deleteStoredPlugin(_ id: String, in db: Database) throws {
         _ = try SuwayomiPluginModel.filter(Column("id") == id).deleteAll(db)
     }
 
-    override func savePlugin(db: Database? = nil) throws {
-        let model = model
+    override func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {
         if let db {
-            try model.save(db)
+            try savePlugin(in: db, datetime: datetime)
         } else {
             guard let dbPool = DbService.shared.appDb else {
                 throw MankaiErrorCode.pluginSuwayomiDatabaseNotAvailable.makeError()
             }
-            try dbPool.write { try model.save($0) }
+            try dbPool.write { try savePlugin(in: $0, datetime: datetime) }
         }
     }
 
-    override func deletePlugin() throws {
-        guard let db = DbService.shared.appDb else {
+    private func savePlugin(in db: Database, datetime: Date?) throws {
+        var model = model
+        model.datetime = try datetime ?? Self.loadStoredDatetime(model.id, in: db) ?? Date()
+        try model.save(db)
+    }
+
+    override func deletePlugin(db: Database? = nil) throws {
+        if let db {
+            try Self.deleteStoredPlugin(id, in: db)
+            return
+        }
+        guard let dbPool = DbService.shared.appDb else {
             throw MankaiErrorCode.pluginSuwayomiDatabaseNotAvailable.makeError()
         }
 
         let id = id
-        try db.write { try Self.deleteStoredPlugin(id, in: $0) }
+        try dbPool.write { try Self.deleteStoredPlugin(id, in: $0) }
     }
 
     // MARK: - Manga API

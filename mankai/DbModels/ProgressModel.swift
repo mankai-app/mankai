@@ -19,8 +19,6 @@ struct ProgressModel {
     var page: Int
     var pageCount: Int
 
-    var shouldSync: Bool = true
-
     static func createTable(_ db: Database) throws {
         try db.create(table: ProgressModel.databaseTableName, ifNotExists: true) {
             $0.primaryKey(["mangaId", "pluginId"])
@@ -34,8 +32,6 @@ struct ProgressModel {
             $0.column("chapterCount", .integer).notNull()
             $0.column("page", .integer).notNull()
             $0.column("pageCount", .integer).notNull()
-
-            $0.column("shouldSync", .boolean).notNull().defaults(to: true)
         }
     }
 }

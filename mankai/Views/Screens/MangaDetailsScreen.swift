@@ -260,7 +260,7 @@ struct MangaDetailsScreen: View {
                 } else {
                     let newLibraryItem = SavedMangaModel(
                         mangaId: manga.id, pluginId: plugin.id, datetime: Date(), updates: false,
-                        latestChapter: manga.latestChapter, shouldSync: plugin.supports(.sync))
+                        latestChapter: manga.latestChapter)
 
                     if let detailedManga {
                         let mangaModel = MangaSnapshotService.shared.makeSnapshot(
@@ -382,7 +382,7 @@ struct MangaDetailsScreen: View {
                     if let progress = progress {
                         HStack(spacing: 4) {
                             HStack {
-                                if !progress.shouldSync {
+                                if !plugin.supports(.sync) {
                                     Image("custom.arrow.trianglehead.2.clockwise.rotate.90.slash")
                                         .foregroundStyle(.orange)
                                 }

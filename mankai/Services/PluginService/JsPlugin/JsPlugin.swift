@@ -284,6 +284,10 @@ final class JsPlugin: Plugin, Configurable {
         return fromDataModel(model)?.encodedURL
     }
 
+    nonisolated override class func loadStoredDatetime(_ id: String, in db: Database) throws
+        -> Date?
+    { try JsPluginModel.fetchDatetime(id: id, in: db) }
+
     override class func deleteStoredPlugin(_ id: String, in db: Database) throws {
         _ = try JsPluginModel.filter(Column("id") == id).deleteAll(db)
     }
@@ -312,21 +316,25 @@ final class JsPlugin: Plugin, Configurable {
 
     // MARK: - Methods
 
-    override func savePlugin(db: Database? = nil) throws {
+    override func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {
         Logger.jsPlugin.debug("Saving plugin: \(id)")
         if let db {
-            try makeModel().save(db)
+            try savePlugin(in: db, datetime: datetime)
             return
         }
         guard let dbPool = DbService.shared.appDb else {
             throw MankaiErrorCode.pluginJavascriptDatabaseNotAvailable.makeError()
         }
 
-        let model = makeModel()
-        try dbPool.write { db in try model.save(db) }
+        try dbPool.write { db in try savePlugin(in: db, datetime: datetime) }
     }
 
-    private func makeModel() -> JsPluginModel {
+    private func savePlugin(in db: Database, datetime: Date?) throws {
+        let datetime = try datetime ?? Self.loadStoredDatetime(id, in: db) ?? Date()
+        try makeModel(datetime: datetime).save(db)
+    }
+
+    private func makeModel(datetime: Date) -> JsPluginModel {
         let scriptsDict = _scripts.reduce(into: [String: String]()) { dict, pair in
             dict[pair.key.rawValue] = pair.value
         }
@@ -341,11 +349,16 @@ final class JsPlugin: Plugin, Configurable {
             capabilities: _capabilities.filter { $0 != .sync && $0 != .urlEncoding },
             localizations: _localizations)
         return JsPluginModel(
-            id: id, meta: metadata, configValues: Array(_configValues.values), sourceURL: sourceURL)
+            id: id, meta: metadata, configValues: Array(_configValues.values), sourceURL: sourceURL,
+            datetime: datetime)
     }
 
-    override func deletePlugin() throws {
+    override func deletePlugin(db: Database? = nil) throws {
         Logger.jsPlugin.debug("Deleting plugin: \(id)")
+        if let db {
+            try Self.deleteStoredPlugin(id, in: db)
+            return
+        }
         guard let dbPool = DbService.shared.appDb else {
             throw MankaiErrorCode.pluginJavascriptDatabaseNotAvailable.makeError()
         }

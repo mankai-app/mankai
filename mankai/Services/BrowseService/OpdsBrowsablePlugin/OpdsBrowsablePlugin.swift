@@ -241,14 +241,13 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
 
     override class var syncType: String? { "opds" }
 
-    override func encodeURL() -> String { BrowsablePluginUtilities.encode(model) }
+    override func encodeURL() -> String { BrowsablePluginUtilities.encode(model.payload) }
 
     override class func decodeURL(_ url: String, sourceId: String? = nil) async -> Plugin? {
-        guard var model: OpdsBrowsablePluginModel = BrowsablePluginUtilities.decode(url) else {
-            return nil
-        }
-        if let sourceId { model.id = sourceId }
-        return try? fromDataModel(model)
+        guard var payload: OpdsBrowsablePluginModel.Payload = BrowsablePluginUtilities.decode(url)
+        else { return nil }
+        if let sourceId { payload.id = sourceId }
+        return try? fromDataModel(OpdsBrowsablePluginModel(payload: payload))
     }
 
     private static func fromDataModel(_ model: OpdsBrowsablePluginModel) throws
@@ -263,8 +262,12 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
 
     override class func loadStoredURL(_ id: String, in db: Database) throws -> String? {
         try OpdsBrowsablePluginModel.fetchOne(db, key: id)
-            .map { BrowsablePluginUtilities.encode($0) }
+            .map { BrowsablePluginUtilities.encode($0.payload) }
     }
+
+    nonisolated override class func loadStoredDatetime(_ id: String, in db: Database) throws
+        -> Date?
+    { try OpdsBrowsablePluginModel.fetchDatetime(id: id, in: db) }
 
     override class func deleteStoredPlugin(_ id: String, in db: Database) throws {
         _ = try OpdsBrowsablePluginModel.deleteOne(db, key: id)
@@ -293,15 +296,7 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
 
         var results: [OpdsBrowsablePlugin] = []
         for model in models {
-            do {
-                let configuration = try OpdsConnectionConfiguration(
-                    catalogURL: model.catalogURL, username: model.username, password: model.password
-                )
-                try results.append(
-                    OpdsBrowsablePlugin(
-                        id: model.id, name: model.name, configuration: configuration,
-                        shouldSync: model.shouldSync))
-            } catch {
+            do { try results.append(fromDataModel(model)) } catch {
                 Logger.opdsBrowsablePlugin.error(
                     "Failed to load OPDS plugin \(model.id)", error: error)
             }
@@ -309,29 +304,41 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
         return results
     }
 
-    override func savePlugin(db: Database? = nil) throws {
+    override func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {
         Logger.opdsBrowsablePlugin.debug("Saving OPDS plugin: \(id)")
-        let model = model
         if let db {
-            try model.save(db)
+            try savePlugin(in: db, datetime: datetime)
         } else {
             guard let dbPool = DbService.shared.appDb else {
                 throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError()
             }
-            try dbPool.write { db in try model.save(db) }
+            try dbPool.write { db in try savePlugin(in: db, datetime: datetime) }
         }
     }
 
-    override func deletePlugin() throws {
+    private func savePlugin(in db: Database, datetime: Date?) throws {
+        var model = model
+        model.datetime = try datetime ?? Self.loadStoredDatetime(id, in: db) ?? Date()
+        try model.save(db)
+    }
+
+    override func deletePlugin(db: Database? = nil) throws {
         Logger.opdsBrowsablePlugin.debug("Deleting OPDS plugin: \(id)")
-        guard let appDb = DbService.shared.appDb,
-            let opdsDb = DbService.shared.openOpdsBrowsablePluginDb()
-        else { throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError() }
+        guard let opdsDb = DbService.shared.openOpdsBrowsablePluginDb() else {
+            throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError()
+        }
+        if let db {
+            _ = try OpdsBrowsablePluginModel.deleteOne(db, key: id)
+        } else {
+            guard let appDb = DbService.shared.appDb else {
+                throw MankaiErrorCode.browseFilesystemDatabaseNotAvailable.makeError()
+            }
+            _ = try appDb.write { db in try OpdsBrowsablePluginModel.deleteOne(db, key: id) }
+        }
 
         _ = try opdsDb.write { db in
             try OpdsBrowsableBookModel.filter(Column("pluginId") == id).deleteAll(db)
         }
-        _ = try appDb.write { db in try OpdsBrowsablePluginModel.deleteOne(db, key: id) }
 
         try FileUtilities.removeIfPresent(at: temporaryDirectory)
     }

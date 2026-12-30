@@ -174,7 +174,7 @@ struct HistoryItemView: View {
                             HStack {
                                 Text(manga?.title ?? progress.mangaId).lineLimit(1)
 
-                                if !progress.shouldSync {
+                                if plugin?.supports(.sync) == false {
                                     Image("custom.arrow.trianglehead.2.clockwise.rotate.90.slash")
                                         .foregroundStyle(.orange).font(.subheadline)
                                 }

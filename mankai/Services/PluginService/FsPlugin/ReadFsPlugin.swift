@@ -175,7 +175,7 @@ class ReadFsPlugin: Plugin {
 
     // MARK: - Override Methods
 
-    override func savePlugin(db: Database? = nil) throws {
+    override func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {
         Logger.fsPlugin.debug("Saving plugin: \(id)")
         let bookmarkData = try url.bookmarkData(
             options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
@@ -196,13 +196,17 @@ class ReadFsPlugin: Plugin {
         }
     }
 
-    override func deletePlugin() throws {
+    override func deletePlugin(db: Database? = nil) throws {
         Logger.fsPlugin.debug("Deleting plugin: \(id)")
-        guard let db = DbService.shared.appDb else {
+        if let db {
+            _ = try FsPluginModel.deleteOne(db, key: id)
+            return
+        }
+        guard let dbPool = DbService.shared.appDb else {
             throw MankaiErrorCode.pluginFilesystemDatabaseNotAvailable.makeError()
         }
 
-        _ = try db.write { db in try FsPluginModel.deleteOne(db, key: id) }
+        _ = try dbPool.write { db in try FsPluginModel.deleteOne(db, key: id) }
     }
 
     override func isOnline() async throws -> Bool { db != nil }

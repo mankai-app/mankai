@@ -119,9 +119,11 @@ class PluginWrapper: Plugin {
         try configurablePlugin.resetConfigs()
     }
 
-    override func savePlugin(db: Database? = nil) throws { try plugin.savePlugin(db: db) }
+    override func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {
+        try plugin.savePlugin(db: db, datetime: datetime)
+    }
 
-    override func deletePlugin() throws { try plugin.deletePlugin() }
+    override func deletePlugin(db: Database? = nil) throws { try plugin.deletePlugin(db: db) }
 
     func clearMemoryCache() {
         guard let cache else { return }

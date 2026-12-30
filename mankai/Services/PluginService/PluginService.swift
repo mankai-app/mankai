@@ -18,10 +18,14 @@ enum PluginAddConflictResolution: Equatable {
     static let shared = PluginService()
 
     /// Each loader owns its stored instances, including any editable variants.
-    private static let pluginTypes: [Plugin.Type] = [
+    nonisolated private static let pluginTypes: [Plugin.Type] = [
         AppDirPlugin.self, JsPlugin.self, ReadFsPlugin.self, HttpPlugin.self, KomgaPlugin.self,
         KavitaPlugin.self, SuwayomiPlugin.self
     ]
+
+    nonisolated static func storedDatetime(for id: String, in db: Database) throws -> Date? {
+        try pluginTypes.compactMap { try $0.loadStoredDatetime(id, in: db) }.max()
+    }
 
     private init() {
         Logger.pluginService.debug("Initializing PluginService")
@@ -47,18 +51,27 @@ enum PluginAddConflictResolution: Equatable {
 
     /// Reconstruct and save a downloaded plugin without queueing it again.
     func updatePlugin(url: String, type: String, pluginId: String, datetime: Date) async throws {
-        if let plugin = _plugins[pluginId], plugin.syncType == type, plugin.supports(.urlEncoding),
-            plugin.encodeURL() == url
-        {
-            return
-        }
         let mutation = SyncMutation(
             entry: .plugin(key: .init(pluginId: pluginId), payload: .init(url: url, type: type)),
             date: datetime)
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.syncHttpInvalidResponse.makeError()
         }
-        let shouldApply = try await appDb.read { try SyncService.shouldApply(mutation, in: $0) }
+        if let plugin = _plugins[pluginId], plugin.syncType == type, plugin.supports(.urlEncoding),
+            plugin.encodeURL() == url
+        {
+            try update(plugin: plugin, mutation: mutation, replace: false)
+            return
+        }
+        let shouldApply = try await appDb.read { db in
+            guard try SyncService.shouldApply(mutation, in: db) else { return false }
+            if let current = try Self.storedDatetime(for: pluginId, in: db),
+                !mutation.wins(over: SyncMutation.milliseconds(current))
+            {
+                return false
+            }
+            return true
+        }
         guard shouldApply else { return }
 
         let decodedPlugin = await decodeURL(url, type: type, sourceId: pluginId)
@@ -70,19 +83,24 @@ enum PluginAddConflictResolution: Equatable {
         try update(plugin: plugin, mutation: mutation)
     }
 
-    private func update(plugin: Plugin, mutation: SyncMutation) throws {
+    private func update(plugin: Plugin, mutation: SyncMutation, replace: Bool = true) throws {
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.syncHttpInvalidResponse.makeError()
         }
         let sourceId = plugin.id
         let updated = try appDb.write { db in
             guard try SyncService.shouldApply(mutation, in: db) else { return false }
-            try deleteStoredPlugins(sourceId, in: db)
-            try plugin.savePlugin(db: db)
+            if let current = try Self.storedDatetime(for: sourceId, in: db),
+                !mutation.wins(over: SyncMutation.milliseconds(current))
+            {
+                return false
+            }
+            if replace { try deleteStoredPlugins(sourceId, in: db) }
+            try plugin.savePlugin(db: db, datetime: mutation.date)
             return true
         }
 
-        if updated {
+        if updated, replace {
             _plugins[sourceId] = PluginWrapper.wrapping(plugin)
             objectWillChange.send()
         }
@@ -90,6 +108,7 @@ enum PluginAddConflictResolution: Equatable {
 
     /// Downloaded deletions keep the plugin's library and progress and never enqueue a delete.
     func deletePlugin(_ sourceId: String, datetime: Date) throws {
+        if let plugin = _plugins[sourceId], !plugin.supports(.urlEncoding) { return }
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.syncHttpInvalidResponse.makeError()
         }
@@ -98,6 +117,11 @@ enum PluginAddConflictResolution: Equatable {
             date: datetime)
         let deleted = try appDb.write { db in
             guard try SyncService.shouldApply(mutation, in: db) else { return false }
+            if let current = try Self.storedDatetime(for: sourceId, in: db),
+                !mutation.wins(over: SyncMutation.milliseconds(current))
+            {
+                return false
+            }
             try deleteStoredPlugins(sourceId, in: db)
             return true
         }
@@ -146,11 +170,15 @@ enum PluginAddConflictResolution: Equatable {
             let storedURL = try Self.pluginTypes.first(where: { $0.syncType == type })?
                 .loadStoredURL(plugin.id, in: db)
 
+            let datetime: Date?
             if storedURL != url {
-                try SyncService.enqueuePlugin(id: plugin.id, url: url, type: type, in: db)
+                datetime = try SyncService.enqueuePlugin(
+                    id: plugin.id, url: url, type: type, in: db)
+            } else {
+                datetime = nil
             }
 
-            try plugin.savePlugin(db: db)
+            try plugin.savePlugin(db: db, datetime: datetime)
         }
     }
 
@@ -206,15 +234,19 @@ enum PluginAddConflictResolution: Equatable {
         Logger.pluginService.debug("Removing plugin: \(id)")
         if let plugin = _plugins[id] {
             do {
-                try plugin.deletePlugin()
                 if plugin.supports(.urlEncoding) {
                     guard let appDb = DbService.shared.appDb else {
                         throw MankaiErrorCode.syncHttpInvalidResponse.makeError()
                     }
                     let mutation = SyncMutation(
                         entry: .plugin(key: .init(pluginId: id), payload: nil), action: .delete)
-                    _ = try appDb.write { db in try SyncService.enqueue(mutation, in: db) }
+                    try appDb.write { db in
+                        _ = try SyncService.enqueue(mutation, in: db)
+                        try plugin.deletePlugin(db: db)
+                    }
                     SyncService.shared.scheduleSync()
+                } else {
+                    try plugin.deletePlugin()
                 }
                 _plugins[id] = nil
                 objectWillChange.send()

@@ -18,9 +18,9 @@ final class DummyPlugin: Plugin {
     init(_ id: String) { _id = id }
 
     /// DummyPlugin cannot be saved
-    override func savePlugin(db: Database? = nil) throws {}
+    override func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {}
 
-    override func deletePlugin() throws {}
+    override func deletePlugin(db: Database? = nil) throws {}
 
     override func isOnline() async throws -> Bool {
         throw MankaiErrorCode.pluginDummyCannotBeUsed.makeError()

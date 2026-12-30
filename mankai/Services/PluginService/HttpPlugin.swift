@@ -204,6 +204,10 @@ class HttpPlugin: Plugin {
         return fromDataModel(model)?.encodedURL
     }
 
+    nonisolated override class func loadStoredDatetime(_ id: String, in db: Database) throws
+        -> Date?
+    { try HttpPluginModel.fetchDatetime(id: id, in: db) }
+
     override class func deleteStoredPlugin(_ id: String, in db: Database) throws {
         _ = try HttpPluginModel.filter(Column("id") == id).deleteAll(db)
     }
@@ -297,21 +301,25 @@ class HttpPlugin: Plugin {
 
     // MARK: - Methods
 
-    override func savePlugin(db: Database? = nil) throws {
+    override func savePlugin(db: Database? = nil, datetime: Date? = nil) throws {
         Logger.httpPlugin.debug("Saving plugin: \(id)")
         if let db {
-            try makeModel().save(db)
+            try savePlugin(in: db, datetime: datetime)
             return
         }
         guard let dbPool = DbService.shared.appDb else {
             throw MankaiErrorCode.pluginHttpDatabaseNotAvailable.makeError()
         }
 
-        let model = try makeModel()
-        try dbPool.write { db in try model.save(db) }
+        try dbPool.write { db in try savePlugin(in: db, datetime: datetime) }
     }
 
-    private func makeModel() throws -> HttpPluginModel {
+    private func savePlugin(in db: Database, datetime: Date?) throws {
+        let datetime = try datetime ?? Self.loadStoredDatetime(id, in: db) ?? Date()
+        try makeModel(datetime: datetime).save(db)
+    }
+
+    private func makeModel(datetime: Date) throws -> HttpPluginModel {
         let editorEnabled = self is EditableHttpPlugin
         let metadata = HttpPluginModel.Metadata(
             id: id, name: _name, version: version, description: _description, authors: _authors,
@@ -324,11 +332,16 @@ class HttpPlugin: Plugin {
             localizations: _localizations)
 
         return HttpPluginModel(
-            id: id, baseUrl: baseUrl, meta: metadata, configValues: try storedConfigValues())
+            id: id, baseUrl: baseUrl, meta: metadata, configValues: try storedConfigValues(),
+            datetime: datetime)
     }
 
-    override func deletePlugin() throws {
+    override func deletePlugin(db: Database? = nil) throws {
         Logger.httpPlugin.debug("Deleting plugin: \(id)")
+        if let db {
+            try Self.deleteStoredPlugin(id, in: db)
+            return
+        }
         guard let dbPool = DbService.shared.appDb else {
             throw MankaiErrorCode.pluginHttpDatabaseNotAvailable.makeError()
         }

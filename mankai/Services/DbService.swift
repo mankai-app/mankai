@@ -238,3 +238,9 @@ import GRDB
         Logger.dbService.debug("Closed opdsBrowsablePluginDb pool")
     }
 }
+
+extension TableRecord {
+    static func fetchDatetime(id: String, in db: Database) throws -> Date? {
+        try Date.fetchOne(db, select(Column("datetime")).filter(Column("id") == id))
+    }
+}

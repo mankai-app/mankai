@@ -5,6 +5,7 @@
 //  Created by Travis XU on 9/10/2026.
 //
 
+import Foundation
 import GRDB
 
 struct SuwayomiPluginModel {
@@ -14,6 +15,7 @@ struct SuwayomiPluginModel {
     var username: String
     var password: String
     var authMode: String
+    var datetime: Date
 
     static func createTable(_ db: Database) throws {
         try db.create(table: databaseTableName, ifNotExists: true) {
@@ -24,6 +26,7 @@ struct SuwayomiPluginModel {
             $0.column("username", .text).notNull()
             $0.column("password", .text).notNull()
             $0.column("authMode", .text).notNull()
+            $0.column("datetime", .datetime).notNull()
         }
     }
 }
