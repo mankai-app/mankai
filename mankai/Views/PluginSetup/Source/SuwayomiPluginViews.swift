@@ -54,7 +54,9 @@ import SwiftUI
 
 extension SuwayomiPlugin.Credentials: PluginAuthenticationCredentials {
     mutating func autofill(from values: [String: String]) {
-        if let username = values["username"] { self.username = username }
+        if let username = PluginURLConfiguration.credentialIdentifier(in: values) {
+            self.username = username
+        }
         if let password = values["password"] { self.password = password }
         if let value = values["authMode"],
             let mode = SuwayomiConnectionConfiguration.AuthMode(rawValue: value)

@@ -123,6 +123,8 @@ final class JsPlugin: Plugin, Configurable {
     // MARK: - Authentication
 
     private(set) var authentication: AuthSettings?
+    var configuredIdentifier = ""
+    var configuredPassword = ""
     var signInNotificationState: SignInNotificationState = .idle
 
     // MARK: - Methods Scripts
@@ -239,30 +241,30 @@ final class JsPlugin: Plugin, Configurable {
     }
 
     static func fromUrl(_ urlString: String, sourceId: String? = nil) async -> JsPlugin? {
-        let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed) else { return nil }
+        guard let configuration = PluginURLConfiguration(urlString) else { return nil }
 
-        guard let (data, _) = try? await CloudflareChallengeService.shared.data(from: url) else {
-            return nil
-        }
+        guard
+            let (data, _) = try? await CloudflareChallengeService.shared.data(
+                from: configuration.baseURL)
+        else { return nil }
 
         guard let metadata = try? JsPluginModel.Metadata.decoded(from: data),
             let plugin = fromMetadata(metadata, sourceId: sourceId)
         else { return nil }
         let configMap = Dictionary(
             plugin._configs.controls.map { ($0.key, $0) }, uniquingKeysWith: { _, last in last })
-        let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
 
         var matchedConfigValues: [ConfigValue] = []
-        for item in queryItems {
-            guard let config = configMap[item.name] else { continue }
-            let parsedValue = config.type.parseValue(item.value ?? "")
-            matchedConfigValues.append(ConfigValue(key: item.name, value: parsedValue))
+        for (key, value) in configuration.configValues {
+            guard let config = configMap[key] else { continue }
+            let parsedValue = config.type.parseValue(value)
+            matchedConfigValues.append(ConfigValue(key: key, value: parsedValue))
         }
 
         if !matchedConfigValues.isEmpty { plugin.setConfigValues(matchedConfigValues) }
+        plugin.configureCredentials(from: configuration)
 
-        plugin.sourceURL = trimmed
+        plugin.sourceURL = configuration.baseURL.absoluteString
 
         return plugin
     }

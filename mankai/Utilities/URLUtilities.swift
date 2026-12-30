@@ -107,6 +107,15 @@ struct PluginURLConfiguration: Sendable {
         configValues = values
     }
 
+    static func credentialIdentifier(
+        in values: [String: String], preferring preferredKey: String = "username"
+    ) -> String? {
+        let fallbackKey = preferredKey == "email" ? "username" : "email"
+        let candidates = [values[preferredKey], values[fallbackKey]].compactMap { $0 }
+        return candidates.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            ?? candidates.first
+    }
+
     func url(overriding values: [String: String]) -> URL? {
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
             return nil

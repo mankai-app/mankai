@@ -30,8 +30,9 @@ struct PasswordOrAPIKeyCredentials: Sendable {
 
     /// Returns nil when a setup link contains no credential fields.
     static func fromSetupLink(_ values: [String: String]) -> Self? {
+        let username = PluginURLConfiguration.credentialIdentifier(in: values)
         guard
-            values["username"] != nil || values["password"] != nil || values["apiKey"] != nil
+            username != nil || values["password"] != nil || values["apiKey"] != nil
                 || values["authMode"] != nil
         else { return nil }
 
@@ -40,7 +41,7 @@ struct PasswordOrAPIKeyCredentials: Sendable {
             apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .password : .apiKey
         return Self(
             authMode: values["authMode"].flatMap(Mode.init(rawValue:)) ?? inferredMode,
-            username: values["username"] ?? "", password: values["password"] ?? "", apiKey: apiKey)
+            username: username ?? "", password: values["password"] ?? "", apiKey: apiKey)
     }
 
     var selectedCredentials: Self {

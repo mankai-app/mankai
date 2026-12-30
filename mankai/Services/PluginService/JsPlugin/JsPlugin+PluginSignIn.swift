@@ -9,9 +9,6 @@ import Combine
 import Foundation
 
 extension JsPlugin: PluginSignIn {
-    var configuredIdentifier: String { "" }
-    var configuredPassword: String { "" }
-
     var browserLoginURL: URL? {
         guard let authentication, authentication.method.usesBrowser else { return nil }
         if authentication.method == .oauth { return try? authentication.oauthConfiguration().url }
@@ -50,6 +47,8 @@ extension JsPlugin: PluginSignIn {
         guard accepted else { throw MankaiErrorCode.authInvalidCredentials.makeError() }
 
         try save()
+        configuredIdentifier = identifier
+        configuredPassword = ""
         clearSignInNotification()
     }
 
@@ -74,6 +73,8 @@ extension JsPlugin: PluginSignIn {
         }
 
         try save()
+        configuredIdentifier = ""
+        configuredPassword = ""
     }
 
     private func cookieLogin(save: @escaping @MainActor () throws -> Void) throws -> BrowserLogin {
@@ -138,5 +139,23 @@ extension JsPlugin: PluginSignIn {
             self.clearSignInNotification()
             self.objectWillChange.send()
         }
+    }
+}
+
+extension JsPlugin {
+    func configureCredentials(from configuration: PluginURLConfiguration) {
+        guard let authentication, authentication.method == .basic else {
+            configuredIdentifier = ""
+            configuredPassword = ""
+            return
+        }
+
+        configuredIdentifier =
+            PluginURLConfiguration.credentialIdentifier(
+                in: configuration.configValues, preferring: authentication.identifierKey)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        configuredPassword =
+            configuration.configValues["password"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+            ?? ""
     }
 }

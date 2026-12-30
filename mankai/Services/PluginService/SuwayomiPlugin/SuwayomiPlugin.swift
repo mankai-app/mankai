@@ -140,8 +140,8 @@ final class SuwayomiPlugin: Plugin, Configurable, PluginCredentialConfigurable {
 
         return try? SuwayomiPlugin(
             id: sourceId, baseUrl: configuration.baseURL.absoluteString, name: values["name"] ?? "",
-            username: values["username"] ?? "", password: values["password"] ?? "",
-            authMode: values["authMode"] ?? "none")
+            username: PluginURLConfiguration.credentialIdentifier(in: values) ?? "",
+            password: values["password"] ?? "", authMode: values["authMode"] ?? "none")
     }
 
     private static func fromDataModel(_ model: SuwayomiPluginModel) throws -> SuwayomiPlugin {

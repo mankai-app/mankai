@@ -154,12 +154,27 @@ extension HttpPlugin {
     var encodedURL: String? { configuredURL(baseUrl, values: loginState.configValues) }
 
     func configureCredentials(from configuration: PluginURLConfiguration) {
-        loginState.configValues = basicCredentialKeys.compactMap { key in
-            guard let value = configuration.configValues[key] else { return nil }
-
-            let credential = value.trimmingCharacters(in: .whitespacesAndNewlines)
-            return ConfigValue(key: key, value: credential)
+        guard let authentication, authentication.method == .basic else {
+            loginState.configValues = []
+            return
         }
+
+        var configValues: [ConfigValue] = []
+        if let identifier = PluginURLConfiguration.credentialIdentifier(
+            in: configuration.configValues, preferring: authentication.identifierKey)
+        {
+            configValues.append(
+                ConfigValue(
+                    key: authentication.identifierKey,
+                    value: identifier.trimmingCharacters(in: .whitespacesAndNewlines)))
+        }
+        if let password = configuration.configValues["password"] {
+            configValues.append(
+                ConfigValue(
+                    key: "password", value: password.trimmingCharacters(in: .whitespacesAndNewlines)
+                ))
+        }
+        loginState.configValues = configValues
     }
 
     func loadAuthentication(from configValues: [ConfigValue]) {
