@@ -86,13 +86,12 @@ struct MangaCoverView: View {
         }
     }
 
-    private var effectiveCornerRadius: CGFloat {
-        if let cornerRadius { return cornerRadius }
-
+    static var defaultCornerRadius: CGFloat {
         if #available(iOS 26.0, *) { return 12 }
-
         return 8
     }
+
+    private var effectiveCornerRadius: CGFloat { cornerRadius ?? Self.defaultCornerRadius }
 
     private func loadImage() async {
         guard let coverRequest, let plugin, loadedCover?.request != coverRequest else { return }

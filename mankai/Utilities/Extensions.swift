@@ -146,3 +146,7 @@ extension CollectionModel {
         return .accentColor
     }
 }
+
+extension ProgressModel {
+    var clampedPercentage: Double { percentage.isFinite ? min(max(percentage, 0), 1) : 0 }
+}

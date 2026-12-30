@@ -198,6 +198,18 @@ struct HistoryItemView: View {
                             }
                             .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
 
+                            HStack(spacing: 8) {
+                                ProgressView(value: progress.clampedPercentage)
+                                    .progressViewStyle(.linear)
+
+                                Text(
+                                    progress.clampedPercentage,
+                                    format: .percent.precision(.fractionLength(0))
+                                )
+                                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                            }
+
                             Text(progress.datetime.formatted()).font(.caption)
                                 .foregroundStyle(.tertiary)
                         }

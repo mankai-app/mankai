@@ -74,43 +74,66 @@ struct MangaItemView: View {
                 coverUrl: manga.cover, plugin: plugin, tag: coverTag?.text,
                 tagColor: coverTag?.color
             )
+            .overlay(alignment: .bottom) {
+                if let progress {
+                    progressOverlay(
+                        chapterTitle: progress.chapterTitle?.localizedChapterLabel
+                            ?? String(
+                                format: String(localized: "chapterFormat"), progress.chapterId),
+                        percentage: progress.clampedPercentage)
+                } else if isUnread {
+                    progressOverlay(chapterTitle: String(localized: "unread"), percentage: 0)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: MangaCoverView.defaultCornerRadius))
             .aspectRatio(3 / 4, contentMode: .fit)
             .modifier(MangaItemContextMenu(manga: sourceManga, plugin: plugin, onRead: onRead))
 
-            VStack {
+            VStack(alignment: .leading) {
                 // Title
                 if let title = manga.title { Text(title).font(.caption).lineLimit(1) }
 
-                // Latest Chapter
-                HStack(spacing: 4) {
-                    if let progress = progress {
-                        if let title = progress.chapterTitle {
-                            Text(title.localizedChapterLabel)
-                        } else {
-                            Text(
-                                String(
-                                    format: String(localized: "chapterFormat"), progress.chapterId))
-                        }
+                if let latestChapter {
+                    HStack(spacing: 4) {
+                        Text("latest").fontWeight(.semibold)
+                            .fixedSize(horizontal: true, vertical: false)
 
-                        Text(verbatim: "/")
-                    }
-
-                    if let latestChapter {
                         if let title = latestChapter.title {
                             Text(title)
-
                         } else {
                             Text(
                                 String(format: String(localized: "chapterFormat"), latestChapter.id)
                             )
+
                         }
                     }
+                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
-                .font(.caption2).foregroundColor(.secondary).foregroundStyle(.secondary)
-                .lineLimit(1).frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func progressOverlay(chapterTitle: String, percentage: Double) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text(chapterTitle)
+
+                Spacer(minLength: 4)
+
+                Text(percentage, format: .percent.precision(.fractionLength(0))).monospacedDigit()
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .font(.caption2).fontWeight(.medium).foregroundStyle(.white).lineLimit(1)
+
+            ProgressView(value: percentage).progressViewStyle(.linear)
+        }
+        .padding(.horizontal, 8).padding(.bottom, 8).padding(.top, 15)
+        .background(
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+        )
+        .environment(\.colorScheme, .dark)
     }
 }
