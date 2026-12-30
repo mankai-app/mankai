@@ -41,36 +41,36 @@ enum MankaiErrorDomain: String {
     case update = "app.mankai.update"
 
     var codePrefix: Int {
-        switch self { case .readerAdjacency: return 10 case .imageProcessing: return 12 case .auth:
-            return 20
-            case .browse: return 29
-            case .browseArchive: return 30
-            case .browseFilesystem: return 31
-            case .browseSmb: return 34
-            case .browseFtp: return 38
-            case .browseNfs: return 37
-            case .browseWebDav: return 35
-            case .browseOpds: return 36
-            case .browsePdf: return 32
-            case .browseEpub: return 33
-            case .chapter: return 40
-            case .download: return 50
-            case .export: return 51
-            case .history: return 60
-            case .library: return 70
-            case .plugin: return 80
-            case .pluginDummy: return 81
-            case .pluginDownload: return 82
-            case .pluginFilesystem: return 83
-            case .pluginHttp: return 84
-            case .pluginJavascript: return 85
-            case .pluginKomga: return 86
-            case .pluginKavita: return 87
-            case .pluginSuwayomi: return 88
-            case .sync: return 90
-            case .syncHttp: return 91
-            case .syncSupabase: return 92
-            case .update: return 93
+        switch self { case .readerAdjacency: return 100 case .imageProcessing: return 110
+            case .auth: return 200
+            case .browse: return 300
+            case .browseArchive: return 301
+            case .browseFilesystem: return 302
+            case .browseSmb: return 303
+            case .browseFtp: return 304
+            case .browseNfs: return 305
+            case .browseWebDav: return 306
+            case .browseOpds: return 307
+            case .browsePdf: return 308
+            case .browseEpub: return 309
+            case .chapter: return 400
+            case .download: return 500
+            case .export: return 510
+            case .history: return 600
+            case .library: return 700
+            case .plugin: return 800
+            case .pluginDummy: return 801
+            case .pluginDownload: return 802
+            case .pluginFilesystem: return 803
+            case .pluginHttp: return 804
+            case .pluginJavascript: return 805
+            case .pluginKomga: return 806
+            case .pluginKavita: return 807
+            case .pluginSuwayomi: return 808
+            case .sync: return 900
+            case .syncHttp: return 901
+            case .syncSupabase: return 902
+            case .update: return 910
         }
     }
 }
@@ -98,7 +98,6 @@ enum MankaiErrorUserInfoKey {
 }
 
 enum MankaiErrorCode: CaseIterable, Hashable {
-    case readerAdjacencyInvalidInputImage
     case readerAdjacencyFailedToCreatePixelBuffer
     case imageProcessingDatabaseNotAvailable
     case imageProcessingFailedToLoad
@@ -125,7 +124,6 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case authInvalidCredentials
     case authInvalidJsonResponse
     case authNoRefreshTokenInResponse
-    case authMissingRefreshTokenOrServerUrl
     case authInvalidResponse
     case authRefreshFailed
     case authNoAccessTokenInResponse
@@ -168,7 +166,6 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case browseEpubNoReadableImages
     case browseEpubResourceNotFound
 
-    case chapterMissingChapterId
     case chapterGroupNotFound
 
     case downloadDatabaseNotAvailable
@@ -198,7 +195,6 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case pluginDownloadFailedToLoadImage
 
     case pluginFilesystemFailedToAccessFolder
-    case pluginFilesystemPluginIdNotFound
     case pluginFilesystemPluginIdEmpty
     case pluginFilesystemDatabaseNotAvailable
     case pluginFilesystemMangaDirectoryNotFound
@@ -210,10 +206,7 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case pluginFilesystemChapterNotFound
 
     case pluginHttpInvalidUrl
-    case pluginHttpInvalidCredentials
     case pluginHttpDatabaseNotAvailable
-    case pluginHttpFailedToEncodeMetaData
-    case pluginHttpFailedToEncodeConfigValuesData
     case pluginHttpMissingRequiredFields
 
     case pluginKomgaInvalidUrl
@@ -235,21 +228,16 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case pluginSuwayomiRequestFailed
 
     case pluginJavascriptDatabaseNotAvailable
-    case pluginJavascriptFailedToEncodeMetaData
-    case pluginJavascriptFailedToEncodeConfigValuesData
     case pluginJavascriptInvalidResultFormatForIsOnline
     case pluginJavascriptInvalidResultFormatForSuggestions
     case pluginJavascriptInvalidResultFormatForMangas
     case pluginJavascriptInvalidResultFormatForDetailedManga
-    case pluginJavascriptInvalidMangaOrChapterFormat
     case pluginJavascriptInvalidResultFormatForImages
     case pluginJavascriptInvalidUrl
     case pluginJavascriptInvalidResultFormatForImage
     case pluginJavascriptInvalidBase64StringForImage
-    case pluginJavascriptWebViewNotInitialized
     case pluginJavascriptMissingUrlParameter
     case pluginJavascriptInvalidResponseType
-    case pluginJavascriptMissingPluginId
     case pluginJavascriptMissingScript
 
     case syncNoEngine
@@ -263,10 +251,8 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case updateSyncFailed
 
     private static let definitions: [MankaiErrorCode: MankaiErrorDefinition] = [
-        .readerAdjacencyInvalidInputImage: .init(
-            domain: .readerAdjacency, code: 1, messageKey: "invalidInputImage"),
         .readerAdjacencyFailedToCreatePixelBuffer: .init(
-            domain: .readerAdjacency, code: 2, messageKey: "failedToCreatePixelBuffer"),
+            domain: .readerAdjacency, code: 1, messageKey: "failedToCreatePixelBuffer"),
         .imageProcessingDatabaseNotAvailable: .init(
             domain: .imageProcessing, code: 1, messageKey: "databaseNotAvailable"),
         .imageProcessingFailedToLoad: .init(
@@ -278,33 +264,33 @@ enum MankaiErrorCode: CaseIterable, Hashable {
         .imageProcessingInvalidConfiguration: .init(
             domain: .imageProcessing, code: 5, messageKey: "invalidImageProcessorConfiguration"),
         .imageProcessingInvalidInputImage: .init(
-            domain: .imageProcessing, code: 7, messageKey: "invalidInputImage"),
+            domain: .imageProcessing, code: 6, messageKey: "invalidInputImage"),
         .imageProcessingFailed: .init(
-            domain: .imageProcessing, code: 8, messageKey: "imageProcessingFailed"),
+            domain: .imageProcessing, code: 7, messageKey: "imageProcessingFailed"),
         .imageProcessingFailedToRender: .init(
-            domain: .imageProcessing, code: 9, messageKey: "failedToRenderImage"),
+            domain: .imageProcessing, code: 8, messageKey: "failedToRenderImage"),
         .imageProcessingRemoteInvalidURL: .init(
-            domain: .imageProcessing, code: 10, messageKey: "invalidUrl"),
+            domain: .imageProcessing, code: 9, messageKey: "invalidUrl"),
         .imageProcessingRemoteInvalidMetadata: .init(
-            domain: .imageProcessing, code: 11, messageKey: "invalidImageProcessorConfiguration"),
+            domain: .imageProcessing, code: 10, messageKey: "invalidImageProcessorConfiguration"),
         .imageProcessingRemoteInvalidResponse: .init(
-            domain: .imageProcessing, code: 12, messageKey: "invalidResponse"),
+            domain: .imageProcessing, code: 11, messageKey: "invalidResponse"),
         .imageProcessingRemoteRequestFailed: .init(
-            domain: .imageProcessing, code: 13, messageKey: "httpRequestFailed"),
+            domain: .imageProcessing, code: 12, messageKey: "httpRequestFailed"),
         .imageProcessingModelDownloadFailed: .init(
-            domain: .imageProcessing, code: 14, messageKey: "httpRequestFailed"),
+            domain: .imageProcessing, code: 13, messageKey: "httpRequestFailed"),
         .imageProcessingModelExtractionFailed: .init(
-            domain: .imageProcessing, code: 15, messageKey: "imageProcessingFailed"),
+            domain: .imageProcessing, code: 14, messageKey: "imageProcessingFailed"),
         .imageProcessingModelCompilationFailed: .init(
-            domain: .imageProcessing, code: 16, messageKey: "imageProcessingFailed"),
+            domain: .imageProcessing, code: 15, messageKey: "imageProcessingFailed"),
         .imageProcessingModelUnsupportedType: .init(
-            domain: .imageProcessing, code: 17, messageKey: "invalidImageProcessorConfiguration"),
+            domain: .imageProcessing, code: 16, messageKey: "invalidImageProcessorConfiguration"),
         .imageProcessingModelInvalidTileContext: .init(
-            domain: .imageProcessing, code: 18, messageKey: "invalidTileContext"),
+            domain: .imageProcessing, code: 17, messageKey: "invalidTileContext"),
         .imageProcessingModelFailedToCreatePixelBuffer: .init(
-            domain: .imageProcessing, code: 19, messageKey: "failedToCreatePixelBuffer"),
+            domain: .imageProcessing, code: 18, messageKey: "failedToCreatePixelBuffer"),
         .imageProcessingModelPredictionFailed: .init(
-            domain: .imageProcessing, code: 20, messageKey: "imageProcessingFailed"),
+            domain: .imageProcessing, code: 19, messageKey: "imageProcessingFailed"),
 
         .authMissingCredentialsOrServerUrl: .init(
             domain: .auth, code: 1, messageKey: "missingCredentialsOrServerUrl"),
@@ -313,19 +299,17 @@ enum MankaiErrorCode: CaseIterable, Hashable {
         .authInvalidJsonResponse: .init(domain: .auth, code: 4, messageKey: "invalidJsonResponse"),
         .authNoRefreshTokenInResponse: .init(
             domain: .auth, code: 5, messageKey: "noRefreshTokenInResponse"),
-        .authMissingRefreshTokenOrServerUrl: .init(
-            domain: .auth, code: 6, messageKey: "missingRefreshTokenOrServerUrl"),
-        .authInvalidResponse: .init(domain: .auth, code: 7, messageKey: "invalidResponse"),
-        .authRefreshFailed: .init(domain: .auth, code: 8, messageKey: "refreshFailed"),
+        .authInvalidResponse: .init(domain: .auth, code: 6, messageKey: "invalidResponse"),
+        .authRefreshFailed: .init(domain: .auth, code: 7, messageKey: "refreshFailed"),
         .authNoAccessTokenInResponse: .init(
-            domain: .auth, code: 9, messageKey: "noAccessTokenInResponse"),
-        .authMissingServerUrl: .init(domain: .auth, code: 10, messageKey: "missingServerUrl"),
-        .authInvalidUrl: .init(domain: .auth, code: 11, messageKey: "invalidUrl"),
-        .authRequestFailed: .init(domain: .auth, code: 12, messageKey: "httpRequestFailed"),
-        .authWebLoginRequired: .init(domain: .auth, code: 13, messageKey: "webSignInRequired"),
-        .authSignInRequired: .init(domain: .auth, code: 14, messageKey: "sourceSignInRequired"),
+            domain: .auth, code: 8, messageKey: "noAccessTokenInResponse"),
+        .authMissingServerUrl: .init(domain: .auth, code: 9, messageKey: "missingServerUrl"),
+        .authInvalidUrl: .init(domain: .auth, code: 10, messageKey: "invalidUrl"),
+        .authRequestFailed: .init(domain: .auth, code: 11, messageKey: "httpRequestFailed"),
+        .authWebLoginRequired: .init(domain: .auth, code: 12, messageKey: "webSignInRequired"),
+        .authSignInRequired: .init(domain: .auth, code: 13, messageKey: "sourceSignInRequired"),
         .authDatabaseNotAvailable: .init(
-            domain: .auth, code: 15, messageKey: "databaseNotAvailable"),
+            domain: .auth, code: 14, messageKey: "databaseNotAvailable"),
 
         .browseInvalidPlugin: .init(domain: .browse, code: 1, messageKey: "invalidShare"),
         .browseArchiveNoImagesFoundInArchive: .init(
@@ -384,8 +368,7 @@ enum MankaiErrorCode: CaseIterable, Hashable {
         .browseEpubResourceNotFound: .init(
             domain: .browseEpub, code: 5, messageKey: "epubResourceNotFound"),
 
-        .chapterMissingChapterId: .init(domain: .chapter, code: 1, messageKey: "missingChapterId"),
-        .chapterGroupNotFound: .init(domain: .chapter, code: 2, messageKey: "chapterGroupNotFound"),
+        .chapterGroupNotFound: .init(domain: .chapter, code: 1, messageKey: "chapterGroupNotFound"),
 
         .downloadDatabaseNotAvailable: .init(
             domain: .download, code: 1, messageKey: "downloadDatabaseNotAvailable"),
@@ -400,11 +383,11 @@ enum MankaiErrorCode: CaseIterable, Hashable {
         .exportChaptersNotDownloaded: .init(
             domain: .export, code: 2, messageKey: "exportChaptersNotDownloaded"),
         .exportInvalidSelection: .init(
-            domain: .export, code: 4, messageKey: "exportInvalidSelection"),
+            domain: .export, code: 3, messageKey: "exportInvalidSelection"),
         .exportFailedToCreatePdf: .init(
-            domain: .export, code: 5, messageKey: "exportFailedToCreatePdf"),
+            domain: .export, code: 4, messageKey: "exportFailedToCreatePdf"),
         .exportFailedToCreateCbz: .init(
-            domain: .export, code: 6, messageKey: "exportFailedToCreateCbz"),
+            domain: .export, code: 5, messageKey: "exportFailedToCreateCbz"),
         .historyFailedToUpdateHistoryRecord: .init(
             domain: .history, code: 1, messageKey: "failedToUpdateHistoryRecord"),
         .libraryFailedToUpdateSavedManga: .init(
@@ -427,46 +410,38 @@ enum MankaiErrorCode: CaseIterable, Hashable {
         .pluginDownloadMangaNotFound: .init(
             domain: .pluginDownload, code: 2, messageKey: "mangaNotFound"),
         .pluginDownloadMangaMetaMissing: .init(
-            domain: .pluginDownload, code: 4, messageKey: "mangaMetaMissing"),
+            domain: .pluginDownload, code: 3, messageKey: "mangaMetaMissing"),
         .pluginDownloadChapterNotFound: .init(
-            domain: .pluginDownload, code: 5, messageKey: "chapterNotFound"),
+            domain: .pluginDownload, code: 4, messageKey: "chapterNotFound"),
         .pluginDownloadFailedToLoadImage: .init(
-            domain: .pluginDownload, code: 6, messageKey: "failedToLoadImage"),
+            domain: .pluginDownload, code: 5, messageKey: "failedToLoadImage"),
 
         .pluginFilesystemFailedToAccessFolder: .init(
             domain: .pluginFilesystem, code: 1, messageKey: "failedToAccessFolder"),
-        .pluginFilesystemPluginIdNotFound: .init(
-            domain: .pluginFilesystem, code: 2, messageKey: "sourceIdNotFound"),
         .pluginFilesystemPluginIdEmpty: .init(
-            domain: .pluginFilesystem, code: 3, messageKey: "sourceIdEmpty"),
+            domain: .pluginFilesystem, code: 2, messageKey: "sourceIdEmpty"),
         .pluginFilesystemDatabaseNotAvailable: .init(
-            domain: .pluginFilesystem, code: 4, messageKey: "databaseNotAvailable"),
+            domain: .pluginFilesystem, code: 3, messageKey: "databaseNotAvailable"),
         .pluginFilesystemMangaDirectoryNotFound: .init(
-            domain: .pluginFilesystem, code: 5, messageKey: "mangaDirectoryNotFound"),
+            domain: .pluginFilesystem, code: 4, messageKey: "mangaDirectoryNotFound"),
         .pluginFilesystemFailedToLoadMangaDetails: .init(
-            domain: .pluginFilesystem, code: 6, messageKey: "failedToLoadMangaDetails"),
+            domain: .pluginFilesystem, code: 5, messageKey: "failedToLoadMangaDetails"),
         .pluginFilesystemInvalidMangaOrChapterFormat: .init(
-            domain: .pluginFilesystem, code: 7, messageKey: "invalidMangaOrChapterFormat"),
+            domain: .pluginFilesystem, code: 6, messageKey: "invalidMangaOrChapterFormat"),
         .pluginFilesystemFailedToLoadImage: .init(
-            domain: .pluginFilesystem, code: 8, messageKey: "failedToLoadImage"),
+            domain: .pluginFilesystem, code: 7, messageKey: "failedToLoadImage"),
         .pluginFilesystemMissingRequiredFields: .init(
-            domain: .pluginFilesystem, code: 9, messageKey: "missingRequiredFields"),
+            domain: .pluginFilesystem, code: 8, messageKey: "missingRequiredFields"),
         .pluginFilesystemChapterGroupNotFound: .init(
-            domain: .pluginFilesystem, code: 10, messageKey: "chapterGroupNotFound"),
+            domain: .pluginFilesystem, code: 9, messageKey: "chapterGroupNotFound"),
         .pluginFilesystemChapterNotFound: .init(
-            domain: .pluginFilesystem, code: 11, messageKey: "chapterNotFound"),
+            domain: .pluginFilesystem, code: 10, messageKey: "chapterNotFound"),
 
         .pluginHttpInvalidUrl: .init(domain: .pluginHttp, code: 1, messageKey: "invalidUrl"),
-        .pluginHttpInvalidCredentials: .init(
-            domain: .pluginHttp, code: 2, messageKey: "invalidCredentials"),
         .pluginHttpDatabaseNotAvailable: .init(
-            domain: .pluginHttp, code: 3, messageKey: "databaseNotAvailable"),
-        .pluginHttpFailedToEncodeMetaData: .init(
-            domain: .pluginHttp, code: 4, messageKey: "failedToEncodeMetaData"),
-        .pluginHttpFailedToEncodeConfigValuesData: .init(
-            domain: .pluginHttp, code: 5, messageKey: "failedToEncodeConfigValuesData"),
+            domain: .pluginHttp, code: 2, messageKey: "databaseNotAvailable"),
         .pluginHttpMissingRequiredFields: .init(
-            domain: .pluginHttp, code: 6, messageKey: "missingRequiredFields"),
+            domain: .pluginHttp, code: 3, messageKey: "missingRequiredFields"),
 
         .pluginKomgaInvalidUrl: .init(domain: .pluginKomga, code: 1, messageKey: "invalidUrl"),
         .pluginKomgaInvalidCredentials: .init(
@@ -501,38 +476,28 @@ enum MankaiErrorCode: CaseIterable, Hashable {
 
         .pluginJavascriptDatabaseNotAvailable: .init(
             domain: .pluginJavascript, code: 1, messageKey: "databaseNotAvailable"),
-        .pluginJavascriptFailedToEncodeMetaData: .init(
-            domain: .pluginJavascript, code: 2, messageKey: "failedToEncodeMetaData"),
-        .pluginJavascriptFailedToEncodeConfigValuesData: .init(
-            domain: .pluginJavascript, code: 3, messageKey: "failedToEncodeConfigValuesData"),
         .pluginJavascriptInvalidResultFormatForIsOnline: .init(
-            domain: .pluginJavascript, code: 4, messageKey: "invalidResultFormatForIsOnline"),
+            domain: .pluginJavascript, code: 2, messageKey: "invalidResultFormatForIsOnline"),
         .pluginJavascriptInvalidResultFormatForSuggestions: .init(
-            domain: .pluginJavascript, code: 5, messageKey: "invalidResultFormatForSuggestions"),
+            domain: .pluginJavascript, code: 3, messageKey: "invalidResultFormatForSuggestions"),
         .pluginJavascriptInvalidResultFormatForMangas: .init(
-            domain: .pluginJavascript, code: 6, messageKey: "invalidResultFormatForMangas"),
+            domain: .pluginJavascript, code: 4, messageKey: "invalidResultFormatForMangas"),
         .pluginJavascriptInvalidResultFormatForDetailedManga: .init(
-            domain: .pluginJavascript, code: 7, messageKey: "invalidResultFormatForDetailedManga"),
-        .pluginJavascriptInvalidMangaOrChapterFormat: .init(
-            domain: .pluginJavascript, code: 8, messageKey: "invalidMangaOrChapterFormat"),
+            domain: .pluginJavascript, code: 5, messageKey: "invalidResultFormatForDetailedManga"),
         .pluginJavascriptInvalidResultFormatForImages: .init(
-            domain: .pluginJavascript, code: 9, messageKey: "invalidResultFormatForImages"),
+            domain: .pluginJavascript, code: 6, messageKey: "invalidResultFormatForImages"),
         .pluginJavascriptInvalidUrl: .init(
-            domain: .pluginJavascript, code: 10, messageKey: "invalidUrl"),
+            domain: .pluginJavascript, code: 7, messageKey: "invalidUrl"),
         .pluginJavascriptInvalidResultFormatForImage: .init(
-            domain: .pluginJavascript, code: 11, messageKey: "invalidResultFormatForImage"),
+            domain: .pluginJavascript, code: 8, messageKey: "invalidResultFormatForImage"),
         .pluginJavascriptInvalidBase64StringForImage: .init(
-            domain: .pluginJavascript, code: 12, messageKey: "invalidBase64StringForImage"),
-        .pluginJavascriptWebViewNotInitialized: .init(
-            domain: .pluginJavascript, code: 13, messageKey: "webViewNotInitialized"),
+            domain: .pluginJavascript, code: 9, messageKey: "invalidBase64StringForImage"),
         .pluginJavascriptMissingUrlParameter: .init(
-            domain: .pluginJavascript, code: 14, messageKey: "missingUrlParameter"),
+            domain: .pluginJavascript, code: 10, messageKey: "missingUrlParameter"),
         .pluginJavascriptInvalidResponseType: .init(
-            domain: .pluginJavascript, code: 15, messageKey: "invalidResponseType"),
-        .pluginJavascriptMissingPluginId: .init(
-            domain: .pluginJavascript, code: 16, messageKey: "missingPluginId"),
+            domain: .pluginJavascript, code: 11, messageKey: "invalidResponseType"),
         .pluginJavascriptMissingScript: .init(
-            domain: .pluginJavascript, code: 17, messageKey: "missingPluginScript"),
+            domain: .pluginJavascript, code: 12, messageKey: "missingPluginScript"),
 
         .syncNoEngine: .init(domain: .sync, code: 1, messageKey: "noSyncEngine"),
         .syncEngineInactive: .init(domain: .sync, code: 2, messageKey: "syncEngineInactive"),

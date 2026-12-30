@@ -6804,62 +6804,6 @@
         }
       }
     },
-    "failedToEncodeConfigValuesData" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Failed to Encode Configuration Values"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定値をエンコードできませんでした"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配置值编码失败"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "編碼設定值失敗"
-          }
-        }
-      }
-    },
-    "failedToEncodeMetaData" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Failed to Encode Metadata"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "メタデータをエンコードできませんでした"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "元数据编码失败"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "編碼元數據失敗"
-          }
-        }
-      }
-    },
     "failedToExport" : {
       "localizations" : {
         "en" : {
@@ -12662,34 +12606,6 @@
         }
       }
     },
-    "missingChapterId" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Missing Chapter ID"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チャプターIDがありません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缺少章节 ID"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缺少章節 ID"
-          }
-        }
-      }
-    },
     "missingCredentialsOrServerUrl" : {
       "localizations" : {
         "en" : {
@@ -12718,34 +12634,6 @@
         }
       }
     },
-    "missingPluginId" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Missing Plugin ID"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プラグインIDがありません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缺少插件 ID"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缺少外掛模組 ID"
-          }
-        }
-      }
-    },
     "missingPluginScript" : {
       "localizations" : {
         "en" : {
@@ -12770,34 +12658,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外掛模組未定義 %@ 指令碼。"
-          }
-        }
-      }
-    },
-    "missingRefreshTokenOrServerUrl" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Missing Refresh Token or Server URL"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リフレッシュトークンまたはサーバURLがありません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缺少刷新令牌或服务器 URL"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缺少更新令牌或伺服器網址"
           }
         }
       }
@@ -19219,34 +19079,6 @@
         }
       }
     },
-    "sourceIdNotFound" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Source ID Not Found"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ソースIDが見つかりません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未找到来源 ID"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "找不到來源 ID"
-          }
-        }
-      }
-    },
     "sourceIdSyncHint" : {
       "localizations" : {
         "en" : {
@@ -22496,34 +22328,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要網頁登入。"
-          }
-        }
-      }
-    },
-    "webViewNotInitialized" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "WebView Not Initialized"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "WebViewが初期化されていません"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "WebView 尚未初始化"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "WebView 尚未初始化"
           }
         }
       }

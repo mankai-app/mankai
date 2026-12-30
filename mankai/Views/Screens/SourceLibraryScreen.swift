@@ -16,8 +16,6 @@ struct SourceLibraryScreen: View {
 
     let plugin: Plugin
 
-    @ObservedObject private var pluginService = PluginService.shared
-
     @State private var selectedGenre: SourceGenre
     @State private var selectedStatus: SourceStatusFilter?
     @State private var selectedSort: SourceSort = .default

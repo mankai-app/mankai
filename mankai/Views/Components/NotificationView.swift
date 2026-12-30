@@ -97,7 +97,6 @@ struct NotificationView: View {
 
 struct NotificationContainerView: View {
     @ObservedObject var notificationService = NotificationService.shared
-    @Environment(\.horizontalSizeClass) var horizontalSizeClass
 
     var body: some View {
         VStack(spacing: 8) {
