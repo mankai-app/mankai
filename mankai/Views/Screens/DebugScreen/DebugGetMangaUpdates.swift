@@ -11,7 +11,7 @@ struct DebugGetMangaUpdates: View {
     let manga: DetailedManga
     let plugin: JsPlugin
 
-    @State var mangas: [Manga]? = nil
+    @State var updates: [MangaUpdateResponse]? = nil
 
     var body: some View {
         Group {
@@ -27,8 +27,52 @@ struct DebugGetMangaUpdates: View {
                 } description: {
                     Text("latestChapterRequiredDescription")
                 }
-            } else if let mangas = mangas {
-                List { DebugMangas(mangas: mangas, plugin: plugin, showsMethodPicker: false) }
+            } else if let updates = updates {
+                List {
+                    Section(String(localized: "mangaUpdates")) {
+                        ForEach(updates) { update in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text("id").font(.caption).foregroundColor(.secondary)
+                                    Text(update.id).font(.caption)
+                                    Spacer()
+                                    Text("updated").font(.caption).foregroundColor(.secondary)
+                                    Text(String(describing: update.updates)).font(.caption)
+                                }
+
+                                if let updatedManga = update.manga {
+                                    DebugMangas.mangaRow(updatedManga)
+                                } else {
+                                    HStack {
+                                        Text("manga").font(.caption).foregroundColor(.secondary)
+                                        Text("nil").font(.caption)
+                                        Spacer()
+                                    }
+                                }
+
+                                if let progress = update.progress {
+                                    HStack {
+                                        Text(verbatim: "chapterIndex").font(.caption)
+                                            .foregroundColor(.secondary)
+                                        Text(
+                                            progress.chapterIndex.map(String.init)
+                                                ?? String(localized: "nil")
+                                        )
+                                        .font(.caption)
+                                        Spacer()
+                                        Text(verbatim: "chapterCount").font(.caption)
+                                            .foregroundColor(.secondary)
+                                        Text(
+                                            progress.chapterCount.map(String.init)
+                                                ?? String(localized: "nil")
+                                        )
+                                        .font(.caption)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -37,10 +81,18 @@ struct DebugGetMangaUpdates: View {
             guard plugin.supports(.mangaUpdates), let latestChapter = manga.latestChapter else {
                 return
             }
-            mangas = try! await plugin.getMangaUpdates([
-                MangaUpdateRequest(id: manga.id, latestChapter: latestChapter)
+
+            let progress = ProgressService.shared.get(mangaId: manga.id, pluginId: plugin.id)
+            updates = try! await plugin.getMangaUpdates([
+                MangaUpdateRequest(
+                    id: manga.id, latestChapter: latestChapter,
+                    progress: progress.map {
+                        MangaUpdateRequest.Progress(
+                            chapterId: $0.chapterId, chapterTitle: $0.chapterTitle,
+                            chapterIndex: $0.chapterIndex, chapterCount: $0.chapterCount)
+                    })
             ])
-            Logger.jsPlugin.debug("mangas: \(mangas as Any)")
+            Logger.jsPlugin.debug("updates: \(updates as Any)")
         }
         .navigationTitle(Text(verbatim: "getMangaUpdates"))
     }

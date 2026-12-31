@@ -20,7 +20,8 @@ import Foundation
 
     private struct Persistence {
         let libraryItem: SavedMangaModel?
-        let manga: MangaModel
+        let manga: MangaModel?
+        let progress: ProgressModel?
     }
 
     /// The shared singleton instance of UpdateService.
@@ -103,6 +104,10 @@ import Foundation
 
         let snapshots = try await MangaSnapshotService.shared.fetchSnapshots(
             ids: libraryItems.map { .init(pluginId: $0.pluginId, mangaId: $0.mangaId) })
+        let progressEntries = Dictionary(
+            uniqueKeysWithValues: ProgressService.shared
+                .get(ids: libraryItems.map { (mangaId: $0.mangaId, pluginId: $0.pluginId) })
+                .map { (MangaSnapshotService.Key(pluginId: $0.pluginId, mangaId: $0.mangaId), $0) })
 
         // Group library items by pluginId
         let libraryItemsByPlugin = Dictionary(grouping: libraryItems, by: \.pluginId)
@@ -110,6 +115,7 @@ import Foundation
         // Process each plugin's library mangas
         var updatedLibraryItemCount = 0
         var updatedMangaCount = 0
+        var updatedProgressCount = 0
 
         for (pluginId, pluginLibraryItems) in libraryItemsByPlugin {
             Logger.updateService.debug(
@@ -133,11 +139,19 @@ import Foundation
             var completedMangaIds: Set<String> = []
             let usesCustomUpdates = plugin.supports(.mangaUpdates)
             for var libraryItem in pluginLibraryItems {
-                let snapshot = snapshots[.init(pluginId: pluginId, mangaId: libraryItem.mangaId)]
+                let key = MangaSnapshotService.Key(pluginId: pluginId, mangaId: libraryItem.mangaId)
+                let snapshot = snapshots[key]
+                let progress = progressEntries[key]
                 let latestChapter = libraryItem.latestChapter
                 if let latestChapter {
                     updateRequests.append(
-                        MangaUpdateRequest(id: libraryItem.mangaId, latestChapter: latestChapter))
+                        MangaUpdateRequest(
+                            id: libraryItem.mangaId, latestChapter: latestChapter,
+                            progress: progress.map {
+                                MangaUpdateRequest.Progress(
+                                    chapterId: $0.chapterId, chapterTitle: $0.chapterTitle,
+                                    chapterIndex: $0.chapterIndex, chapterCount: $0.chapterCount)
+                            }))
                 } else if let latestChapter = snapshot?.latestChapter {
                     let now = Date()
                     libraryItem.latestChapter = latestChapter
@@ -166,7 +180,7 @@ import Foundation
 
             // Let the update result provide the manga snapshot whenever possible.
             if !updateRequests.isEmpty {
-                var results: [Manga] = []
+                var results: [MangaUpdateResponse] = []
                 do { results = try await plugin.getMangaUpdates(updateRequests) } catch {
                     pluginHadError = true
                     Logger.updateService.error(
@@ -184,32 +198,53 @@ import Foundation
                         continue
                     }
 
-                    guard result.updates != nil else {
-                        Logger.updateService.warning(
-                            "Ignoring manga update result without an updates flag for \(result.id) from plugin \(pluginId)"
-                        )
-                        completedMangaIds.insert(result.id)
-                        continue
-                    }
-
-                    var manga = snapshots[.init(pluginId: pluginId, mangaId: result.id)] ?? result
-                    if let title = result.title { manga.title = title }
-                    if let cover = result.cover { manga.cover = cover }
-                    if let status = result.status { manga.status = status }
-                    if let latestChapter = result.latestChapter {
-                        manga.latestChapter = latestChapter
-                    }
-                    if let meta = result.meta { manga.meta = meta }
-                    if let localizations = result.localizations {
-                        manga.localizations = localizations
-                    }
-                    manga.updates = nil
-                    unresolvedHydrationIds.remove(result.id)
-
                     guard var libraryItem = libraryItemsByMangaId[result.id] else { continue }
-                    let hasUpdate = result.updates == true
+                    let key = MangaSnapshotService.Key(pluginId: pluginId, mangaId: result.id)
+                    let hasUpdate = result.updates
+
+                    var resolvedManga: Manga? = nil
+                    if let updatedManga = result.manga {
+                        var manga = snapshots[key] ?? updatedManga
+                        manga.id = result.id
+                        if let title = updatedManga.title { manga.title = title }
+                        if let cover = updatedManga.cover { manga.cover = cover }
+                        if let status = updatedManga.status { manga.status = status }
+                        if let latestChapter = updatedManga.latestChapter {
+                            manga.latestChapter = latestChapter
+                        }
+                        if let meta = updatedManga.meta { manga.meta = meta }
+                        if let localizations = updatedManga.localizations {
+                            manga.localizations = localizations
+                        }
+                        resolvedManga = manga
+                        unresolvedHydrationIds.remove(result.id)
+                    }
+
+                    var updatedProgress: ProgressModel? = nil
+                    if let progressUpdate = result.progress, var progress = progressEntries[key] {
+                        var changed = false
+                        if let chapterIndex = progressUpdate.chapterIndex, chapterIndex >= 0,
+                            progress.chapterIndex != chapterIndex
+                        {
+                            progress.chapterIndex = chapterIndex
+                            changed = true
+                        }
+
+                        if let chapterCount = progressUpdate.chapterCount, chapterCount >= 0,
+                            progress.chapterCount != chapterCount
+                        {
+                            progress.chapterCount = chapterCount
+                            changed = true
+                        }
+
+                        if changed {
+                            progress.datetime = Date()
+                            updatedProgress = progress
+                        }
+                    }
+
                     if hasUpdate {
-                        if let latestChapter = result.latestChapter {
+                        if let latestChapter = result.manga?.latestChapter {
                             libraryItem.latestChapter = latestChapter
                         }
                         let now = Date()
@@ -221,12 +256,24 @@ import Foundation
                         )
                     }
 
-                    persistenceBatch.append(
-                        makePersistence(
-                            manga: manga, mangaId: result.id, libraryItem: libraryItem,
-                            pluginId: pluginId, hasUpdate: hasUpdate))
+                    if let resolvedManga {
+                        persistenceBatch.append(
+                            makePersistence(
+                                manga: resolvedManga, mangaId: result.id, libraryItem: libraryItem,
+                                pluginId: pluginId, hasUpdate: hasUpdate, progress: updatedProgress)
+                        )
+                    } else if hasUpdate || updatedProgress != nil {
+                        persistenceBatch.append(
+                            Persistence(
+                                libraryItem: hasUpdate ? libraryItem : nil, manga: nil,
+                                progress: updatedProgress))
+                    }
+
                     if hasUpdate { updatedLibraryItemCount += 1 }
-                    completedMangaIds.insert(result.id)
+                    if updatedProgress != nil { updatedProgressCount += 1 }
+                    if !unresolvedHydrationIds.contains(result.id) {
+                        completedMangaIds.insert(result.id)
+                    }
                 }
 
                 updatedMangaCount += try await persist(persistenceBatch, comparedTo: snapshots)
@@ -295,12 +342,14 @@ import Foundation
             }
         }
 
-        if updatedLibraryItemCount > 0 || updatedMangaCount > 0 {
+        if updatedLibraryItemCount > 0 || updatedMangaCount > 0 || updatedProgressCount > 0 {
             Logger.updateService.info(
-                "Live updated \(updatedLibraryItemCount) library items and \(updatedMangaCount) mangas"
+                "Live updated \(updatedLibraryItemCount) library items, \(updatedMangaCount) mangas, and \(updatedProgressCount) progress entries"
             )
 
-            if updatedLibraryItemCount > 0, SyncService.shared.engine?.active == true {
+            if updatedLibraryItemCount > 0 || updatedProgressCount > 0,
+                SyncService.shared.engine?.active == true
+            {
                 do { try await SyncService.shared.sync() } catch {
                     Logger.updateService.error("Sync failed after update", error: error)
                 }
@@ -318,7 +367,7 @@ import Foundation
 
     private func makePersistence(
         manga: Manga, mangaId: String, libraryItem: SavedMangaModel, pluginId: String,
-        hasUpdate: Bool = false
+        hasUpdate: Bool = false, progress: ProgressModel? = nil
     ) -> Persistence {
         var libraryItem = libraryItem
         var libraryItemChanged = hasUpdate
@@ -331,7 +380,9 @@ import Foundation
         }
         let mangaModel = MangaSnapshotService.shared.makeSnapshot(for: manga, pluginId: pluginId)
 
-        return Persistence(libraryItem: libraryItemChanged ? libraryItem : nil, manga: mangaModel)
+        return Persistence(
+            libraryItem: libraryItemChanged ? libraryItem : nil, manga: mangaModel,
+            progress: progress)
     }
 
     /// Saves new or changed snapshots and library entries changed by an update or hydration.
@@ -342,7 +393,7 @@ import Foundation
 
         var snapshotsToSave: [MangaSnapshotService.Key: MangaModel] = [:]
         for item in batch {
-            let snapshot = item.manga
+            guard let snapshot = item.manga else { continue }
             let key = MangaSnapshotService.Key(
                 pluginId: snapshot.pluginId, mangaId: snapshot.mangaId)
             snapshotsToSave[key] = snapshots[key] == snapshot.info ? nil : snapshot
@@ -356,6 +407,11 @@ import Foundation
         let libraryItems = batch.compactMap(\.libraryItem)
         if !libraryItems.isEmpty {
             _ = try await CollectionService.shared.batchSave(libraryItems: libraryItems)
+        }
+
+        let progressEntries = batch.compactMap(\.progress)
+        if !progressEntries.isEmpty {
+            _ = try await ProgressService.shared.batchSave(progressEntries: progressEntries)
         }
 
         return snapshotsToSave.count

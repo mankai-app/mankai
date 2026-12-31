@@ -77,9 +77,29 @@ struct MangaLocalization: Codable, Equatable {
     var meta: String?
 }
 
-struct MangaUpdateRequest: Codable {
+struct MangaUpdateRequest: Codable, Equatable {
+    struct Progress: Codable, Equatable {
+        var chapterId: String
+        var chapterTitle: String? = nil
+        var chapterIndex: Int
+        var chapterCount: Int
+    }
+
     var id: String
     var latestChapter: Chapter
+    var progress: Progress? = nil
+}
+
+struct MangaUpdateResponse: Codable, Identifiable, Equatable {
+    struct Progress: Codable, Equatable {
+        var chapterIndex: Int? = nil
+        var chapterCount: Int? = nil
+    }
+
+    var id: String
+    var updates: Bool
+    var manga: Manga? = nil
+    var progress: Progress? = nil
 }
 
 @Codable struct Manga: Identifiable, Equatable {
@@ -88,8 +108,6 @@ struct MangaUpdateRequest: Codable {
     var cover: String?
     var status: Status?
     var latestChapter: Chapter?
-    /// Present on `getMangaUpdates` results and controls whether the library entry is marked updated.
-    var updates: Bool?
 
     var meta: String?
     var localizations: [String: MangaLocalization]? = nil

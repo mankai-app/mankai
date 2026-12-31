@@ -341,8 +341,7 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
     private func manga(_ series: KomgaSeries, latestChapter: Chapter? = nil) -> Manga {
         Manga(
             id: series.id, title: title(series), cover: cover(series.id),
-            status: status(series.metadata.status), latestChapter: latestChapter, updates: nil,
-            meta: nil)
+            status: status(series.metadata.status), latestChapter: latestChapter, meta: nil)
     }
 
     private func chapter(_ book: KomgaBook) -> Chapter {

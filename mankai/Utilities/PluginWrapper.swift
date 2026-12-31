@@ -198,7 +198,9 @@ class PluginWrapper: Plugin {
         return try await plugin.getMangas(ids)
     }
 
-    override func getMangaUpdates(_ mangas: [MangaUpdateRequest]) async throws -> [Manga] {
+    override func getMangaUpdates(_ mangas: [MangaUpdateRequest]) async throws
+        -> [MangaUpdateResponse]
+    {
         try await requestCooldown?.wait(before: "getMangaUpdates")
         return try await plugin.getMangaUpdates(mangas)
     }

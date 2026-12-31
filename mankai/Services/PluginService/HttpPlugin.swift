@@ -397,20 +397,23 @@ class HttpPlugin: Plugin {
         try await getMangaBatch(path: "/manga", items: ids)
     }
 
-    override func getMangaUpdates(_ mangas: [MangaUpdateRequest]) async throws -> [Manga] {
+    override func getMangaUpdates(_ mangas: [MangaUpdateRequest]) async throws
+        -> [MangaUpdateResponse]
+    {
         guard supports(.mangaUpdates) else { return try await super.getMangaUpdates(mangas) }
 
         return try await getMangaBatch(path: "/manga/updates", items: mangas)
     }
 
-    private func getMangaBatch<Item: Encodable>(path: String, items: [Item]) async throws -> [Manga]
+    private func getMangaBatch<Item: Encodable, Response: Decodable>(path: String, items: [Item])
+        async throws -> [Response]
     {
         try await setup()
-        var mangas: [Manga] = []
+        var results: [Response] = []
         try await authManager.requestSplittingOn413(
             path: path, items: items, encode: { try $0.encodedData() },
-            onResponse: { data in mangas += try [Manga].decoded(from: data) })
-        return mangas
+            onResponse: { data in results += try [Response].decoded(from: data) })
+        return results
     }
 
     override func getDetailedManga(_ id: String) async throws -> DetailedManga {

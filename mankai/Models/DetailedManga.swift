@@ -126,7 +126,6 @@ typealias ChapterGroups = [ChapterGroup]
     func toManga() -> Manga {
         Manga(
             id: id, title: title, cover: cover, status: status, latestChapter: latestChapter,
-            updates: nil, meta: meta,
-            localizations: localizations?.mapValues { $0.toMangaLocalization() })
+            meta: meta, localizations: localizations?.mapValues { $0.toMangaLocalization() })
     }
 }

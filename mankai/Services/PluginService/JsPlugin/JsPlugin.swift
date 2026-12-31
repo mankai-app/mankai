@@ -446,7 +446,9 @@ final class JsPlugin: Plugin, Configurable {
         return mangas.compactMap { Manga(from: $0) }
     }
 
-    override func getMangaUpdates(_ mangas: [MangaUpdateRequest]) async throws -> [Manga] {
+    override func getMangaUpdates(_ mangas: [MangaUpdateRequest]) async throws
+        -> [MangaUpdateResponse]
+    {
         Logger.jsPlugin.debug("Checking updates for \(mangas.count) mangas (plugin: \(id))")
         guard supports(.mangaUpdates) else { return try await super.getMangaUpdates(mangas) }
 
@@ -457,7 +459,10 @@ final class JsPlugin: Plugin, Configurable {
             throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForMangas.makeError()
         }
 
-        return updates.compactMap { Manga(from: $0) }
+        return updates.compactMap { item in
+            guard let dict = item as? [String: Any] else { return nil }
+            return try? MangaUpdateResponse.decoded(from: dict)
+        }
     }
 
     override func getDetailedManga(_ id: String) async throws -> DetailedManga {

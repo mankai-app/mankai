@@ -8,7 +8,7 @@
 import SwiftUI
 
 extension DebugMangas {
-    private func chapterText(_ chapter: Chapter?) -> String {
+    private static func chapterText(_ chapter: Chapter?) -> String {
         guard let chapter = chapter else { return String(localized: "nil") }
         if let title = chapter.title {
             return "\(title) (\(String(localized: "id")): \(chapter.id))"
@@ -16,29 +16,8 @@ extension DebugMangas {
             return "\(String(localized: "id")): \(chapter.id)"
         }
     }
-}
 
-struct DebugMangas: View {
-    let mangas: [Manga]
-    let plugin: JsPlugin
-    var title: String? = nil
-    var showsMethodPicker = true
-
-    var body: some View {
-        Section(title ?? String(localized: "mangas")) {
-            ForEach(mangas) { manga in
-                if showsMethodPicker {
-                    NavigationLink(destination: DebugMangaMethods(manga: manga, plugin: plugin)) {
-                        mangaRow(manga)
-                    }
-                } else {
-                    mangaRow(manga)
-                }
-            }
-        }
-    }
-
-    private func mangaRow(_ manga: Manga) -> some View {
+    @ViewBuilder static func mangaRow(_ manga: Manga) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text("id").font(.caption).foregroundColor(.secondary)
@@ -65,12 +44,25 @@ struct DebugMangas: View {
                 Text(chapterText(manga.latestChapter)).font(.caption).lineLimit(1)
                 Spacer()
             }
+        }
+    }
+}
 
-            if let updates = manga.updates {
-                HStack {
-                    Text("updated").font(.caption).foregroundColor(.secondary)
-                    Text(String(describing: updates)).font(.caption)
-                    Spacer()
+struct DebugMangas: View {
+    let mangas: [Manga]
+    let plugin: JsPlugin
+    var title: String? = nil
+    var showsMethodPicker = true
+
+    var body: some View {
+        Section(title ?? String(localized: "mangas")) {
+            ForEach(mangas) { manga in
+                if showsMethodPicker {
+                    NavigationLink(destination: DebugMangaMethods(manga: manga, plugin: plugin)) {
+                        Self.mangaRow(manga)
+                    }
+                } else {
+                    Self.mangaRow(manga)
                 }
             }
         }

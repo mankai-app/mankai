@@ -355,7 +355,7 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
     {
         Manga(
             id: String(series.id), title: title(series), cover: try cover(series.id),
-            status: status, latestChapter: latestChapter, updates: nil, meta: nil)
+            status: status, latestChapter: latestChapter, meta: nil)
     }
 
     private func chapter(_ chapter: KavitaChapter) -> Chapter {

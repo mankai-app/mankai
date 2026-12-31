@@ -193,12 +193,7 @@ import GRDB
 
     private func queueUpload(_ upserts: [Upsert]) {
         guard SyncService.shared.engine?.active == true else { return }
-        let snapshots = upserts.compactMap { upsert -> Upsert? in
-            guard plugin(for: upsert.pluginId)?.supports(.sync) == true else { return nil }
-            var manga = upsert.manga
-            manga.updates = nil
-            return Upsert(pluginId: upsert.pluginId, manga: manga)
-        }
+        let snapshots = upserts.filter { plugin(for: $0.pluginId)?.supports(.sync) == true }
         guard !snapshots.isEmpty else { return }
 
         for snapshot in snapshots { pendingUploads[snapshot.key] = snapshot }

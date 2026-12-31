@@ -66,6 +66,11 @@ import GRDB
         return result
     }
 
+    /// Saves and queues local progress updates without altering update badges or incognito checks.
+    func batchSave(progressEntries: [ProgressModel]) async throws -> Bool {
+        try await batchUpdate(progressEntries: progressEntries, queueSync: true)
+    }
+
     /// Updates local data only when newer, without queueing sync.
     func batchUpdateLocal(progressEntries: [ProgressModel]) async throws -> Bool {
         try await batchUpdate(progressEntries: progressEntries, queueSync: false)

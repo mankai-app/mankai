@@ -312,7 +312,7 @@ final class SuwayomiPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         Manga(
             id: String(series.id), title: series.title, cover: cover(series.id),
             status: status(series.status), latestChapter: series.latestChapter.map(chapter),
-            updates: nil, meta: nil)
+            meta: nil)
     }
 
     private func chapter(_ chapter: SuwayomiChapter) -> Chapter {

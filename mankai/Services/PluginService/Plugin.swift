@@ -397,28 +397,74 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
     /// - Throws: An error if the request fails.
     func getMangas(_: [String]) async throws -> [Manga] { fatalError("Not Implemented") }
 
-    /// Retrieves current manga metadata and whether each manga should be marked as updated.
+    /// Retrieves whether each manga should be marked as updated along with optional current metadata.
     /// Called for `PluginCapability.mangaUpdates` or the `batchMangas` update fallback.
     /// The default implementation delegates to `getMangas(_:)`.
     /// Plugins advertising `mangaUpdates` without `batchMangas` must override this method.
     /// - Parameter mangas: Manga IDs paired with their last known latest chapters.
-    /// - Returns: Manga values whose `updates` flag is always populated.
+    /// - Returns: Update results pairing each manga ID with its `updates` flag and optional `Manga` data.
     /// - Throws: An error if the request fails.
-    func getMangaUpdates(_ mangas: [MangaUpdateRequest]) async throws -> [Manga] {
-        let latestChapters = Dictionary(
-            uniqueKeysWithValues: mangas.map { ($0.id, $0.latestChapter.id) })
+    func getMangaUpdates(_ mangas: [MangaUpdateRequest]) async throws -> [MangaUpdateResponse] {
+        let requests = Dictionary(uniqueKeysWithValues: mangas.map { ($0.id, $0) })
         return try await getMangas(mangas.map(\.id))
             .map { manga in
-                var manga = manga
-                if let latestChapter = manga.latestChapter,
-                    let previousChapterId = latestChapters[manga.id]
-                {
-                    manga.updates = latestChapter.id != previousChapterId
-                } else {
-                    manga.updates = false
+                guard let request = requests[manga.id] else {
+                    return MangaUpdateResponse(id: manga.id, updates: false, manga: manga)
                 }
-                return manga
+
+                let hasUpdates: Bool
+                let progressUpdate: MangaUpdateResponse.Progress?
+                if let latestChapter = manga.latestChapter,
+                    latestChapter.id != request.latestChapter.id
+                {
+                    hasUpdates = true
+                    progressUpdate = Self.estimateProgressUpdate(
+                        for: request, latestChapter: latestChapter)
+                } else {
+                    hasUpdates = false
+                    progressUpdate = nil
+                }
+
+                return MangaUpdateResponse(
+                    id: manga.id, updates: hasUpdates, manga: manga, progress: progressUpdate)
             }
+    }
+
+    private static func estimateProgressUpdate(
+        for request: MangaUpdateRequest, latestChapter: Chapter
+    ) -> MangaUpdateResponse.Progress? {
+        guard let progress = request.progress, progress.chapterCount > 0,
+            let oldLatest = request.latestChapter.title?.parsedChapterNumber,
+            let newLatest = latestChapter.title?.parsedChapterNumber,
+            oldLatest.isVolume == newLatest.isVolume
+        else { return nil }
+
+        let delta = newLatest.number - oldLatest.number
+        guard delta > 0 else { return nil }
+
+        if let progressParsed = progress.chapterTitle?.parsedChapterNumber {
+            guard progressParsed.isVolume == oldLatest.isVolume,
+                oldLatest.number >= progressParsed.number
+            else { return nil }
+
+            let expectedRemaining = Double(
+                max(progress.chapterCount - 1 - progress.chapterIndex, 0))
+            let titleRemaining = oldLatest.number - progressParsed.number
+            guard abs(titleRemaining - expectedRemaining) <= max(3.0, expectedRemaining * 0.25)
+            else { return nil }
+        } else if progress.chapterId == request.latestChapter.id {
+            guard progress.chapterIndex == progress.chapterCount - 1 else { return nil }
+        } else {
+            let expectedCount = Double(progress.chapterCount)
+            guard abs(oldLatest.number - expectedCount) <= max(3.0, expectedCount * 0.25) else {
+                return nil
+            }
+        }
+
+        let addedChapters = max(1, Int((delta - 1e-9).rounded(.up)))
+        guard addedChapters <= max(50, progress.chapterCount) else { return nil }
+
+        return MangaUpdateResponse.Progress(chapterCount: progress.chapterCount + addedChapters)
     }
 
     /// Retrieves detailed information for a specific manga.
