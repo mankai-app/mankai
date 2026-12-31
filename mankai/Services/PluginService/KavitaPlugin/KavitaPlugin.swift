@@ -357,7 +357,7 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
     }
 
     private func manga(
-        _ series: KavitaSeries, status: Status? = nil, authors: [String] = [],
+        _ series: KavitaSeries, status: Status? = nil, authors: [String]? = nil,
         latestChapter: Chapter? = nil
     ) throws -> Manga {
         Manga(

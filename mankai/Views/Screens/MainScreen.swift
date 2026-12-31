@@ -279,7 +279,7 @@ struct MainScreen: View {
         let manga =
             MangaSnapshotService.shared.cachedSnapshot(mangaId: mangaId, pluginId: pluginId)
             ?? Manga(
-                id: mangaId, title: nil, cover: nil, status: nil, latestChapter: nil, authors: [],
+                id: mangaId, title: nil, cover: nil, status: nil, latestChapter: nil, authors: nil,
                 meta: nil)
         selectedTab = .home
         mangaDetailsRoute = MangaDetailsRoute(plugin: plugin, manga: manga)

@@ -47,8 +47,8 @@ struct MangaItemView: View {
     }
 
     private var authorsText: String? {
-        let authors = manga.authors.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        let authors = (manga.authors ?? [])
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         return authors.isEmpty ? nil : authors.joined(separator: ", ")
     }
 

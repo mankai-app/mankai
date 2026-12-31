@@ -109,7 +109,7 @@ struct MangaUpdateResponse: Codable, Identifiable, Equatable {
     var cover: String?
     var status: Status?
     var latestChapter: Chapter?
-    @DecodingDefault([]) var authors: [String]
+    var authors: [String]? = nil
 
     var meta: String?
     var localizations: [String: MangaLocalization]? = nil
