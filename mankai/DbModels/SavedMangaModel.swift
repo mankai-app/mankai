@@ -13,6 +13,7 @@ struct SavedMangaModel {
     var pluginId: String
     var datetime: Date
     var updates: Bool
+    var updatesDatetime: Date
     var latestChapter: Chapter?
     var collectionId: String?
 
@@ -24,6 +25,7 @@ struct SavedMangaModel {
             $0.column("pluginId", .text).notNull()
             $0.column("datetime", .datetime).notNull()
             $0.column("updates", .boolean).notNull()
+            $0.column("updatesDatetime", .datetime).notNull()
             $0.column("latestChapter", .text)
             $0.column("collectionId", .text)
         }

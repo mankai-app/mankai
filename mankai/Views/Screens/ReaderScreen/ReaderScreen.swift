@@ -1177,11 +1177,12 @@ struct ReaderScreen: View {
             .first { $0.id == chapter.id }?
             .title
         let chapterIndex = chapters.firstIndex(where: { $0.id == chapter.id })
+        let now = Date()
         let progress = ProgressModel(
-            mangaId: manga.id, pluginId: plugin.id, datetime: Date(), chapterId: chapter.id,
+            mangaId: manga.id, pluginId: plugin.id, datetime: now, chapterId: chapter.id,
             chapterTitle: sourceTitle, chapterIndex: chapterIndex ?? 0,
             chapterCount: chapterIndex == nil ? 0 : chapters.count, page: page,
-            pageCount: max(totalPages, 0))
+            pageCount: max(totalPages, 0), recordedDatetime: now)
 
         do {
             if !usesDownloadedMetadata {

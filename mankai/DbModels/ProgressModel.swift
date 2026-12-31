@@ -18,6 +18,7 @@ struct ProgressModel {
     var chapterCount: Int
     var page: Int
     var pageCount: Int
+    var recordedDatetime: Date
 
     static func createTable(_ db: Database) throws {
         try db.create(table: ProgressModel.databaseTableName, ifNotExists: true) {
@@ -32,6 +33,7 @@ struct ProgressModel {
             $0.column("chapterCount", .integer).notNull()
             $0.column("page", .integer).notNull()
             $0.column("pageCount", .integer).notNull()
+            $0.column("recordedDatetime", .datetime).notNull()
         }
     }
 }

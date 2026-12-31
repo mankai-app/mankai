@@ -190,7 +190,7 @@ class MutationSyncEngine: SyncEngine {
                             CollectionModel(
                                 id: key.id, name: payload.name, icon: payload.icon,
                                 color: payload.color, isPrivate: payload.isPrivate,
-                                datetime: change.date))
+                                order: payload.order, datetime: change.date))
                     }
 
                 case .savedManga(let key, let payload):
@@ -203,6 +203,7 @@ class MutationSyncEngine: SyncEngine {
                             SavedMangaModel(
                                 mangaId: key.mangaId, pluginId: key.pluginId, datetime: change.date,
                                 updates: payload.updates,
+                                updatesDatetime: SyncMutation.date(payload.updatesDatetime),
                                 latestChapter: Chapter(
                                     id: payload.latestChapter.id,
                                     title: payload.latestChapter.title,
@@ -227,7 +228,8 @@ class MutationSyncEngine: SyncEngine {
                                     chapterTitle: payload.chapterTitle,
                                     chapterIndex: payload.chapterIndex,
                                     chapterCount: payload.chapterCount, page: payload.page,
-                                    pageCount: payload.pageCount))
+                                    pageCount: payload.pageCount,
+                                    recordedDatetime: SyncMutation.date(payload.recordedDatetime)))
                         }
                     }
             }

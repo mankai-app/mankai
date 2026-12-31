@@ -599,9 +599,10 @@ struct FilesScreen: View {
         let snapshot = MangaSnapshotService.shared.makeSnapshot(
             for: manga.toManga(), pluginId: share.id)
         try await MangaSnapshotService.shared.upsert(snapshot)
+        let now = Date()
         let libraryItem = SavedMangaModel(
-            mangaId: manga.id, pluginId: share.id, datetime: Date(), updates: false,
-            latestChapter: manga.latestChapter, collectionId: collectionId)
+            mangaId: manga.id, pluginId: share.id, datetime: now, updates: false,
+            updatesDatetime: now, latestChapter: manga.latestChapter, collectionId: collectionId)
         _ = try await collectionService.save(libraryItem: libraryItem)
     }
 
@@ -677,7 +678,7 @@ struct FilesScreen: View {
                         manga,
                         lastProgressDate: ProgressService.shared.get(
                             mangaId: manga.id, pluginId: share.id)?
-                            .datetime)
+                            .recordedDatetime)
                 } catch is CancellationError { return } catch {
                     guard loadId == currentLoadId, !Task.isCancelled else { return }
                     items[index].state = .failed(error.localizedDescription)
@@ -692,7 +693,8 @@ struct FilesScreen: View {
     private func updateUnreadMangas(_ change: ProgressService.Change) {
         switch change { case .upserted(let records):
             let datesByMangaId = Dictionary(
-                records.filter { $0.pluginId == share.id }.map { ($0.mangaId, $0.datetime) },
+                records.filter { $0.pluginId == share.id }
+                    .map { ($0.mangaId, $0.recordedDatetime) },
                 uniquingKeysWith: { _, latest in latest })
             guard !datesByMangaId.isEmpty else { return }
 

@@ -139,8 +139,10 @@ import Foundation
                     updateRequests.append(
                         MangaUpdateRequest(id: libraryItem.mangaId, latestChapter: latestChapter))
                 } else if let latestChapter = snapshot?.latestChapter {
+                    let now = Date()
                     libraryItem.latestChapter = latestChapter
-                    libraryItem.datetime = Date()
+                    libraryItem.datetime = now
+                    libraryItem.updatesDatetime = now
                     snapshotBaselines.append(libraryItem)
                     completedMangaIds.insert(libraryItem.mangaId)
                     continue
@@ -210,7 +212,9 @@ import Foundation
                         if let latestChapter = result.latestChapter {
                             libraryItem.latestChapter = latestChapter
                         }
-                        libraryItem.datetime = Date()
+                        let now = Date()
+                        libraryItem.datetime = now
+                        libraryItem.updatesDatetime = now
                         libraryItem.updates = true
                         Logger.updateService.info(
                             "Plugin reported an update for manga: \(result.id) (Plugin: \(pluginId))"
@@ -319,8 +323,10 @@ import Foundation
         var libraryItem = libraryItem
         var libraryItemChanged = hasUpdate
         if libraryItem.latestChapter == nil, let latestChapter = manga.latestChapter {
+            let now = Date()
             libraryItem.latestChapter = latestChapter
-            libraryItem.datetime = Date()
+            libraryItem.datetime = now
+            libraryItem.updatesDatetime = now
             libraryItemChanged = true
         }
         let mangaModel = MangaSnapshotService.shared.makeSnapshot(for: manga, pluginId: pluginId)

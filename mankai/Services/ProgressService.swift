@@ -57,8 +57,10 @@ import GRDB
         if var libraryItem = CollectionService.shared.get(
             mangaId: progress.mangaId, pluginId: progress.pluginId), libraryItem.updates
         {
+            let now = Date()
             libraryItem.updates = false
-            libraryItem.datetime = Date()
+            libraryItem.datetime = now
+            libraryItem.updatesDatetime = now
             _ = try await CollectionService.shared.save(libraryItem: libraryItem)
         }
         return result
@@ -152,7 +154,7 @@ import GRDB
         do {
             return try DbService.shared.appDb?
                 .read { db in
-                    var request = ProgressModel.order(Column("datetime").desc)
+                    var request = ProgressModel.order(Column("recordedDatetime").desc)
                     if let limit { request = request.limit(limit, offset: offset) }
                     return try request.fetchAll(db)
                 } ?? []

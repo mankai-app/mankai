@@ -11,6 +11,7 @@ struct ManageCollectionsModal: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var collections: [CollectionModel] = []
+    @State private var editMode: EditMode = .inactive
     @State private var collectionToDelete: CollectionModel?
     @State private var errorMessage: String?
 
@@ -35,6 +36,7 @@ struct ManageCollectionsModal: View {
                                 CollectionLabel(collection: collection)
                             }
                         }
+                        .onMove(perform: move)
                         .onDelete { offsets in
                             guard let index = offsets.first, collections.indices.contains(index)
                             else { return }
@@ -55,8 +57,10 @@ struct ManageCollectionsModal: View {
                     Button("done") { dismiss() }
                         .accessibilityIdentifier(AccessibilityID.Collections.doneButton)
                 }
+
+                if !collections.isEmpty { ToolbarItem(placement: .topBarTrailing) { EditButton() } }
             }
-            .onAppear { loadCollections() }
+            .environment(\.editMode, $editMode).onAppear { loadCollections() }
             .onReceive(CollectionService.shared.changes) { change in
                 switch change { case .collectionsUpserted, .collectionDeleted: loadCollections()
                     case .upserted, .deleted: break
@@ -90,7 +94,24 @@ struct ManageCollectionsModal: View {
         .presentationDetents([.medium, .large]).presentationDragIndicator(.hidden)
     }
 
-    private func loadCollections() { collections = CollectionService.shared.getAllCollections() }
+    private func loadCollections() {
+        collections = CollectionService.shared.getAllCollections()
+        if collections.isEmpty { editMode = .inactive }
+    }
+
+    private func move(from offsets: IndexSet, to destination: Int) {
+        var reordered = collections
+        reordered.move(fromOffsets: offsets, toOffset: destination)
+        let moved = reordered
+        for index in reordered.indices { reordered[index].order = index }
+        collections = reordered
+        Task {
+            do { _ = try await CollectionService.shared.reorderCollections(moved) } catch {
+                errorMessage = error.localizedDescription
+                loadCollections()
+            }
+        }
+    }
 
     private func delete(_ collection: CollectionModel) async {
         do { _ = try await CollectionService.shared.removeCollection(id: collection.id) } catch {

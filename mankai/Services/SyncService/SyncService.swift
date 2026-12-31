@@ -444,7 +444,7 @@ import GRDB
         if let current = try CollectionModel.fetchOne(db, key: ["id": collection.id]),
             current.name == collection.name, current.icon == collection.icon,
             current.color == collection.color, current.isPrivate == collection.isPrivate,
-            current.datetime >= collection.datetime
+            current.order == collection.order, current.datetime >= collection.datetime
         {
             Logger.syncService.debug("Skipping unchanged collection sync state")
             collection.datetime = current.datetime
@@ -464,6 +464,7 @@ import GRDB
         if let current = try SavedMangaModel.fetchOne(
             db, key: ["mangaId": savedManga.mangaId, "pluginId": savedManga.pluginId]),
             current.updates == savedManga.updates,
+            current.updatesDatetime == savedManga.updatesDatetime,
             current.latestChapter == savedManga.latestChapter,
             current.collectionId == savedManga.collectionId, current.datetime >= savedManga.datetime
         {

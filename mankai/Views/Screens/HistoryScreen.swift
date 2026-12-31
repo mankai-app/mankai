@@ -209,7 +209,7 @@ struct HistoryItemView: View {
                                 .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                             }
 
-                            Text(progress.datetime.formatted()).font(.caption)
+                            Text(progress.recordedDatetime.formatted()).font(.caption)
                                 .foregroundStyle(.tertiary)
                         }
                     }

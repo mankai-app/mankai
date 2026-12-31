@@ -153,9 +153,12 @@ struct UpdateCollectionScreen: View {
         let resolvedName = trimmedName.isEmpty ? nil : trimmedName
 
         do {
+            let nextOrder =
+                (CollectionService.shared.getAllCollections().map(\.order).max() ?? -1) + 1
             let collection = CollectionModel(
                 id: existingCollection?.id ?? UUID().uuidString, name: resolvedName, icon: icon,
-                color: color, isPrivate: isPrivate, datetime: Date())
+                color: color, isPrivate: isPrivate, order: existingCollection?.order ?? nextOrder,
+                datetime: Date())
             _ = try await CollectionService.shared.save(collection: collection)
             onSaved?(collection)
             dismiss()

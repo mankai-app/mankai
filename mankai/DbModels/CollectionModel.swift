@@ -14,6 +14,7 @@ struct CollectionModel: Identifiable, Equatable {
     var icon: String?
     var color: String?
     var isPrivate: Bool?
+    var order: Int
     var datetime: Date
 
     static func createTable(_ db: Database) throws {
@@ -25,6 +26,7 @@ struct CollectionModel: Identifiable, Equatable {
             $0.column("icon", .text)
             $0.column("color", .text)
             $0.column("isPrivate", .boolean)
+            $0.column("order", .integer).notNull()
         }
     }
 }

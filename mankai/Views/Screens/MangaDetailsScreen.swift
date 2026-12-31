@@ -258,9 +258,10 @@ struct MangaDetailsScreen: View {
                     let _ = try await CollectionService.shared.remove(
                         mangaId: manga.id, pluginId: plugin.id)
                 } else {
+                    let now = Date()
                     let newLibraryItem = SavedMangaModel(
-                        mangaId: manga.id, pluginId: plugin.id, datetime: Date(), updates: false,
-                        latestChapter: manga.latestChapter)
+                        mangaId: manga.id, pluginId: plugin.id, datetime: now, updates: false,
+                        updatesDatetime: now, latestChapter: manga.latestChapter)
 
                     if let detailedManga {
                         let mangaModel = MangaSnapshotService.shared.makeSnapshot(

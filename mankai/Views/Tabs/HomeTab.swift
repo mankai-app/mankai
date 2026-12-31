@@ -612,10 +612,10 @@ struct HomeTab: View {
         let keys = state.mangas.keys
 
         let sortedKeys = keys.sorted { key1, key2 in
-            let libraryDate1 = state.libraryItems[key1]?.datetime
-            let progressDate1 = state.progressEntries[key1]?.datetime
-            let libraryDate2 = state.libraryItems[key2]?.datetime
-            let progressDate2 = state.progressEntries[key2]?.datetime
+            let libraryDate1 = state.libraryItems[key1]?.updatesDatetime
+            let progressDate1 = state.progressEntries[key1]?.recordedDatetime
+            let libraryDate2 = state.libraryItems[key2]?.updatesDatetime
+            let progressDate2 = state.progressEntries[key2]?.recordedDatetime
 
             let newerDate1 = [libraryDate1, progressDate1].compactMap { $0 }.max()
             let newerDate2 = [libraryDate2, progressDate2].compactMap { $0 }.max()

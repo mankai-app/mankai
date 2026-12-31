@@ -36,6 +36,7 @@ import ReerCodable
         var icon: String?
         var color: String?
         var isPrivate: Bool?
+        var order: Int
     }
 
     struct SavedMangaPayload: Codable, Equatable {
@@ -46,6 +47,7 @@ import ReerCodable
         }
 
         var updates: Bool
+        var updatesDatetime: Int64
         var latestChapter: LatestChapter
         var collectionId: String?
     }
@@ -59,6 +61,7 @@ import ReerCodable
         var chapterCount: Int
         var page: Int
         var pageCount: Int
+        var recordedDatetime: Int64
     }
 
     @Decodable enum Entry: Equatable {
@@ -123,7 +126,8 @@ import ReerCodable
                 key: .init(id: collection.id),
                 payload: .init(
                     name: collection.name, icon: collection.icon, color: collection.color,
-                    isPrivate: collection.isPrivate)), date: collection.datetime)
+                    isPrivate: collection.isPrivate, order: collection.order)),
+            date: collection.datetime)
     }
 
     init?(savedManga: SavedMangaModel) {
@@ -133,6 +137,7 @@ import ReerCodable
                 key: .init(pluginId: savedManga.pluginId, mangaId: savedManga.mangaId),
                 payload: .init(
                     updates: savedManga.updates,
+                    updatesDatetime: Self.milliseconds(savedManga.updatesDatetime),
                     latestChapter: .init(
                         id: chapter.id, title: chapter.title, locked: chapter.locked),
                     collectionId: savedManga.collectionId)), date: savedManga.datetime)
@@ -155,7 +160,9 @@ import ReerCodable
                 payload: .init(
                     chapterId: progress.chapterId, chapterTitle: progress.chapterTitle,
                     chapterIndex: progress.chapterIndex, chapterCount: progress.chapterCount,
-                    page: progress.page, pageCount: progress.pageCount)), date: progress.datetime)
+                    page: progress.page, pageCount: progress.pageCount,
+                    recordedDatetime: Self.milliseconds(progress.recordedDatetime))),
+            date: progress.datetime)
     }
 
     static func milliseconds(_ date: Date) -> Int64 {
@@ -163,7 +170,11 @@ import ReerCodable
         Int64((date.timeIntervalSince1970 * 1000).rounded())
     }
 
-    var date: Date { Date(timeIntervalSince1970: Double(datetime) / 1000) }
+    static func date(_ milliseconds: Int64) -> Date {
+        Date(timeIntervalSince1970: Double(milliseconds) / 1000)
+    }
+
+    var date: Date { Self.date(datetime) }
 
     var type: Kind {
         switch entry { case .plugin: return .plugin case .browsableplugin: return .browsableplugin
@@ -219,6 +230,7 @@ import ReerCodable
                 return (payload.name?.utf16.count ?? 0) <= 1024
                     && (payload.icon?.utf16.count ?? 0) <= 16384
                     && (payload.color?.utf16.count ?? 0) <= 64
+                    && (0...9_007_199_254_740_991).contains(Int64(payload.order))
 
             case .savedManga(let key, let payload):
                 guard !key.pluginId.isEmpty, !key.mangaId.isEmpty else { return false }
@@ -226,7 +238,8 @@ import ReerCodable
                 guard action == .upsert, let payload else { return false }
                 let validCollectionId =
                     payload.collectionId.map { !$0.isEmpty && $0.utf16.count <= 512 } ?? true
-                return !payload.latestChapter.id.isEmpty
+                return (0...9_007_199_254_740_991).contains(payload.updatesDatetime)
+                    && !payload.latestChapter.id.isEmpty
                     && (payload.latestChapter.title?.utf16.count ?? 0) <= 1024 && validCollectionId
 
             case .progress(let key, let payload):
@@ -236,6 +249,7 @@ import ReerCodable
                 guard let payload else { return false }
                 return !payload.chapterId.isEmpty && payload.chapterIndex >= 0
                     && payload.chapterCount >= 0 && payload.page >= 0 && payload.pageCount >= 0
+                    && (0...9_007_199_254_740_991).contains(payload.recordedDatetime)
                     && (payload.chapterTitle?.utf16.count ?? 0) <= 1024
         }
     }

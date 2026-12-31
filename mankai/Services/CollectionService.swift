@@ -132,8 +132,8 @@ import GRDB
     func getAll() -> [SavedMangaModel] {
         do {
             return try DbService.shared.appDb?
-                .read { db in try SavedMangaModel.order(Column("datetime").desc).fetchAll(db) }
-                ?? []
+                .read { db in try SavedMangaModel.order(Column("updatesDatetime").desc).fetchAll(db)
+                } ?? []
         } catch {
             Logger.collectionService.error("Failed to get library mangas", error: error)
             return []
@@ -146,7 +146,7 @@ import GRDB
         do {
             return try DbService.shared.appDb?
                 .read { db in
-                    var request = SavedMangaModel.order(Column("datetime").desc)
+                    var request = SavedMangaModel.order(Column("updatesDatetime").desc)
                     if let collectionId, !collectionId.isEmpty {
                         guard try CollectionModel.exists(db, key: ["id": collectionId]) else {
                             return []
@@ -175,8 +175,10 @@ import GRDB
         guard var libraryItem = get(mangaId: mangaId, pluginId: pluginId) else { return false }
         let normalizedId = collectionId?.isEmpty == false ? collectionId : nil
         guard libraryItem.collectionId != normalizedId else { return false }
+        let now = Date()
         libraryItem.collectionId = normalizedId
-        libraryItem.datetime = Date()
+        libraryItem.datetime = now
+        libraryItem.updatesDatetime = now
         return try await save(libraryItem: libraryItem)
     }
 
@@ -184,9 +186,14 @@ import GRDB
 
     func getAllCollections() -> [CollectionModel] {
         do {
-            return try DbService.shared.appDb?
-                .read { db in try CollectionModel.order(Column("datetime").desc).fetchAll(db) }
-                ?? []
+            let collections =
+                try DbService.shared.appDb?.read { db in try CollectionModel.fetchAll(db) } ?? []
+            return collections.sorted { lhs, rhs in
+                if lhs.order != rhs.order { return lhs.order < rhs.order }
+                let comparison = lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName)
+                if comparison != .orderedSame { return comparison == .orderedAscending }
+                return lhs.id < rhs.id
+            }
         } catch {
             Logger.collectionService.error("Failed to get collections", error: error)
             return []
@@ -196,6 +203,19 @@ import GRDB
     /// Creates or updates a collection and queues it for sync in the same transaction.
     func save(collection: CollectionModel) async throws -> Bool {
         try await batchUpdateCollections([collection], queueSync: true)
+    }
+
+    /// Updates the order of collections whose `order` changed and queues them for sync in one transaction.
+    func reorderCollections(_ collections: [CollectionModel]) async throws -> Bool {
+        let now = Date()
+        var changed: [CollectionModel] = []
+        for (index, var collection) in collections.enumerated() where collection.order != index {
+            collection.order = index
+            collection.datetime = now
+            changed.append(collection)
+        }
+        guard !changed.isEmpty else { return false }
+        return try await batchUpdateCollections(changed, queueSync: true)
     }
 
     /// Updates local collections only when newer, without queueing sync.
@@ -253,6 +273,7 @@ import GRDB
             for var item in items {
                 item.collectionId = nil
                 item.datetime = now
+                item.updatesDatetime = now
                 if syncablePluginIds.contains(item.pluginId) {
                     item = try SyncService.enqueue(item, in: db)
                 }
