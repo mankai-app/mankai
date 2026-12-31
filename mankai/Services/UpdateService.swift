@@ -212,6 +212,7 @@ import Foundation
                         if let latestChapter = updatedManga.latestChapter {
                             manga.latestChapter = latestChapter
                         }
+                        if !updatedManga.authors.isEmpty { manga.authors = updatedManga.authors }
                         if let meta = updatedManga.meta { manga.meta = meta }
                         if let localizations = updatedManga.localizations {
                             manga.localizations = localizations

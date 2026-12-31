@@ -40,6 +40,16 @@ extension DebugMangas {
             }
 
             HStack {
+                Text("authors").font(.caption).foregroundColor(.secondary)
+                Text(
+                    manga.authors.isEmpty
+                        ? String(localized: "nil") : manga.authors.joined(separator: ", ")
+                )
+                .font(.caption).lineLimit(1)
+                Spacer()
+            }
+
+            HStack {
                 Text("latestChapter").font(.caption).foregroundColor(.secondary)
                 Text(chapterText(manga.latestChapter)).font(.caption).lineLimit(1)
                 Spacer()

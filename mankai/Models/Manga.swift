@@ -74,6 +74,7 @@ struct MangaLocalization: Codable, Equatable {
     var cover: String?
     var status: Status?
     var latestChapter: Chapter?
+    var authors: [String]?
     var meta: String?
 }
 
@@ -108,6 +109,7 @@ struct MangaUpdateResponse: Codable, Identifiable, Equatable {
     var cover: String?
     var status: Status?
     var latestChapter: Chapter?
+    @DecodingDefault([]) var authors: [String]
 
     var meta: String?
     var localizations: [String: MangaLocalization]? = nil
@@ -119,6 +121,7 @@ struct MangaUpdateResponse: Codable, Identifiable, Equatable {
             manga.cover = overrides.cover ?? cover
             manga.status = overrides.status ?? status
             manga.latestChapter = overrides.latestChapter ?? latestChapter
+            manga.authors = overrides.authors ?? authors
             manga.meta = overrides.meta ?? meta
         }
         manga.latestChapter = manga.latestChapter?.localized(for: language)

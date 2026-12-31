@@ -46,6 +46,12 @@ struct MangaItemView: View {
         return (libraryItem.latestChapter ?? manga.latestChapter)?.localized(for: preferredLanguage)
     }
 
+    private var authorsText: String? {
+        let authors = manga.authors.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return authors.isEmpty ? nil : authors.joined(separator: ", ")
+    }
+
     private var isUnread: Bool { showsUnreadTag && progress == nil }
 
     private var coverTag: (text: String, color: Color)? {
@@ -93,26 +99,40 @@ struct MangaItemView: View {
                 // Title
                 if let title = manga.title { Text(title).font(.caption).lineLimit(1) }
 
-                if let latestChapter {
-                    HStack(spacing: 4) {
-                        Text("latest").fontWeight(.semibold)
-                            .fixedSize(horizontal: true, vertical: false)
-
-                        if let title = latestChapter.title {
-                            Text(title)
-                        } else {
-                            Text(
-                                String(format: String(localized: "chapterFormat"), latestChapter.id)
-                            )
-
-                        }
+                if progress != nil || isUnread {
+                    if let latestChapter {
+                        latestChapterView(latestChapter)
+                    } else if let authorsText {
+                        authorsView(authorsText)
                     }
-                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                } else {
+                    if let authorsText {
+                        authorsView(authorsText)
+                    } else if let latestChapter {
+                        latestChapterView(latestChapter)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func authorsView(_ text: String) -> some View {
+        Text(text).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+    }
+
+    private func latestChapterView(_ latestChapter: Chapter) -> some View {
+        HStack(spacing: 4) {
+            Text("latest").fontWeight(.semibold).fixedSize(horizontal: true, vertical: false)
+
+            if let title = latestChapter.title {
+                Text(title)
+            } else {
+                Text(String(format: String(localized: "chapterFormat"), latestChapter.id))
+            }
+        }
+        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
     }
 
     private func progressOverlay(chapterTitle: String, percentage: Double) -> some View {

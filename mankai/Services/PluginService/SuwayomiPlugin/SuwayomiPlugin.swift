@@ -278,11 +278,7 @@ final class SuwayomiPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         result.updatedAt = series.lastFetchedAt.flatMap {
             $0.value > 0 ? Date(timeIntervalSince1970: $0.value) : nil
         }
-        var seen = Set<String>()
-        result.authors = [series.author, series.artist].compactMap { $0 }
-            .flatMap { $0.components(separatedBy: ",") }
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && seen.insert($0).inserted }
+        result.authors = authors(series)
         var seenGenres = Set<String>()
         result.genres = (series.genre ?? [])
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -311,11 +307,19 @@ final class SuwayomiPlugin: Plugin, Configurable, PluginCredentialConfigurable {
             .absoluteString
     }
 
+    private func authors(_ series: SuwayomiManga) -> [String] {
+        var seen = Set<String>()
+        return [series.author, series.artist].compactMap { $0 }
+            .flatMap { $0.components(separatedBy: ",") }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
     private func manga(_ series: SuwayomiManga) -> Manga {
         Manga(
             id: String(series.id), title: series.title, cover: cover(series.id),
             status: status(series.status), latestChapter: series.latestChapter.map(chapter),
-            meta: nil)
+            authors: authors(series), meta: nil)
     }
 
     private func chapter(_ chapter: SuwayomiChapter) -> Chapter {

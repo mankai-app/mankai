@@ -263,7 +263,7 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
                 mangas.append(
                     try manga(
                         series, status: status(metadata.publicationStatus),
-                        latestChapter: latestChapter(volumes)))
+                        authors: authors(metadata), latestChapter: latestChapter(volumes)))
             } catch let error
                 where (error as NSError).userInfo[MankaiErrorUserInfoKey.httpStatusCode] as? Int
                 == 404
@@ -296,9 +296,7 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
             .url(path: ["library", String(series.libraryId), "series", String(series.id)])
             .absoluteString
         result.updatedAt = date(series.lastChapterAddedUtc ?? series.lastChapterAdded)
-        var authors = Set<String>()
-        result.authors = (metadata.writers ?? []).compactMap(\.name)
-            .filter { !$0.isEmpty && authors.insert($0).inserted }
+        result.authors = authors(metadata)
         var genres = Set<String>()
         result.genres = (metadata.genres ?? []).compactMap(\.title)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -352,12 +350,19 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
             .absoluteString
     }
 
-    private func manga(_ series: KavitaSeries, status: Status? = nil, latestChapter: Chapter? = nil)
-        throws -> Manga
-    {
+    private func authors(_ metadata: KavitaSeriesMetadata) -> [String] {
+        var authors = Set<String>()
+        return (metadata.writers ?? []).compactMap(\.name)
+            .filter { !$0.isEmpty && authors.insert($0).inserted }
+    }
+
+    private func manga(
+        _ series: KavitaSeries, status: Status? = nil, authors: [String] = [],
+        latestChapter: Chapter? = nil
+    ) throws -> Manga {
         Manga(
             id: String(series.id), title: title(series), cover: try cover(series.id),
-            status: status, latestChapter: latestChapter, meta: nil)
+            status: status, latestChapter: latestChapter, authors: authors, meta: nil)
     }
 
     private func chapter(_ chapter: KavitaChapter) -> Chapter {

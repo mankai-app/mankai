@@ -227,6 +227,8 @@ class ReadFsPlugin: Plugin {
 
         if let status = mangaModel.status { mangaDict["status"] = UInt(status) }
 
+        mangaDict["authors"] = mangaModel.authors
+
         if let chapter = latestChapter {
             mangaDict["latestChapter"] = [
                 "id": chapter.id.flatMap { String($0) }, "title": chapter.title

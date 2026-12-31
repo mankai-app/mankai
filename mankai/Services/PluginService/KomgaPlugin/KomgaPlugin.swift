@@ -294,9 +294,7 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         result.externalLink = session.configuration.url(path: ["series", series.id]).absoluteString
         result.updatedAt = series.lastModified.flatMap { ISO8601DateFormatter().date(from: $0) }
 
-        var authors = Set<String>()
-        result.authors = (series.booksMetadata?.authors ?? []).map(\.name)
-            .filter { authors.insert($0).inserted }
+        result.authors = authors(series)
 
         var genres = Set<String>()
         result.genres = (series.metadata.genres ?? [])
@@ -341,10 +339,17 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         session.configuration.url(path: ["api", "v1", "series", id, "thumbnail"]).absoluteString
     }
 
+    private func authors(_ series: KomgaSeries) -> [String] {
+        var authors = Set<String>()
+        return (series.booksMetadata?.authors ?? []).map(\.name)
+            .filter { authors.insert($0).inserted }
+    }
+
     private func manga(_ series: KomgaSeries, latestChapter: Chapter? = nil) -> Manga {
         Manga(
             id: series.id, title: title(series), cover: cover(series.id),
-            status: status(series.metadata.status), latestChapter: latestChapter, meta: nil)
+            status: status(series.metadata.status), latestChapter: latestChapter,
+            authors: authors(series), meta: nil)
     }
 
     private func chapter(_ book: KomgaBook) -> Chapter {
