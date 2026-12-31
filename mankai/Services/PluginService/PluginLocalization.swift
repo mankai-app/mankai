@@ -102,7 +102,7 @@ extension String {
 
         var total: Double = 0
         var section: Double = 0
-        var current: Double? = nil
+        var current: Double?
 
         for character in text {
             if let digit = digits[character] {

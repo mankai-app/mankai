@@ -15,7 +15,7 @@ struct BrowseTab: View {
 
     @State var query: String = ""
     @State var searchSuggestions: [String] = []
-    @State var searchTask: Task<Void, Never>? = nil
+    @State var searchTask: Task<Void, Never>?
     @State var navigateToSearch: Bool = false
     @State private var isAddSourceModalPresented = false
     @State private var readerRoute: ReaderRoute?
@@ -160,7 +160,7 @@ extension View {
 private struct SourceListMangasRowListView: View {
     @ObservedObject var plugin: Plugin
     let onRead: (ReaderRoute) -> Void
-    @State var mangas: [Manga]? = nil
+    @State var mangas: [Manga]?
     @State private var errorMessage: String?
     @State private var loadTask: Task<Void, Never>?
 

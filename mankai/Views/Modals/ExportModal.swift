@@ -13,7 +13,7 @@ struct ExportModal: View {
     let chapterGroups: ChapterGroups
     let downloadedChapterIds: Set<String>
     let downloadedCoverUrl: String?
-    var onDownload: (() -> Void)? = nil
+    var onDownload: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openFilesDestination) private var openFilesDestination

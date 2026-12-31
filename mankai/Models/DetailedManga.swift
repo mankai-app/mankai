@@ -9,12 +9,12 @@ import Foundation
 import ReerCodable
 
 struct ChapterGroup: Codable {
-    var id: String? = nil
+    var id: String?
     var title: String
     var chapters: [Chapter]
     /// Untagged groups are the fallback when no exact or broader language tag matches.
-    var language: String? = nil
-    var localizations: [String: ChapterLocalization]? = nil
+    var language: String?
+    var localizations: [String: ChapterLocalization]?
 
     func localized(for language: String?) -> ChapterGroup {
         var group = self
@@ -66,7 +66,7 @@ typealias ChapterGroups = [ChapterGroup]
     var editable: Bool?
 
     var meta: String?
-    var localizations: [String: DetailedMangaLocalization]? = nil
+    var localizations: [String: DetailedMangaLocalization]?
 
     var availableLanguages: [String] {
         var languages = Set(localizations?.keys.map { $0 } ?? [])

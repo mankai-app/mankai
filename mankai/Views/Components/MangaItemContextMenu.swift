@@ -19,7 +19,7 @@ struct MangaItemContextMenu: ViewModifier {
     let manga: Manga?
     let plugin: Plugin
     let onRead: (ReaderRoute) -> Void
-    var fileActions: FileActions? = nil
+    var fileActions: FileActions?
 
     private enum Sheet: String, Identifiable {
         case download, edit, share

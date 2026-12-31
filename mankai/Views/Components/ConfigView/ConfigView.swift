@@ -10,7 +10,7 @@ import SwiftUI
 
 struct ConfigView<ConfigurableObject: Configurable & ObservableObject>: View {
     @ObservedObject var configurable: ConfigurableObject
-    var onPageDisappear: (() -> Void)? = nil
+    var onPageDisappear: (() -> Void)?
 
     var body: some View {
         let configs = configurable.configs

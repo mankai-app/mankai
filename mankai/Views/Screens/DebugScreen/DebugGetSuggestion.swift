@@ -10,7 +10,7 @@ import SwiftUI
 struct DebugGetSuggestion: View {
     let plugin: JsPlugin
 
-    @State var suggestions: [String]? = nil
+    @State var suggestions: [String]?
 
     var body: some View {
         Group {

@@ -29,14 +29,14 @@ struct MangaDetailsScreen: View {
 
     @AppStorage(SettingsKey.isDuo.rawValue) private var isDuo = false
 
-    @State private var detailedManga: DetailedManga? = nil
+    @State private var detailedManga: DetailedManga?
     @ObservedObject private var mangaLanguageService = MangaLanguageService.shared
     @State private var hasFinishedInitialLoad = false
     @State private var shouldDismissForLoadFailure = false
 
     @State private var showingChaptersModal = false
     @State private var isChaptersPaneVisible = false
-    @State private var selectedChapterGroupIndex: Int? = nil
+    @State private var selectedChapterGroupIndex: Int?
     @State private var showsAllChapterGroups = false
     @State private var isReversed = true
 
@@ -52,14 +52,14 @@ struct MangaDetailsScreen: View {
     @State private var isExportModalPresented = false
     @State private var openDownloadAfterExport = false
 
-    @State private var searchQuery: String? = nil
+    @State private var searchQuery: String?
     @State private var showSourceSearchScreen = false
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.openFilesDestination) private var openFilesDestination
 
-    @State private var progress: ProgressModel? = nil
-    @State private var libraryItem: SavedMangaModel? = nil
+    @State private var progress: ProgressModel?
+    @State private var libraryItem: SavedMangaModel?
 
     /// Offline access
     private var downloadMangaId: String {

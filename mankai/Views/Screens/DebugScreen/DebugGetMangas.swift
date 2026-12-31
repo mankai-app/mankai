@@ -11,7 +11,7 @@ struct DebugGetMangas: View {
     let mangaIds: [String]
     let plugin: JsPlugin
 
-    @State var mangas: [Manga]? = nil
+    @State var mangas: [Manga]?
 
     var body: some View {
         Group {

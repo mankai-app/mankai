@@ -11,7 +11,7 @@ struct DebugGetImage: View {
     let plugin: JsPlugin
     let image: ChapterImage
 
-    @State var imageData: Data? = nil
+    @State var imageData: Data?
 
     var body: some View {
         Group {

@@ -18,9 +18,9 @@ struct MangaCoverView: View {
 
     let coverUrl: String?
     let plugin: Plugin?
-    var tag: String? = nil
-    var tagColor: Color? = nil
-    var cornerRadius: CGFloat? = nil
+    var tag: String?
+    var tagColor: Color?
+    var cornerRadius: CGFloat?
 
     @State private var loadedCover: (request: CoverRequest, image: UIImage)?
     @State private var isLoading = false

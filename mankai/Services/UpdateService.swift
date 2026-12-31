@@ -202,7 +202,7 @@ import Foundation
                     let key = MangaSnapshotService.Key(pluginId: pluginId, mangaId: result.id)
                     let hasUpdate = result.updates
 
-                    var resolvedManga: Manga? = nil
+                    var resolvedManga: Manga?
                     if let updatedManga = result.manga {
                         var manga = snapshots[key] ?? updatedManga
                         manga.id = result.id
@@ -221,7 +221,7 @@ import Foundation
                         unresolvedHydrationIds.remove(result.id)
                     }
 
-                    var updatedProgress: ProgressModel? = nil
+                    var updatedProgress: ProgressModel?
                     if let progressUpdate = result.progress, var progress = progressEntries[key] {
                         var changed = false
                         if let chapterIndex = progressUpdate.chapterIndex, chapterIndex >= 0,

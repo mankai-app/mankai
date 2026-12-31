@@ -12,7 +12,7 @@ struct SelectConfigView<ConfigurableObject: Configurable & ObservableObject>: Vi
     let configurable: ConfigurableObject
     let config: Config
 
-    @State private var selectedValue: String? = nil
+    @State private var selectedValue: String?
     @State private var showErrorAlert = false
     @State private var errorMessage = ""
 

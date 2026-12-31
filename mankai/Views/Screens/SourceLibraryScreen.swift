@@ -27,7 +27,7 @@ struct SourceLibraryScreen: View {
 
     @State private var searchQuery: String = ""
     @State private var searchSuggestions: [String] = []
-    @State private var searchTask: Task<Void, Never>? = nil
+    @State private var searchTask: Task<Void, Never>?
     @State private var navigateToSearch: Bool = false
     @State private var readerRoute: ReaderRoute?
     @State private var isUpdateMangaModalPresented = false

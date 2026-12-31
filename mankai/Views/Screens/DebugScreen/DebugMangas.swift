@@ -61,7 +61,7 @@ extension DebugMangas {
 struct DebugMangas: View {
     let mangas: [Manga]
     let plugin: JsPlugin
-    var title: String? = nil
+    var title: String?
     var showsMethodPicker = true
 
     var body: some View {

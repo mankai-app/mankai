@@ -13,7 +13,7 @@ import ReerCodable
     var id: String
     var meta: Metadata
     @DecodingDefault([]) var configValues: [ConfigValue]
-    var sourceURL: String? = nil
+    var sourceURL: String?
     var datetime: Date
 
     static func createTable(_ db: Database) throws {

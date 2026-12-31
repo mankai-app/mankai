@@ -18,7 +18,7 @@ struct ChapterSelector<ChapterRow: View>: View {
     @Binding var selection: Set<ChapterSelection>
     var isSelectable: (Chapter) -> Bool = { _ in true }
     var isPreselected: (Chapter) -> Bool = { _ in false }
-    var footer: Text? = nil
+    var footer: Text?
     let chapterRow: (Chapter) -> ChapterRow
 
     @State private var expandedGroupIndex: Int?

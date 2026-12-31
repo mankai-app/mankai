@@ -59,7 +59,7 @@ struct SourceSearchMangasRowListView: View {
 
     @ObservedObject var plugin: Plugin
     let onRead: (ReaderRoute) -> Void
-    @State var mangas: [Manga]? = nil
+    @State var mangas: [Manga]?
     @State private var errorMessage: String?
     @State private var loadTask: Task<Void, Never>?
 

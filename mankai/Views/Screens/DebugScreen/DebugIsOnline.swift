@@ -10,7 +10,7 @@ import SwiftUI
 struct DebugIsOnline: View {
     let plugin: JsPlugin
 
-    @State var isOnline: Bool? = nil
+    @State var isOnline: Bool?
 
     var body: some View {
         Group {

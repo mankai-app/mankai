@@ -70,9 +70,9 @@ enum DownloadState: Equatable {
     @Published fileprivate(set) var chapter: DownloadChapterModel
     @Published fileprivate(set) var status: DownloadState
     @Published fileprivate(set) var completedImages = 0
-    @Published fileprivate(set) var totalImages: Int? = nil
-    @Published fileprivate(set) var nextRetryAt: Date? = nil
-    @Published fileprivate(set) var errorMessage: String? = nil
+    @Published fileprivate(set) var totalImages: Int?
+    @Published fileprivate(set) var nextRetryAt: Date?
+    @Published fileprivate(set) var errorMessage: String?
 
     fileprivate var failedAttempts = 0
     fileprivate var retryPageIndex: Int?

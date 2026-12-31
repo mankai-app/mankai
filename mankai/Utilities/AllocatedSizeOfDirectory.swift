@@ -16,7 +16,7 @@ extension FileManager {
 
     public func allocatedSizeOfDirectory(at directoryURL: URL) throws -> UInt64 {
         // The error handler simply stores the error and stops traversal
-        var enumeratorError: Error? = nil
+        var enumeratorError: Error?
         func errorHandler(_: URL, error: Error) -> Bool {
             enumeratorError = error
             return false

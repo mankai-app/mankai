@@ -10,8 +10,8 @@ import SwiftUI
 struct MangaItemView: View {
     private let sourceManga: Manga
     let plugin: Plugin
-    var progress: ProgressModel? = nil
-    var libraryItem: SavedMangaModel? = nil
+    var progress: ProgressModel?
+    var libraryItem: SavedMangaModel?
     var showsUnreadTag: Bool = false
     var allowUnsupportedDetailsNavigation: Bool = false
     var onRead: (ReaderRoute) -> Void

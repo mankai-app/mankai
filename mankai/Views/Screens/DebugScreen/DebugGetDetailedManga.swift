@@ -43,7 +43,7 @@ struct DebugGetDetailedManga: View {
     let mangaId: String
     let plugin: JsPlugin
 
-    @State var detailedManga: DetailedManga? = nil
+    @State var detailedManga: DetailedManga?
 
     var body: some View {
         Group {

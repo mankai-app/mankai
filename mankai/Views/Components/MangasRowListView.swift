@@ -12,8 +12,8 @@ struct MangasRowListView: View {
 
     let mangas: [Manga]?
     let plugin: Plugin
-    var query: String? = nil
-    var errorMessage: String? = nil
+    var query: String?
+    var errorMessage: String?
     let onRead: (ReaderRoute) -> Void
 
     @State private var isUpdateMangaModalPresented = false

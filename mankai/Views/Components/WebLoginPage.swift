@@ -13,8 +13,8 @@ struct WebLoginPage: View {
     struct Request: Identifiable {
         let login: BrowserLogin
         var onAuthenticated: @MainActor () -> Void = {}
-        var onFailure: (@MainActor (Error) -> Void)? = nil
-        var onCancel: (@MainActor () -> Void)? = nil
+        var onFailure: (@MainActor (Error) -> Void)?
+        var onCancel: (@MainActor () -> Void)?
 
         var id: UUID { login.id }
     }
@@ -26,8 +26,8 @@ struct WebLoginPage: View {
     @State private var isShowingCookies = false
 
     let login: BrowserLogin
-    var onFailure: (@MainActor (Error) -> Void)? = nil
-    var onCancel: (@MainActor () -> Void)? = nil
+    var onFailure: (@MainActor (Error) -> Void)?
+    var onCancel: (@MainActor () -> Void)?
     let onAuthenticated: @MainActor () -> Void
 
     var body: some View {

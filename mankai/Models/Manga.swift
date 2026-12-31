@@ -47,7 +47,7 @@ struct Chapter: Codable, Equatable {
     var id: String
     var title: String?
     var locked: Bool?
-    var localizations: [String: ChapterLocalization]? = nil
+    var localizations: [String: ChapterLocalization]?
 
     func localized(for language: String?) -> Chapter {
         var chapter = self
@@ -81,26 +81,26 @@ struct MangaLocalization: Codable, Equatable {
 struct MangaUpdateRequest: Codable, Equatable {
     struct Progress: Codable, Equatable {
         var chapterId: String
-        var chapterTitle: String? = nil
+        var chapterTitle: String?
         var chapterIndex: Int
         var chapterCount: Int
     }
 
     var id: String
     var latestChapter: Chapter
-    var progress: Progress? = nil
+    var progress: Progress?
 }
 
 struct MangaUpdateResponse: Codable, Identifiable, Equatable {
     struct Progress: Codable, Equatable {
-        var chapterIndex: Int? = nil
-        var chapterCount: Int? = nil
+        var chapterIndex: Int?
+        var chapterCount: Int?
     }
 
     var id: String
     var updates: Bool
-    var manga: Manga? = nil
-    var progress: Progress? = nil
+    var manga: Manga?
+    var progress: Progress?
 }
 
 @Codable struct Manga: Identifiable, Equatable {
@@ -109,10 +109,10 @@ struct MangaUpdateResponse: Codable, Identifiable, Equatable {
     var cover: String?
     var status: Status?
     var latestChapter: Chapter?
-    var authors: [String]? = nil
+    var authors: [String]?
 
     var meta: String?
-    var localizations: [String: MangaLocalization]? = nil
+    var localizations: [String: MangaLocalization]?
 
     func localized(for language: String?) -> Manga {
         var manga = self
