@@ -299,8 +299,10 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         var authors = Set<String>()
         result.authors = (metadata.writers ?? []).compactMap(\.name)
             .filter { !$0.isEmpty && authors.insert($0).inserted }
-        result.genres = BrowsableMangaUtilities.genres(
-            from: (metadata.genres ?? []).compactMap(\.title))
+        var genres = Set<String>()
+        result.genres = (metadata.genres ?? []).compactMap(\.title)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && genres.insert($0).inserted }
         result.chapters = chapterGroups(volumes)
         return result
     }

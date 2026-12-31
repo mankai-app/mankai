@@ -262,7 +262,7 @@ class ReadFsPlugin: Plugin {
         }
 
         mangaDict["authors"] = mangaModel.authors
-        mangaDict["genres"] = mangaModel.genres.map { $0.rawValue }
+        mangaDict["genres"] = mangaModel.genres
 
         if let chapter = latestChapter {
             mangaDict["latestChapter"] = [

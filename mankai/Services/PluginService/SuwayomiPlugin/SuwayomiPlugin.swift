@@ -283,7 +283,10 @@ final class SuwayomiPlugin: Plugin, Configurable, PluginCredentialConfigurable {
             .flatMap { $0.components(separatedBy: ",") }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && seen.insert($0).inserted }
-        result.genres = BrowsableMangaUtilities.genres(from: series.genre ?? [])
+        var seenGenres = Set<String>()
+        result.genres = (series.genre ?? [])
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seenGenres.insert($0).inserted }
         result.chapters = [ChapterGroup(title: "series", chapters: chapters.map(chapter))]
         return result
     }

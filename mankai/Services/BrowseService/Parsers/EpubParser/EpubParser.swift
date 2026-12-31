@@ -103,7 +103,7 @@ final class EpubParser: Parser {
         manga.cover = publication.coverPath
         manga.description = publication.description
         manga.authors = publication.credits
-        manga.genres = BrowsableMangaUtilities.genres(from: publication.subjects)
+        manga.genres = publication.subjects
         manga.updatedAt = publication.modifiedAt
         manga.readingDirection = publication.readingDirection
 

@@ -16,7 +16,7 @@ struct FsMangaModel {
     var description: String?
     var updatedAt: Date?
     var authors: [String]
-    var genres: [Genre]
+    var genres: [String]
     var latestChapterId: Int?
 
     static func createTable(_ db: Database) throws {

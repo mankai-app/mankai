@@ -298,7 +298,10 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         result.authors = (series.booksMetadata?.authors ?? []).map(\.name)
             .filter { authors.insert($0).inserted }
 
-        result.genres = BrowsableMangaUtilities.genres(from: series.metadata.genres ?? [])
+        var genres = Set<String>()
+        result.genres = (series.metadata.genres ?? [])
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && genres.insert($0).inserted }
         result.chapters = [ChapterGroup(title: "series", chapters: books.map(chapter))]
 
         return result

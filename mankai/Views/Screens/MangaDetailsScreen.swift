@@ -52,9 +52,6 @@ struct MangaDetailsScreen: View {
     @State private var isExportModalPresented = false
     @State private var openDownloadAfterExport = false
 
-    @State private var selectedGenre: SourceGenre? = nil
-    @State private var showSourceLibraryScreen = false
-
     @State private var searchQuery: String? = nil
     @State private var showSourceSearchScreen = false
 
@@ -426,20 +423,17 @@ struct MangaDetailsScreen: View {
                 }
             }
 
-            if let mangaData, !mangaData.genres.isEmpty || !mangaData.customGenres.isEmpty {
-                let genres = SourceGenre.options(
-                    builtIn: mangaData.genres, custom: mangaData.customGenres)
+            if let genres = mangaData?.genres, !genres.isEmpty {
                 Section {
                     WrappingHStack(genres, id: \.self, lineSpacing: 8) { genre in
-                        if plugin.supportsList(genre: genre) {
-                            Button(action: {
-                                selectedGenre = genre
-                                showSourceLibraryScreen = true
-                            }) { genre.label.genreTagStyle() }
-                            .buttonStyle(.borderless)
-                        } else {
-                            genre.label.genreTagStyle()
+                        Group {
+                            if let standard = Genre(rawValue: genre) {
+                                Text(LocalizedStringKey(standard.rawValue))
+                            } else {
+                                Text(verbatim: genre)
+                            }
                         }
+                        .genreTagStyle()
                     }
                     .padding().listRowInsets(EdgeInsets())
                 } header: {
@@ -723,11 +717,6 @@ struct MangaDetailsScreen: View {
                 usesDownloadedMetadata: params.usesDownloadedMetadata,
                 chapterGroupIndex: params.chapterGroupIndex, chapter: params.chapter,
                 initialPage: params.initialPage)
-        }
-        .navigationDestination(isPresented: $showSourceLibraryScreen) {
-            if let selectedGenre = selectedGenre {
-                SourceLibraryScreen(plugin: plugin, selectedGenre: selectedGenre)
-            }
         }
         .navigationDestination(isPresented: $showSourceSearchScreen) {
             if let searchQuery = searchQuery {

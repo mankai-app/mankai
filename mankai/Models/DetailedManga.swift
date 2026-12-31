@@ -38,8 +38,7 @@ typealias ChapterGroups = [ChapterGroup]
     var externalLink: String?
     @DateCoding(.millisecondsSince1970) var updatedAt: Date?
     var authors: [String]?
-    var genres: [Genre]?
-    var customGenres: [String]?
+    var genres: [String]?
     var remarks: String?
     var meta: String?
 
@@ -60,8 +59,7 @@ typealias ChapterGroups = [ChapterGroup]
     var externalLink: String?
     @DateCoding(.millisecondsSince1970) var updatedAt: Date?
     @DecodingDefault([]) var authors: [String]
-    @DecodingDefault([]) var genres: [Genre]
-    @DecodingDefault([]) var customGenres: [String]
+    @DecodingDefault([]) var genres: [String]
     @DecodingDefault([]) var chapters: ChapterGroups
     var remarks: String?
     var editable: Bool?
@@ -95,7 +93,6 @@ typealias ChapterGroups = [ChapterGroup]
             manga.updatedAt = overrides.updatedAt ?? updatedAt
             manga.authors = overrides.authors ?? authors
             manga.genres = overrides.genres ?? genres
-            manga.customGenres = overrides.customGenres ?? customGenres
             manga.remarks = overrides.remarks ?? remarks
             manga.meta = overrides.meta ?? meta
         }
@@ -115,7 +112,6 @@ typealias ChapterGroups = [ChapterGroup]
         id = UUID().uuidString
         authors = []
         genres = []
-        customGenres = []
         chapters = [
             ChapterGroup(title: "series", chapters: []), ChapterGroup(title: "extra", chapters: []),
             ChapterGroup(title: "volume", chapters: [])

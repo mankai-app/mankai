@@ -85,8 +85,7 @@ struct DebugGetDetailedManga: View {
                                     label: String(localized: "genres"),
                                     value: detailedManga.genres.isEmpty
                                         ? String(localized: "nil")
-                                        : detailedManga.genres.map { $0.rawValue }
-                                            .joined(separator: ", "))
+                                        : detailedManga.genres.joined(separator: ", "))
                                 InfoRow(
                                     label: String(localized: "latestChapter"),
                                     value: chapterText(detailedManga.latestChapter))

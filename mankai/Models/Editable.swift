@@ -14,7 +14,7 @@ struct EditableManga: Codable {
     var readingDirection: ReadingDirection?
     var description: String?
     var authors: [String]
-    var genres: [Genre]
+    var genres: [String]
     var remarks: String?
 }
 

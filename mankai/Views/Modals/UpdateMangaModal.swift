@@ -21,8 +21,10 @@ struct UpdateMangaModal: View {
     @State private var newAuthorName = ""
     @State private var showingRemoveAuthorsConfirmation = false
     @State private var authorsToRemove: [String] = []
+    @State private var showingAddGenreAlert = false
+    @State private var newGenreName = ""
     @State private var showingRemoveGenresConfirmation = false
-    @State private var genresToRemove: [Genre] = []
+    @State private var genresToRemove: [String] = []
     @State private var showingAddChapterGroupAlert = false
     @State private var newChapterGroup = ""
     @State private var showingRemoveChapterGroupAlert = false
@@ -103,7 +105,7 @@ struct UpdateMangaModal: View {
         showingRemoveAuthorsConfirmation = true
     }
 
-    private func requestRemoveGenres(_ genres: [Genre]) {
+    private func requestRemoveGenres(_ genres: [String]) {
         genresToRemove = genres
         showingRemoveGenresConfirmation = true
     }
@@ -359,7 +361,12 @@ struct UpdateMangaModal: View {
                 if !manga.genres.isEmpty {
                     ForEach(manga.genres, id: \.self) { genre in
                         HStack {
-                            Text(LocalizedStringKey(genre.rawValue))
+                            if let standard = Genre(rawValue: genre) {
+                                Text(LocalizedStringKey(standard.rawValue))
+                            } else {
+                                Text(verbatim: genre)
+                            }
+
                             Spacer()
 
                             Button {
@@ -373,11 +380,21 @@ struct UpdateMangaModal: View {
                 }
 
                 Menu {
-                    ForEach(Genre.allCases.filter { !manga.genres.contains($0) }, id: \.self) {
-                        genre in
-                        Button(action: { manga.genres.append(genre) }) {
-                            Text(LocalizedStringKey(genre.rawValue))
+                    let remainingStandardGenres = Genre.allCases.filter {
+                        !manga.genres.contains($0.rawValue)
+                    }
+                    if !remainingStandardGenres.isEmpty {
+                        Section {
+                            ForEach(remainingStandardGenres, id: \.self) { genre in
+                                Button(action: { manga.genres.append(genre.rawValue) }) {
+                                    Text(LocalizedStringKey(genre.rawValue))
+                                }
+                            }
                         }
+                    }
+
+                    Button(action: { showingAddGenreAlert = true }) {
+                        Label("addCustomGenre", systemImage: "plus")
                     }
                 } label: {
                     HStack {
@@ -385,7 +402,6 @@ struct UpdateMangaModal: View {
                         Spacer()
                     }
                 }
-                .disabled(manga.genres.count >= Genre.allCases.count)
             }
             .alert("remove", isPresented: $showingRemoveGenresConfirmation) {
                 Button("remove", role: .destructive) {
@@ -465,6 +481,21 @@ struct UpdateMangaModal: View {
             Button("cancel", role: .cancel) { newAuthorName = "" }
         } message: {
             Text("enterAuthorName")
+        }
+        .alert("addCustomGenre", isPresented: $showingAddGenreAlert) {
+            TextField("genreName", text: $newGenreName)
+
+            Button("add") {
+                let trimmedName = newGenreName.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmedName.isEmpty && !manga.genres.contains(trimmedName) {
+                    manga.genres.append(trimmedName)
+                }
+                newGenreName = ""
+            }
+
+            Button("cancel", role: .cancel) { newGenreName = "" }
+        } message: {
+            Text("enterGenreName")
         }
         .alert("addChapterGroup", isPresented: $showingAddChapterGroupAlert) {
             TextField("chapterGroup", text: $newChapterGroup)

@@ -501,7 +501,7 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
         manga.cover = book.coverURL?.absoluteString
         manga.description = book.description
         manga.authors = book.authors
-        manga.genres = BrowsableMangaUtilities.genres(from: book.genres)
+        manga.genres = book.genres
 
         let chapter = Chapter(id: "0", title: book.title)
         manga.chapters = [ChapterGroup(title: "volume", chapters: [chapter])]

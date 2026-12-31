@@ -107,29 +107,6 @@ enum BrowsablePluginUtilities {
     }
 }
 
-enum BrowsableMangaUtilities {
-    static func genres(from values: [String]) -> [Genre] {
-        var seen = Set<Genre>()
-        var result: [Genre] = []
-
-        for value in values {
-            let normalizedValue = normalizedGenreName(value)
-            guard
-                let genre = Genre.allCases.first(where: {
-                    normalizedGenreName($0.rawValue) == normalizedValue
-                }), seen.insert(genre).inserted
-            else { continue }
-            result.append(genre)
-        }
-        return result
-    }
-
-    private static func normalizedGenreName(_ value: String) -> String {
-        value.lowercased().unicodeScalars.filter(CharacterSet.alphanumerics.contains)
-            .map(String.init).joined()
-    }
-}
-
 struct LabeledFolderIcon: View {
     let label: String
     let color: Color

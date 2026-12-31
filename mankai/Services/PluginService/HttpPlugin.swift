@@ -70,11 +70,8 @@ class HttpPlugin: Plugin {
     override var cooldown: Cooldown? { _cooldown }
 
     override var capabilities: [PluginCapability] {
-        _capabilities.filter {
-            $0 != .sync && $0 != .urlEncoding
-                && (!(self is EditableHttpPlugin)
-                    || ($0 != .listByCustomGenre && $0 != .searchByCustomGenre))
-        } + [.sync] + (encodedURL != nil ? [.urlEncoding] : [])
+        _capabilities.filter { $0 != .sync && $0 != .urlEncoding } + [.sync]
+            + (encodedURL != nil ? [.urlEncoding] : [])
     }
 
     var loginState: LoginState
@@ -142,6 +139,7 @@ class HttpPlugin: Plugin {
                 name: metadata.name, version: metadata.version, description: metadata.description,
                 authors: metadata.authors, repository: metadata.repository, icon: metadata.icon,
                 homePage: metadata.homePage, availableGenres: metadata.availableGenres,
+                availableCustomGenres: metadata.availableCustomGenres,
                 availableCustomSorts: metadata.availableCustomSorts, cooldown: metadata.cooldown,
                 capabilities: metadata.capabilities, localizations: metadata.localizations)
         }
@@ -324,8 +322,7 @@ class HttpPlugin: Plugin {
         let metadata = HttpPluginModel.Metadata(
             id: id, name: _name, version: version, description: _description, authors: _authors,
             repository: _repository, icon: _icon, homePage: _homePage,
-            availableGenres: _availableGenres,
-            availableCustomGenres: editorEnabled ? [] : _availableCustomGenres,
+            availableGenres: _availableGenres, availableCustomGenres: _availableCustomGenres,
             availableCustomSorts: _availableCustomSorts, authentication: authentication,
             editorEnabled: editorEnabled, cooldown: cooldown,
             capabilities: _capabilities.filter { $0 != .sync && $0 != .urlEncoding },
@@ -419,9 +416,7 @@ class HttpPlugin: Plugin {
     override func getDetailedManga(_ id: String) async throws -> DetailedManga {
         try await setup()
         let (data, _) = try await authManager.get(path: "/manga/\(id)")
-        var manga = try DetailedManga.decoded(from: data)
-        if self is EditableHttpPlugin { manga.customGenres = [] }
-        return manga
+        return try DetailedManga.decoded(from: data)
     }
 
     override func getChapter(manga: DetailedManga, chapter: Chapter) async throws -> [ChapterImage]
