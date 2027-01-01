@@ -27,8 +27,31 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
 
     override var capabilities: [PluginCapability] {
         [
-            .onlineCheck, .suggestions, .list, .listByStatus, .search, .searchByStatus,
-            .searchByAuthor, .mangaDetails, .batchMangas, .chapter, .image, .urlEncoding, .sync
+            .onlineCheck, .suggestions, .list, .search, .mangaDetails, .batchMangas, .chapter,
+            .image, .urlEncoding, .sync
+        ]
+    }
+
+    private var statusFilters: [Filter] {
+        [
+            try! Filter(
+                type: .select, key: "status", name: String(localized: "status"),
+                choices: .init(
+                    values: ["onGoing", "completed"],
+                    names: [
+                        "onGoing": Status.onGoing.localizedName,
+                        "completed": Status.completed.localizedName
+                    ]))
+        ]
+    }
+
+    override var listFilters: [Filter] { statusFilters }
+
+    override var searchFilters: [Filter] {
+        statusFilters + [
+            try! Filter(
+                type: .boolean, key: "isAuthor", name: String(localized: "searchByAuthor"),
+                defaultValue: .boolean(false))
         ]
     }
 
@@ -61,20 +84,24 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
     // MARK: - Configuration
 
     var configs: [Config] {
-        [try! Config(type: .text, key: "name", name: "name", defaultValue: "")]
+        [
+            try! Config(
+                type: .text, key: "name", name: String(localized: "name"), defaultValue: .string("")
+            )
+        ]
     }
 
-    var configValues: [ConfigValue] { [ConfigValue(key: "name", value: model.name)] }
+    var configValues: [ConfigValue] { [ConfigValue(key: "name", value: .string(model.name))] }
 
-    func getConfig(_ key: String) -> Any { configValues.first { $0.key == key }?.value ?? NSNull() }
+    func getConfig(_ key: String) -> Config.Value? { configValues.first { $0.key == key }?.value }
 
-    func setConfig(key: String, value: Any) throws {
-        guard key == "name", let value = value as? String, model.name != value else { return }
+    func setConfig(key: String, value: Config.Value) throws {
+        guard key == "name", let value = value.stringValue, model.name != value else { return }
         model.name = value
         objectWillChange.send()
     }
 
-    func resetConfigs() throws { try setConfig(key: "name", value: "") }
+    func resetConfigs() throws { try setConfig(key: "name", value: .string("")) }
 
     // MARK: - Authentication
 
@@ -111,10 +138,10 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
 
     private var authenticationURLValues: [ConfigValue] {
         [
-            ConfigValue(key: "username", value: model.username),
-            ConfigValue(key: "password", value: model.password),
-            ConfigValue(key: "apiKey", value: model.apiKey),
-            ConfigValue(key: "authMode", value: model.authMode)
+            ConfigValue(key: "username", value: .string(model.username)),
+            ConfigValue(key: "password", value: .string(model.password)),
+            ConfigValue(key: "apiKey", value: .string(model.apiKey)),
+            ConfigValue(key: "authMode", value: .string(model.authMode))
         ]
     }
 
@@ -231,20 +258,23 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         return series.map(title).filter { seen.insert($0).inserted }
     }
 
-    override func getList(
-        page: UInt, genre _: SourceGenre, status: SourceStatusFilter?, sortBy _: SourceSort
-    ) async throws -> [Manga] {
-        return try await session.seriesList(page: page, query: nil, statuses: statuses(for: status))
+    override func getList(page: UInt, filters: [FilterValue]) async throws -> [Manga] {
+        let statusValue = filters["status"]?.stringValue
+        return
+            try await session.seriesList(
+                page: page, query: nil, statuses: statuses(for: statusValue)
+            )
             .map { manga($0) }
     }
 
-    override func search(
-        _ query: String, page: UInt, genre _: SourceGenre, status: SourceStatusFilter?,
-        isAuthor: Bool, sortBy _: SourceSort
-    ) async throws -> [Manga] {
+    override func search(_ query: String, page: UInt, filters: [FilterValue]) async throws
+        -> [Manga]
+    {
+        let statusValue = filters["status"]?.stringValue
+        let isAuthor = filters["isAuthor"]?.boolValue ?? false
         return
             try await session.seriesList(
-                page: page, query: query, statuses: statuses(for: status), isAuthor: isAuthor
+                page: page, query: query, statuses: statuses(for: statusValue), isAuthor: isAuthor
             )
             .map { manga($0) }
     }
@@ -300,7 +330,9 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         result.genres = (series.metadata.genres ?? [])
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && genres.insert($0).inserted }
-        result.chapters = [ChapterGroup(title: "series", chapters: books.map(chapter))]
+        result.chapters = [
+            ChapterGroup(title: String(localized: "series"), chapters: books.map(chapter))
+        ]
 
         return result
     }
@@ -358,9 +390,10 @@ final class KomgaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
             title: book.metadata.title?.isEmpty == false ? book.metadata.title : book.name)
     }
 
-    private func statuses(for status: SourceStatusFilter?) -> [String] {
-        switch status { case nil: [] case .onGoing: ["ONGOING", "HIATUS"] case .completed:
+    private func statuses(for status: String?) -> [String] {
+        switch status { case "onGoing": ["ONGOING", "HIATUS"] case "completed":
             ["ENDED", "ABANDONED"]
+            default: []
         }
     }
 

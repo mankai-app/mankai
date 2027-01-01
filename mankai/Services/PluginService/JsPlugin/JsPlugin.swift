@@ -51,9 +51,8 @@ final class JsPlugin: Plugin, Configurable {
     private var _repository: String?
     private var _icon: String?
     private(set) var _homePage: String?
-    private var _availableGenres: [Genre]
-    private var _availableCustomGenres: [String]
-    private var _availableCustomSorts: [String]
+    private var _listFilters: [Filter]
+    private var _searchFilters: [Filter]
     private var _configs: [Config]
     private var _cooldown: Cooldown?
     private var _capabilities: [PluginCapability]
@@ -65,13 +64,15 @@ final class JsPlugin: Plugin, Configurable {
 
     override var id: String { _id }
 
-    override var name: String? { localization?.name ?? _name }
+    override var name: String? { (localization?.name ?? _name)?.pluginLocalized }
 
     override var version: String? { _version }
 
-    override var description: String? { localization?.description ?? _description }
+    override var description: String? {
+        (localization?.description ?? _description)?.pluginLocalized
+    }
 
-    override var authors: [String] { localization?.authors ?? _authors }
+    override var authors: [String] { (localization?.authors ?? _authors).map(\.pluginLocalized) }
 
     override var repository: String? { localization?.repository ?? _repository }
 
@@ -81,21 +82,21 @@ final class JsPlugin: Plugin, Configurable {
 
     override var homePage: String? { localization?.homePage ?? _homePage }
 
-    override var availableGenres: [SourceGenre] {
-        SourceGenre.options(
-            builtIn: _availableGenres,
-            custom: localization?.availableCustomGenres ?? _availableCustomGenres)
+    override var listFilters: [Filter] {
+        _listFilters.localized(for: Bundle.main.preferredLocalizations.first)
     }
 
-    override var availableSorts: [SourceSort] {
-        SourceSort.options(custom: localization?.availableCustomSorts ?? _availableCustomSorts)
+    override var searchFilters: [Filter] {
+        _searchFilters.localized(for: Bundle.main.preferredLocalizations.first)
     }
 
     var configs: [Config] { _configs.localized(for: Bundle.main.preferredLocalizations.first) }
 
     private var defaultConfigValues: [String: ConfigValue] {
         _configs.controls.reduce(into: [:]) { values, config in
-            values[config.key] = ConfigValue(key: config.key, value: config.defaultValue)
+            if let defaultValue = config.defaultValue {
+                values[config.key] = ConfigValue(key: config.key, value: defaultValue)
+            }
         }
     }
 
@@ -158,9 +159,9 @@ final class JsPlugin: Plugin, Configurable {
     private init(
         id: String, name: String? = nil, version: String? = nil, description: String? = nil,
         authors: [String] = [], repository: String? = nil, icon: String? = nil,
-        homePage: String? = nil, updatesUrl: String? = nil, availableGenres: [Genre] = [],
-        availableCustomGenres: [String] = [], availableCustomSorts: [String] = [],
-        scripts: [ScriptType: String] = [:], authentication: AuthSettings?, configs: [Config] = [],
+        homePage: String? = nil, updatesUrl: String? = nil, listFilters: [Filter] = [],
+        searchFilters: [Filter] = [], scripts: [ScriptType: String] = [:],
+        authentication: AuthSettings?, configs: [Config] = [],
         getImageHeaders: [String: String]? = nil, cooldown: Cooldown? = nil,
         capabilities: [PluginCapability] = PluginCapability.defaultCapabilities,
         localizations: [String: PluginLocalization]? = nil
@@ -175,9 +176,8 @@ final class JsPlugin: Plugin, Configurable {
         _icon = icon
         _homePage = homePage
         _updatesUrl = updatesUrl
-        _availableGenres = availableGenres
-        _availableCustomGenres = availableCustomGenres
-        _availableCustomSorts = availableCustomSorts
+        _listFilters = listFilters
+        _searchFilters = searchFilters
         _configs = configs
         _getImageHeaders = getImageHeaders
         _cooldown = cooldown
@@ -193,9 +193,9 @@ final class JsPlugin: Plugin, Configurable {
         for configValue in configValues { _configValues[configValue.key] = configValue }
     }
 
-    func getConfig(_ key: String) -> Any { _configValues[key]?.value ?? NSNull() }
+    func getConfig(_ key: String) -> Config.Value? { _configValues[key]?.value }
 
-    func setConfig(key: String, value: Any) throws {
+    func setConfig(key: String, value: Config.Value) throws {
         _configValues[key] = ConfigValue(key: key, value: value)
         objectWillChange.send()
     }
@@ -228,9 +228,8 @@ final class JsPlugin: Plugin, Configurable {
             id: sourceId ?? metadata.id, name: metadata.name, version: metadata.version,
             description: metadata.description, authors: metadata.authors,
             repository: metadata.repository, icon: metadata.icon, homePage: metadata.homePage,
-            updatesUrl: metadata.updatesUrl, availableGenres: metadata.availableGenres,
-            availableCustomGenres: metadata.availableCustomGenres,
-            availableCustomSorts: metadata.availableCustomSorts, scripts: scripts,
+            updatesUrl: metadata.updatesUrl, listFilters: metadata.listFilters,
+            searchFilters: metadata.searchFilters, scripts: scripts,
             authentication: metadata.authentication, configs: metadata.configs,
             getImageHeaders: metadata.getImageHeaders, cooldown: metadata.cooldown,
             capabilities: metadata.capabilities, localizations: metadata.localizations)
@@ -256,8 +255,9 @@ final class JsPlugin: Plugin, Configurable {
 
         var matchedConfigValues: [ConfigValue] = []
         for (key, value) in configuration.configValues {
-            guard let config = configMap[key] else { continue }
-            let parsedValue = config.type.parseValue(value)
+            guard let config = configMap[key],
+                let parsedValue = Config.Value(string: value, for: config.type)
+            else { continue }
             matchedConfigValues.append(ConfigValue(key: key, value: parsedValue))
         }
 
@@ -344,10 +344,9 @@ final class JsPlugin: Plugin, Configurable {
         let metadata = JsPluginModel.Metadata(
             id: id, name: _name, version: version, description: _description, authors: _authors,
             repository: _repository, icon: _icon, homePage: _homePage, updatesUrl: updatesUrl,
-            availableGenres: _availableGenres, availableCustomGenres: _availableCustomGenres,
-            availableCustomSorts: _availableCustomSorts, authentication: authentication,
-            scripts: scriptsDict, configs: _configs, getImageHeaders: _getImageHeaders,
-            cooldown: cooldown,
+            listFilters: _listFilters, searchFilters: _searchFilters,
+            authentication: authentication, scripts: scriptsDict, configs: _configs,
+            getImageHeaders: _getImageHeaders, cooldown: cooldown,
             capabilities: _capabilities.filter { $0 != .sync && $0 != .urlEncoding },
             localizations: _localizations)
         return JsPluginModel(
@@ -392,20 +391,14 @@ final class JsPlugin: Plugin, Configurable {
         return suggestions
     }
 
-    override func search(
-        _ query: String, page: UInt, genre: SourceGenre, status: SourceStatusFilter?,
-        isAuthor: Bool, sortBy: SourceSort
-    ) async throws -> [Manga] {
+    override func search(_ query: String, page: UInt, filters: [FilterValue]) async throws
+        -> [Manga]
+    {
         Logger.jsPlugin.debug(
-            "Searching for: \(query), page: \(page), genre: \(genre.customValue ?? genre.value ?? "-"), status: \(status?.mangaStatus.localizedName ?? "-"), isAuthor: \(isAuthor) (plugin: \(id))"
-        )
+            "Searching for: \(query), page: \(page), filters: \(filters.count) (plugin: \(id))")
 
-        let result = try await execute(
-            .search,
-            [
-                query, page, genre.value, status?.rawValue, isAuthor, genre.customValue,
-                sortBy.value, sortBy.customValue
-            ])
+        let filtersValue = try filters.jsonObject()
+        let result = try await execute(.search, [query, page, filtersValue])
 
         guard let mangas = result as? [Any] else {
             throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForMangas.makeError()
@@ -414,19 +407,12 @@ final class JsPlugin: Plugin, Configurable {
         return mangas.compactMap { Manga(from: $0) }
     }
 
-    override func getList(
-        page: UInt, genre: SourceGenre, status: SourceStatusFilter?, sortBy: SourceSort
-    ) async throws -> [Manga] {
+    override func getList(page: UInt, filters: [FilterValue]) async throws -> [Manga] {
         Logger.jsPlugin.debug(
-            "Getting list, page: \(page), genre: \(genre.customValue ?? genre.value ?? "-"), status: \(status?.mangaStatus.localizedName ?? "-") (plugin: \(id))"
-        )
+            "Getting list, page: \(page), filters: \(filters.count) (plugin: \(id))")
 
-        let result = try await execute(
-            .getList,
-            [
-                page, genre.value, status?.rawValue, genre.customValue, sortBy.value,
-                sortBy.customValue
-            ])
+        let filtersValue = try filters.jsonObject()
+        let result = try await execute(.getList, [page, filtersValue])
 
         guard let mangas = result as? [Any] else {
             throw MankaiErrorCode.pluginJavascriptInvalidResultFormatForMangas.makeError()
@@ -561,9 +547,8 @@ final class JsPlugin: Plugin, Configurable {
                 _repository = newPlugin._repository
                 _icon = newPlugin._icon
                 _homePage = newPlugin._homePage
-                _availableGenres = newPlugin._availableGenres
-                _availableCustomGenres = newPlugin._availableCustomGenres
-                _availableCustomSorts = newPlugin._availableCustomSorts
+                _listFilters = newPlugin._listFilters
+                _searchFilters = newPlugin._searchFilters
                 _configs = newPlugin._configs
                 _configValues.merge(defaultConfigValues) { stored, _ in stored }
                 _cooldown = newPlugin._cooldown
@@ -584,5 +569,11 @@ final class JsPlugin: Plugin, Configurable {
         } else {
             Logger.jsPlugin.info("Plugin is up to date: \(id)")
         }
+    }
+}
+
+extension Array where Element == FilterValue {
+    fileprivate func jsonObject() throws -> Any {
+        try JSONSerialization.jsonObject(with: try JSONEncoder().encode(self))
     }
 }

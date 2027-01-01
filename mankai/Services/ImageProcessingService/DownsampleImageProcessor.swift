@@ -25,9 +25,10 @@ final class DownsampleImageProcessor: ImageProcessor, @unchecked Sendable {
     @MainActor var configs: [Config] {
         [
             try! Config(
-                type: .select, key: "aggressiveness", name: "downsampleMemorySavings",
+                type: .select, key: "aggressiveness",
+                name: String(localized: "downsampleMemorySavings"),
                 description: String(localized: "downsampleMemorySavingsDescription"),
-                defaultValue: MemorySavings.balanced.localizedName,
+                defaultValue: .string(MemorySavings.balanced.localizedName),
                 choices: .init(values: MemorySavings.allCases.map(\.localizedName)))
         ]
     }
@@ -37,13 +38,13 @@ final class DownsampleImageProcessor: ImageProcessor, @unchecked Sendable {
         self.aggressiveness = aggressiveness
     }
 
-    @MainActor func getConfig(_ key: String) -> Any {
-        guard key == "aggressiveness" else { return NSNull() }
-        return MemorySavings(aggressiveness).localizedName
+    @MainActor func getConfig(_ key: String) -> Config.Value? {
+        guard key == "aggressiveness" else { return nil }
+        return .string(MemorySavings(aggressiveness).localizedName)
     }
 
-    @MainActor func setConfig(key: String, value: Any) throws {
-        guard key == "aggressiveness", let value = value as? String,
+    @MainActor func setConfig(key: String, value: Config.Value) throws {
+        guard key == "aggressiveness", let value = value.stringValue,
             let memorySavings = MemorySavings.allCases.first(where: { $0.localizedName == value })
         else { throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError() }
 

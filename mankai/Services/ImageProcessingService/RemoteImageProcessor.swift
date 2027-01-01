@@ -59,14 +59,15 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
         metadata.localizations?.localization(for: Bundle.main.preferredLocalizations.first)
     }
 
-    var title: String { localization?.name ?? metadata.name ?? metadata.id }
+    var title: String { (localization?.name ?? metadata.name ?? metadata.id).pluginLocalized }
     var description: String {
-        localization?.description ?? metadata.description ?? String(localized: Self.descriptionKey)
+        (localization?.description ?? metadata.description)?.pluginLocalized
+            ?? String(localized: Self.descriptionKey)
     }
 
     var remoteID: String { metadata.id }
     var version: String? { metadata.version }
-    var authors: [String] { localization?.authors ?? metadata.authors }
+    var authors: [String] { (localization?.authors ?? metadata.authors).map(\.pluginLocalized) }
     var repository: String? { localization?.repository ?? metadata.repository }
     var authenticationEnabled: Bool { metadata.authenticationEnabled }
 
@@ -135,8 +136,10 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
 
         let configByKey = Dictionary(uniqueKeysWithValues: controls.map { ($0.key, $0) })
         let queryValues = queryItems.compactMap { item -> ConfigValue? in
-            guard let config = configByKey[item.name] else { return nil }
-            return ConfigValue(key: config.key, value: config.type.parseValue(item.value ?? ""))
+            guard let config = configByKey[item.name],
+                let parsedValue = Config.Value(string: item.value ?? "", for: config.type)
+            else { return nil }
+            return ConfigValue(key: config.key, value: parsedValue)
         }
 
         return Self(
@@ -168,11 +171,11 @@ final class RemoteImageProcessor: ImageProcessor, @unchecked Sendable {
             configValues: config.configValues, credentials: credentials, tokens: config.authTokens)
     }
 
-    @MainActor func getConfig(_ key: String) -> Any {
-        return storedConfigValues.first(where: { $0.key == key })?.value ?? NSNull()
+    @MainActor func getConfig(_ key: String) -> Config.Value? {
+        return storedConfigValues.first(where: { $0.key == key })?.value
     }
 
-    @MainActor func setConfig(key: String, value: Any) throws {
+    @MainActor func setConfig(key: String, value: Config.Value) throws {
         guard metadata.configs.controls.contains(where: { $0.key == key }) else {
             throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
         }

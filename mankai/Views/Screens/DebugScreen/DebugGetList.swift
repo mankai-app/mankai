@@ -14,7 +14,7 @@ struct DebugGetList: View {
 
     var body: some View {
         Group {
-            if !plugin.supportsList() {
+            if !plugin.supports(.list) {
                 DebugMethodNotSupported()
             } else if let mangas = mangas {
                 List { DebugMangas(mangas: mangas, plugin: plugin) }
@@ -23,9 +23,8 @@ struct DebugGetList: View {
             }
         }
         .task {
-            guard plugin.supportsList() else { return }
-            mangas = try! await plugin.getList(
-                page: 1, genre: .default, status: nil, sortBy: .default)
+            guard plugin.supports(.list) else { return }
+            mangas = try! await plugin.getList(page: 1, filters: [])
             Logger.jsPlugin.debug("mangas: \(mangas ?? [])")
         }
         .navigationTitle(Text(verbatim: "getList"))

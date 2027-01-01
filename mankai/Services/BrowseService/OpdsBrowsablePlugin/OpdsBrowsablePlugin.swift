@@ -101,8 +101,6 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
         _shouldSync = false
     }
 
-    override var availableGenres: [SourceGenre] { SourceGenre.builtIn }
-
     override var capabilities: [PluginCapability] {
         [.onlineCheck, .mangaDetails, .batchMangas, .chapter, .image] + (_shouldSync ? [.sync] : [])
             + [.urlEncoding]
@@ -504,7 +502,7 @@ final class OpdsBrowsablePlugin: Plugin, Browsable, LocalBrowsablePluginConverti
         manga.genres = book.genres
 
         let chapter = Chapter(id: "0", title: book.title)
-        manga.chapters = [ChapterGroup(title: "volume", chapters: [chapter])]
+        manga.chapters = [ChapterGroup(title: String(localized: "volume"), chapters: [chapter])]
         manga.latestChapter = chapter
         return manga
     }

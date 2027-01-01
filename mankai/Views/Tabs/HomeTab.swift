@@ -753,3 +753,21 @@ struct HomeTab: View {
         }
     }
 }
+
+private struct NavigationSubtitleIfAvailableModifier: ViewModifier {
+    let subtitle: Text?
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 26.0, *), let subtitle {
+            content.navigationSubtitle(subtitle)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    fileprivate func navigationSubtitleIfAvailable(_ subtitle: Text?) -> some View {
+        modifier(NavigationSubtitleIfAvailableModifier(subtitle: subtitle))
+    }
+}

@@ -30,9 +30,8 @@ class HttpPlugin: Plugin {
     private var _repository: String?
     private var _icon: String?
     private var _homePage: String?
-    private var _availableGenres: [Genre]
-    private var _availableCustomGenres: [String]
-    private var _availableCustomSorts: [String]
+    private var _listFilters: [Filter]
+    private var _searchFilters: [Filter]
     private var _cooldown: Cooldown?
     private var _capabilities: [PluginCapability]
     private var _localizations: [String: PluginLocalization]?
@@ -43,13 +42,15 @@ class HttpPlugin: Plugin {
 
     override var id: String { _id }
 
-    override var name: String? { localization?.name ?? _name }
+    override var name: String? { (localization?.name ?? _name)?.pluginLocalized }
 
     override var version: String? { _version }
 
-    override var description: String? { localization?.description ?? _description }
+    override var description: String? {
+        (localization?.description ?? _description)?.pluginLocalized
+    }
 
-    override var authors: [String] { localization?.authors ?? _authors }
+    override var authors: [String] { (localization?.authors ?? _authors).map(\.pluginLocalized) }
 
     override var repository: String? { localization?.repository ?? _repository }
 
@@ -57,14 +58,12 @@ class HttpPlugin: Plugin {
 
     override var homePage: String? { localization?.homePage ?? _homePage }
 
-    override var availableGenres: [SourceGenre] {
-        return SourceGenre.options(
-            builtIn: _availableGenres,
-            custom: localization?.availableCustomGenres ?? _availableCustomGenres)
+    override var listFilters: [Filter] {
+        _listFilters.localized(for: Bundle.main.preferredLocalizations.first)
     }
 
-    override var availableSorts: [SourceSort] {
-        SourceSort.options(custom: localization?.availableCustomSorts ?? _availableCustomSorts)
+    override var searchFilters: [Filter] {
+        _searchFilters.localized(for: Bundle.main.preferredLocalizations.first)
     }
 
     override var cooldown: Cooldown? { _cooldown }
@@ -93,8 +92,7 @@ class HttpPlugin: Plugin {
         id: String, baseUrl: String, authentication: AuthSettings?, name: String? = nil,
         version: String? = nil, description: String? = nil, authors: [String] = [],
         repository: String? = nil, icon: String? = nil, homePage: String? = nil,
-        availableGenres: [Genre] = [], availableCustomGenres: [String] = [],
-        availableCustomSorts: [String] = [], cooldown: Cooldown? = nil,
+        listFilters: [Filter] = [], searchFilters: [Filter] = [], cooldown: Cooldown? = nil,
         capabilities: [PluginCapability] = PluginCapability.defaultCapabilities,
         localizations: [String: PluginLocalization]? = nil
     ) {
@@ -110,9 +108,8 @@ class HttpPlugin: Plugin {
         _repository = repository
         _icon = icon
         _homePage = homePage
-        _availableGenres = availableGenres
-        _availableCustomGenres = availableCustomGenres
-        _availableCustomSorts = availableCustomSorts
+        _listFilters = listFilters
+        _searchFilters = searchFilters
         _cooldown = cooldown
         _capabilities = capabilities
         _localizations = localizations
@@ -138,9 +135,8 @@ class HttpPlugin: Plugin {
                 id: metadata.id, baseUrl: baseUrl, authentication: metadata.authentication,
                 name: metadata.name, version: metadata.version, description: metadata.description,
                 authors: metadata.authors, repository: metadata.repository, icon: metadata.icon,
-                homePage: metadata.homePage, availableGenres: metadata.availableGenres,
-                availableCustomGenres: metadata.availableCustomGenres,
-                availableCustomSorts: metadata.availableCustomSorts, cooldown: metadata.cooldown,
+                homePage: metadata.homePage, listFilters: metadata.listFilters,
+                searchFilters: metadata.searchFilters, cooldown: metadata.cooldown,
                 capabilities: metadata.capabilities, localizations: metadata.localizations)
         }
 
@@ -155,9 +151,8 @@ class HttpPlugin: Plugin {
             id: metadata.id, baseUrl: baseUrl, authentication: metadata.authentication,
             name: metadata.name, version: metadata.version, description: metadata.description,
             authors: metadata.authors, repository: metadata.repository, icon: metadata.icon,
-            homePage: metadata.homePage, availableGenres: metadata.availableGenres,
-            availableCustomGenres: metadata.availableCustomGenres,
-            availableCustomSorts: metadata.availableCustomSorts, cooldown: metadata.cooldown,
+            homePage: metadata.homePage, listFilters: metadata.listFilters,
+            searchFilters: metadata.searchFilters, cooldown: metadata.cooldown,
             capabilities: metadata.capabilities, localizations: metadata.localizations)
     }
 
@@ -283,9 +278,8 @@ class HttpPlugin: Plugin {
             _repository = metadata.repository
             _icon = metadata.icon
             _homePage = metadata.homePage
-            _availableGenres = metadata.availableGenres
-            _availableCustomGenres = metadata.availableCustomGenres
-            _availableCustomSorts = metadata.availableCustomSorts
+            _listFilters = metadata.listFilters
+            _searchFilters = metadata.searchFilters
             updateAuthentication(metadata.authentication)
             _capabilities = metadata.capabilities
             _localizations = metadata.localizations
@@ -321,9 +315,8 @@ class HttpPlugin: Plugin {
         let editorEnabled = self is EditableHttpPlugin
         let metadata = HttpPluginModel.Metadata(
             id: id, name: _name, version: version, description: _description, authors: _authors,
-            repository: _repository, icon: _icon, homePage: _homePage,
-            availableGenres: _availableGenres, availableCustomGenres: _availableCustomGenres,
-            availableCustomSorts: _availableCustomSorts, authentication: authentication,
+            repository: _repository, icon: _icon, homePage: _homePage, listFilters: _listFilters,
+            searchFilters: _searchFilters, authentication: authentication,
             editorEnabled: editorEnabled, cooldown: cooldown,
             capabilities: _capabilities.filter { $0 != .sync && $0 != .urlEncoding },
             localizations: _localizations)
@@ -361,31 +354,20 @@ class HttpPlugin: Plugin {
         return try [String].decoded(from: data)
     }
 
-    override func search(
-        _ query: String, page: UInt, genre: SourceGenre, status: SourceStatusFilter?,
-        isAuthor: Bool, sortBy: SourceSort
-    ) async throws -> [Manga] {
+    override func search(_ query: String, page: UInt, filters: [FilterValue]) async throws
+        -> [Manga]
+    {
         try await setup()
-        var parameters = ["query": query, "page": String(page), "isAuthor": String(isAuthor)]
-        parameters["genre"] = genre.value
-        parameters["status"] = status.map { String($0.rawValue) }
-        parameters["customGenre"] = genre.customValue
-        parameters["sortBy"] = sortBy.value
-        parameters["customSort"] = sortBy.customValue
+        var parameters = ["query": query, "page": String(page)]
+        if !filters.isEmpty { parameters["filters"] = try filters.encodedJSONString() }
         let (data, _) = try await authManager.get(path: "/search", query: parameters)
         return try [Manga].decoded(from: data)
     }
 
-    override func getList(
-        page: UInt, genre: SourceGenre, status: SourceStatusFilter?, sortBy: SourceSort
-    ) async throws -> [Manga] {
+    override func getList(page: UInt, filters: [FilterValue]) async throws -> [Manga] {
         try await setup()
         var parameters = ["page": String(page)]
-        parameters["genre"] = genre.value
-        parameters["status"] = status.map { String($0.rawValue) }
-        parameters["customGenre"] = genre.customValue
-        parameters["sortBy"] = sortBy.value
-        parameters["customSort"] = sortBy.customValue
+        if !filters.isEmpty { parameters["filters"] = try filters.encodedJSONString() }
         let (data, _) = try await authManager.get(path: "/manga", query: parameters)
         return try [Manga].decoded(from: data)
     }
@@ -481,9 +463,8 @@ class HttpPlugin: Plugin {
                 _repository = newPlugin._repository
                 _icon = newPlugin._icon
                 _homePage = newPlugin._homePage
-                _availableGenres = newPlugin._availableGenres
-                _availableCustomGenres = newPlugin._availableCustomGenres
-                _availableCustomSorts = newPlugin._availableCustomSorts
+                _listFilters = newPlugin._listFilters
+                _searchFilters = newPlugin._searchFilters
                 _cooldown = newPlugin._cooldown
                 _capabilities = newPlugin._capabilities
                 _localizations = newPlugin._localizations

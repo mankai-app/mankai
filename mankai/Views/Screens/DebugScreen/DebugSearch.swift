@@ -14,7 +14,7 @@ struct DebugSearch: View {
 
     var body: some View {
         Group {
-            if !plugin.supportsSearch() {
+            if !plugin.supports(.search) {
                 DebugMethodNotSupported()
             } else if let mangas = mangas {
                 List { DebugMangas(mangas: mangas, plugin: plugin) }
@@ -23,9 +23,8 @@ struct DebugSearch: View {
             }
         }
         .task {
-            guard plugin.supportsSearch() else { return }
-            mangas = try! await plugin.search(
-                "mankai", page: 1, genre: .default, status: nil, isAuthor: false, sortBy: .default)
+            guard plugin.supports(.search) else { return }
+            mangas = try! await plugin.search("mankai", page: 1, filters: [])
             Logger.jsPlugin.debug("mangas: \(mangas as Any)")
         }
         .navigationTitle("search")

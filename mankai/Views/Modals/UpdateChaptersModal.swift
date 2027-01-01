@@ -175,8 +175,7 @@ struct UpdateChaptersModal: View {
             if isRootOfSheet {
                 chapterList.navigationTitleWithSubtitle(
                     title: Text("editChapters"),
-                    subtitle: Text(
-                        LocalizedStringKey(route.chapterGroupTitle.localizedChapterLabel))
+                    subtitle: Text(route.chapterGroupTitle.localizedChapterLabel)
                 )
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("close") { dismiss() } }
@@ -229,7 +228,7 @@ struct UpdateChaptersModal: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitleWithSubtitle(
             title: Text("editChapters"),
-            subtitle: Text(LocalizedStringKey(route.chapterGroupTitle.localizedChapterLabel))
+            subtitle: Text(route.chapterGroupTitle.localizedChapterLabel)
         )
         .task { await fetchChapters() }
     }

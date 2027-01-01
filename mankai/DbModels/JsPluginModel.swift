@@ -43,9 +43,8 @@ extension JsPluginModel {
         let icon: String?
         let homePage: String?
         let updatesUrl: String?
-        @DecodingDefault([]) let availableGenres: [Genre]
-        @DecodingDefault([]) let availableCustomGenres: [String]
-        @DecodingDefault([]) let availableCustomSorts: [String]
+        @DecodingDefault([]) let listFilters: [Filter]
+        @DecodingDefault([]) let searchFilters: [Filter]
         let authentication: AuthSettings?
         @DecodingDefault([:]) let scripts: [String: String]
         @DecodingDefault([]) let configs: [Config]

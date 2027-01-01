@@ -37,12 +37,53 @@ struct DebugScreen: View {
                     }
                 }
 
-                Section("availableGenres") {
-                    let genres = plugin.availableGenres
-                    if genres.isEmpty {
-                        Text("noGenresAvailable").foregroundColor(.secondary).italic()
+                Section(String("listFilters")) {
+                    if plugin.listFilters.isEmpty {
+                        Text("none").foregroundColor(.secondary).italic()
                     } else {
-                        ForEach(genres, id: \.self) { genre in genre.label }
+                        ForEach(plugin.listFilters, id: \.key) { filter in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(filter.name).font(.headline)
+                                    Spacer()
+                                    Text(filter.type.rawValue).smallTagStyle()
+                                }
+
+                                if let description = filter.description {
+                                    Text(description).font(.caption).foregroundStyle(.secondary)
+                                }
+
+                                HStack {
+                                    Text("key").font(.caption).foregroundStyle(.secondary)
+                                    Text(filter.key).font(.caption).fontDesign(.monospaced)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Section(String("searchFilters")) {
+                    if plugin.searchFilters.isEmpty {
+                        Text("none").foregroundColor(.secondary).italic()
+                    } else {
+                        ForEach(plugin.searchFilters, id: \.key) { filter in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(filter.name).font(.headline)
+                                    Spacer()
+                                    Text(filter.type.rawValue).smallTagStyle()
+                                }
+
+                                if let description = filter.description {
+                                    Text(description).font(.caption).foregroundStyle(.secondary)
+                                }
+
+                                HStack {
+                                    Text("key").font(.caption).foregroundStyle(.secondary)
+                                    Text(filter.key).font(.caption).fontDesign(.monospaced)
+                                }
+                            }
+                        }
                     }
                 }
 

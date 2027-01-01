@@ -35,7 +35,7 @@ final class EditableHttpPlugin: HttpPlugin, Editable {
     func upsertCover(mangaId: String, image: Data) async throws {
         try await setup()
 
-        let contentType = image.detectImageMimeType()
+        let contentType = image.imageFormat.mimeType
         _ = try await authManager.request(
             method: "POST", path: "/edit/manga/\(mangaId)/cover", body: image,
             contentType: contentType)

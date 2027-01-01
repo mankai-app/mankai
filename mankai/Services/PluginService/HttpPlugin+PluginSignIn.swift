@@ -18,12 +18,11 @@ extension HttpPlugin: PluginSignIn {
     }
 
     var configuredIdentifier: String {
-        loginState.configValues.first { $0.key == authentication?.identifierKey }?.value as? String
-            ?? ""
+        loginState.configValues.first { $0.key == authentication?.identifierKey }?.stringValue ?? ""
     }
 
     var configuredPassword: String {
-        loginState.configValues.first { $0.key == "password" }?.value as? String ?? ""
+        loginState.configValues.first { $0.key == "password" }?.stringValue ?? ""
     }
 
     func restoreAuthentication() async {
@@ -49,8 +48,9 @@ extension HttpPlugin: PluginSignIn {
         try saveAuthentication(
             session,
             configValues: [
-                ConfigValue(key: authentication.identifierKey, value: credentials.identifier),
-                ConfigValue(key: "password", value: password)
+                ConfigValue(
+                    key: authentication.identifierKey, value: .string(credentials.identifier)),
+                ConfigValue(key: "password", value: .string(password))
             ], save: save)
     }
 
@@ -166,13 +166,13 @@ extension HttpPlugin {
             configValues.append(
                 ConfigValue(
                     key: authentication.identifierKey,
-                    value: identifier.trimmingCharacters(in: .whitespacesAndNewlines)))
+                    value: .string(identifier.trimmingCharacters(in: .whitespacesAndNewlines))))
         }
         if let password = configuration.configValues["password"] {
             configValues.append(
                 ConfigValue(
-                    key: "password", value: password.trimmingCharacters(in: .whitespacesAndNewlines)
-                ))
+                    key: "password",
+                    value: .string(password.trimmingCharacters(in: .whitespacesAndNewlines))))
         }
         loginState.configValues = configValues
     }
@@ -343,7 +343,7 @@ extension HttpPlugin {
         private static func decode<Value: Decodable>(
             _ type: Value.Type, key: String, in values: [ConfigValue]
         ) -> Value? {
-            guard let value = values.first(where: { $0.key == key })?.value as? String else {
+            guard let value = values.first(where: { $0.key == key })?.stringValue else {
                 return nil
             }
             return try? JSONDecoder().decode(type, from: Data(value.utf8))
@@ -362,7 +362,7 @@ extension HttpPlugin {
                     key = Self.oauthKey
                     data = try JSONEncoder().encode(token)
             }
-            return ConfigValue(key: key, value: String(decoding: data, as: UTF8.self))
+            return ConfigValue(key: key, value: .string(String(decoding: data, as: UTF8.self)))
         }
 
         static func isSessionValue(_ value: ConfigValue) -> Bool {

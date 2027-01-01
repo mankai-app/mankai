@@ -108,7 +108,7 @@ final class EpubParser: Parser {
         manga.readingDirection = publication.readingDirection
 
         let chapter = Chapter(id: "0", title: publication.title)
-        manga.chapters = [ChapterGroup(title: "volume", chapters: [chapter])]
+        manga.chapters = [ChapterGroup(title: String(localized: "volume"), chapters: [chapter])]
         manga.latestChapter = chapter
         manga.meta = try ParserChapterMetadata(chapterId: chapter.id, pages: publication.pagePaths)
             .encoded()

@@ -158,9 +158,8 @@ class ReadFsPlugin: Plugin {
 
     override var capabilities: [PluginCapability] {
         let capabilities: [PluginCapability] = [
-            .onlineCheck, .suggestions, .list, .listByGenre, .listByStatus, .listByUpdateTime,
-            .search, .searchByGenre, .searchByStatus, .searchByAuthor, .searchByUpdateTime,
-            .mangaDetails, .batchMangas, .chapter, .image
+            .onlineCheck, .suggestions, .list, .search, .mangaDetails, .batchMangas, .chapter,
+            .image
         ]
         return capabilities + (_shouldSync ? [.sync] : [])
     }
@@ -169,7 +168,42 @@ class ReadFsPlugin: Plugin {
 
     override var name: String? { dirName }
 
-    override var availableGenres: [SourceGenre] { SourceGenre.builtIn }
+    private var defaultFilters: [Filter] {
+        [
+            try! Filter(
+                type: .select, key: "genre", name: String(localized: "genre"),
+                choices: .init(
+                    values: Genre.allCases.map(\.rawValue),
+                    names: Dictionary(
+                        uniqueKeysWithValues: Genre.allCases.map {
+                            ($0.rawValue, String(localized: String.LocalizationValue($0.rawValue)))
+                        }))),
+            try! Filter(
+                type: .select, key: "status", name: String(localized: "status"),
+                choices: .init(
+                    values: ["onGoing", "completed"],
+                    names: [
+                        "onGoing": Status.onGoing.localizedName,
+                        "completed": Status.completed.localizedName
+                    ])),
+            try! Filter(
+                type: .sort, key: "sort", name: String(localized: "sortBy"),
+                choices: .init(
+                    values: ["updateTime"],
+                    names: ["updateTime": String(localized: "sortByUpdateTime")]),
+                sort: .init(supportsDirection: true))
+        ]
+    }
+
+    override var listFilters: [Filter] { defaultFilters }
+
+    override var searchFilters: [Filter] {
+        defaultFilters + [
+            try! Filter(
+                type: .boolean, key: "isAuthor", name: String(localized: "searchByAuthor"),
+                defaultValue: .boolean(false))
+        ]
+    }
 
     override class var typeCapabilities: [PluginTypeCapability] { [] }
 
@@ -305,12 +339,15 @@ class ReadFsPlugin: Plugin {
         }
     }
 
-    override func search(
-        _ query: String, page: UInt, genre: SourceGenre, status: SourceStatusFilter?,
-        isAuthor: Bool, sortBy: SourceSort
-    ) async throws -> [Manga] {
+    override func search(_ query: String, page: UInt, filters: [FilterValue]) async throws
+        -> [Manga]
+    {
+        let genreValue = filters["genre"]?.stringValue
+        let statusValue = Self.statusRawValue(for: filters["status"]?.stringValue)
+        let sortValue = filters["sort"]?.sortValue
+        let isAuthor = filters["isAuthor"]?.boolValue ?? false
         Logger.fsPlugin.debug(
-            "Searching for: \(query), page: \(page), genre: \(genre.value ?? "-"), status: \(status?.mangaStatus.localizedName ?? "-"), isAuthor: \(isAuthor)"
+            "Searching for: \(query), page: \(page), genre: \(genreValue ?? "-"), status: \(filters["status"]?.stringValue ?? "-"), isAuthor: \(isAuthor)"
         )
         guard let db = db else {
             Logger.fsPlugin.error("Database not available for search")
@@ -328,15 +365,19 @@ class ReadFsPlugin: Plugin {
                 : "LOWER(title) LIKE ?"
             var query = FsMangaModel.filter(sql: searchFilter, arguments: [searchQuery])
 
-            if let genreValue = genre.value {
+            if let genreValue, !genreValue.isEmpty {
                 query = query.filter(
                     sql: "EXISTS (SELECT 1 FROM json_each(genres) WHERE value = ?)",
                     arguments: [genreValue])
             }
 
-            if let status { query = query.filter(Column("status") == status.rawValue) }
+            if let statusValue { query = query.filter(Column("status") == statusValue) }
 
-            if sortBy == .updateTime { query = query.order(Column("updatedAt").desc, Column("id")) }
+            if let sortValue, sortValue.value == "updateTime" {
+                let order =
+                    sortValue.ascending == true ? Column("updatedAt").asc : Column("updatedAt").desc
+                query = query.order(order, Column("id"))
+            }
 
             let mangas = try query.limit(limit, offset: offset).fetchAll(db)
 
@@ -345,11 +386,12 @@ class ReadFsPlugin: Plugin {
         }
     }
 
-    override func getList(
-        page: UInt, genre: SourceGenre, status: SourceStatusFilter?, sortBy: SourceSort
-    ) async throws -> [Manga] {
+    override func getList(page: UInt, filters: [FilterValue]) async throws -> [Manga] {
+        let genreValue = filters["genre"]?.stringValue
+        let statusValue = Self.statusRawValue(for: filters["status"]?.stringValue)
+        let sortValue = filters["sort"]?.sortValue
         Logger.fsPlugin.debug(
-            "Getting list, page: \(page), genre: \(genre.value ?? "-"), status: \(status?.mangaStatus.localizedName ?? "-")"
+            "Getting list, page: \(page), genre: \(genreValue ?? "-"), status: \(filters["status"]?.stringValue ?? "-")"
         )
         guard let db = db else {
             Logger.fsPlugin.error("Database not available for list")
@@ -362,20 +404,31 @@ class ReadFsPlugin: Plugin {
 
             var query = FsMangaModel.all()
 
-            if let genreValue = genre.value {
+            if let genreValue, !genreValue.isEmpty {
                 query = query.filter(
                     sql: "EXISTS (SELECT 1 FROM json_each(genres) WHERE value = ?)",
                     arguments: [genreValue])
             }
 
-            if let status { query = query.filter(Column("status") == status.rawValue) }
+            if let statusValue { query = query.filter(Column("status") == statusValue) }
 
-            if sortBy == .updateTime { query = query.order(Column("updatedAt").desc, Column("id")) }
+            if let sortValue, sortValue.value == "updateTime" {
+                let order =
+                    sortValue.ascending == true ? Column("updatedAt").asc : Column("updatedAt").desc
+                query = query.order(order, Column("id"))
+            }
 
             let mangas = try query.limit(limit, offset: offset).fetchAll(db)
 
             return try mangas.compactMap { mangaModel in try Self.convertToManga(mangaModel, db: db)
             }
+        }
+    }
+
+    private static func statusRawValue(for value: String?) -> Int? {
+        switch value { case "onGoing": Status.onGoing.rawValue case "completed":
+            Status.completed.rawValue
+            default: nil
         }
     }
 

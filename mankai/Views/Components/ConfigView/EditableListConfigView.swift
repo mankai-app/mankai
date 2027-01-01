@@ -17,7 +17,8 @@ struct EditableListConfigView<ConfigurableObject: Configurable & ObservableObjec
     @FocusState private var focusedEntry: Int?
 
     private var entries: [String] {
-        configurable.getConfig(config.key) as? [String] ?? config.defaultValue as? [String] ?? []
+        configurable.getConfig(config.key)?.stringArrayValue ?? config.defaultValue?
+            .stringArrayValue ?? []
     }
 
     private var placeholder: Text {
@@ -111,7 +112,7 @@ struct EditableListConfigView<ConfigurableObject: Configurable & ObservableObjec
 
     @discardableResult private func save(_ values: [String]) -> Bool {
         do {
-            try configurable.setConfig(key: config.key, value: values)
+            try configurable.setConfig(key: config.key, value: .strings(values))
             return true
         } catch {
             errorMessage = error.localizedDescription

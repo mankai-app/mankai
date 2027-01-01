@@ -33,7 +33,8 @@ struct SelectConfigView<ConfigurableObject: Configurable & ObservableObject>: Vi
                     .onChange(of: selectedValue, initial: false) { _, newValue in
                         do {
                             if let newValue {
-                                try configurable.setConfig(key: config.key, value: newValue)
+                                try configurable.setConfig(
+                                    key: config.key, value: .string(newValue))
                             }
                         } catch {
                             errorMessage = error.localizedDescription
@@ -59,8 +60,8 @@ struct SelectConfigView<ConfigurableObject: Configurable & ObservableObject>: Vi
     }
 
     private func updateSelectedValue() {
-        let value = configurable.getConfig(config.key) as? String
-        let defaultValue = config.defaultValue as? String
+        let value = configurable.getConfig(config.key)?.stringValue
+        let defaultValue = config.defaultValue?.stringValue
         selectedValue =
             value.flatMap { choiceValues.contains($0) ? $0 : nil } ?? defaultValue.flatMap {
                 choiceValues.contains($0) ? $0 : nil

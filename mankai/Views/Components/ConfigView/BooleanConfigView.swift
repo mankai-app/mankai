@@ -27,7 +27,7 @@ struct BooleanConfigView<ConfigurableObject: Configurable & ObservableObject>: V
         .onAppear { updateBoolValue() }
         .onReceive(configurable.objectWillChange) { _ in updateBoolValue() }
         .onChange(of: boolValue, initial: false) { _, newValue in
-            do { try configurable.setConfig(key: config.key, value: newValue) } catch {
+            do { try configurable.setConfig(key: config.key, value: .boolean(newValue)) } catch {
                 errorMessage = error.localizedDescription
                 showErrorAlert = true
             }
@@ -41,7 +41,7 @@ struct BooleanConfigView<ConfigurableObject: Configurable & ObservableObject>: V
 
     private func updateBoolValue() {
         let newValue =
-            configurable.getConfig(config.key) as? Bool ?? config.defaultValue as? Bool ?? false
+            configurable.getConfig(config.key)?.boolValue ?? config.defaultValue?.boolValue ?? false
         if boolValue != newValue { boolValue = newValue }
     }
 }

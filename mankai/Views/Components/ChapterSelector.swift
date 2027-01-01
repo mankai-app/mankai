@@ -74,7 +74,7 @@ struct ChapterSelector<ChapterRow: View>: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     WrappingHStack(lineSpacing: 4) {
-                        Text(LocalizedStringKey(group.title)).foregroundColor(.primary)
+                        Text(group.title).foregroundColor(.primary)
 
                         if let language = group.language {
                             Text(

@@ -31,11 +31,13 @@ final class PaperTintImageProcessor: ImageProcessor, @unchecked Sendable {
     @MainActor var configs: [Config] {
         [
             try! Config(
-                type: .color, key: "color", name: "paperTintColor", defaultValue: Self.defaultColor),
+                type: .color, key: "color", name: String(localized: "paperTintColor"),
+                defaultValue: .string(Self.defaultColor)),
             try! Config(
-                type: .slider, key: "intensity", name: "toneStrength",
+                type: .slider, key: "intensity", name: String(localized: "toneStrength"),
                 description: String(localized: "toneStrengthDescription"),
-                defaultValue: Self.defaultStrength, number: .init(min: 0, max: 1, step: 0.05))
+                defaultValue: .number(Self.defaultStrength),
+                number: .init(min: 0, max: 1, step: 0.05))
         ]
     }
 
@@ -45,20 +47,20 @@ final class PaperTintImageProcessor: ImageProcessor, @unchecked Sendable {
         self.strength = strength
     }
 
-    @MainActor func getConfig(_ key: String) -> Any {
-        switch key { case "color": color case "intensity": strength default: NSNull()
+    @MainActor func getConfig(_ key: String) -> Config.Value? {
+        switch key { case "color": .string(color) case "intensity": .number(strength) default: nil
         }
     }
 
-    @MainActor func setConfig(key: String, value: Any) throws {
+    @MainActor func setConfig(key: String, value: Config.Value) throws {
         switch key { case "color":
-            guard let value = value as? String, let newColor = Color(hex: value)?.hex else {
+            guard let value = value.stringValue, let newColor = Color(hex: value)?.hex else {
                 throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
             }
             guard color != newColor else { return }
             color = newColor
             case "intensity":
-                guard let value = value as? Double, (0...1).contains(value) else {
+                guard let value = value.doubleValue, (0...1).contains(value) else {
                     throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
                 }
                 guard strength != value else { return }

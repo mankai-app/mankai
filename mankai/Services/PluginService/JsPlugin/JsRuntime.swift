@@ -137,8 +137,7 @@ import WebKit
     }
 
     private static func configsJSON(_ configs: [ConfigValue]) -> String {
-        let values = configs.map { ["key": $0.key, "value": $0.value] }
-        return (try? jsonString(values)) ?? "[]"
+        (try? String(decoding: JSONEncoder().encode(configs), as: UTF8.self)) ?? "[]"
     }
 
     private func getPage(configsJSON: String) -> Page {

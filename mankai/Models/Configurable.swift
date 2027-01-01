@@ -8,7 +8,7 @@
 import Foundation
 import ReerCodable
 
-struct ConfigLocalization: Codable {
+struct ConfigLocalization: Codable, Hashable, Sendable {
     var name: String?
     var description: String?
     var placeholder: String?
@@ -17,42 +17,99 @@ struct ConfigLocalization: Codable {
     var choices: [String: String]?
 }
 
-@Codable struct Config {
-    enum `Type`: String, Codable {
+@Codable struct Config: Hashable, Sendable {
+    enum `Type`: String, Codable, Hashable, Sendable {
         case text, password, number, slider, boolean, select, color
         case multiSelect, editableList
         case group, page
+    }
 
-        func parseValue(_ stringValue: String) -> Any {
-            let trimmed = stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            switch self { case .boolean: return trimmed.lowercased() == "true" || trimmed == "1"
+    enum Value: Codable, Hashable, Sendable {
+        case number(Double)
+        case boolean(Bool)
+        case string(String)
+        case strings([String])
+
+        init?(string: String, for type: Config.`Type`) {
+            let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+            switch type { case .boolean:
+                self = .boolean(trimmed.lowercased() == "true" || trimmed == "1")
                 case .number, .slider:
-                    if let intValue = Int(trimmed) { return intValue }
-                    return Double(trimmed) ?? trimmed
+                    guard let value = Double(trimmed), value.isFinite else { return nil }
+                    self = .number(value)
                 case .multiSelect, .editableList:
-                    return (try? JSONDecoder().decode([String].self, from: Data(trimmed.utf8)))
+                    let values =
+                        (try? JSONDecoder().decode([String].self, from: Data(trimmed.utf8)))
                         ?? (trimmed.isEmpty ? [] : [trimmed])
-                case .text, .password, .select, .color: return trimmed
-                case .group, .page: return NSNull()
+                    self = .strings(values)
+                case .text, .password, .select, .color: self = .string(trimmed)
+                case .group, .page: return nil
             }
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let value = try? container.decode(Bool.self) {
+                self = .boolean(value)
+            } else if let value = try? container.decode(Double.self) {
+                self = .number(value)
+            } else if let value = try? container.decode(String.self) {
+                self = .string(value)
+            } else if let value = try? container.decode([String].self) {
+                self = .strings(value)
+            } else {
+                throw DecodingError.dataCorruptedError(
+                    in: container, debugDescription: "Unsupported config value.")
+            }
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.singleValueContainer()
+            switch self { case .number(let value): try container.encode(value)
+                case .boolean(let value): try container.encode(value)
+                case .string(let value): try container.encode(value)
+                case .strings(let value): try container.encode(value)
+            }
+        }
+
+        var doubleValue: Double? {
+            if case .number(let value) = self { return value }
+            return nil
+        }
+
+        var boolValue: Bool? {
+            if case .boolean(let value) = self { return value }
+            return nil
+        }
+
+        var stringValue: String? {
+            if case .string(let value) = self { return value }
+            return nil
+        }
+
+        var stringArrayValue: [String]? {
+            if case .strings(let value) = self { return value }
+            return nil
         }
     }
 
-    struct ChoiceOptions: Codable {
+    struct ChoiceOptions: Codable, Hashable, Sendable {
         var values: [String]
         var names: [String: String]?
     }
 
-    struct NumberOptions: Codable {
+    struct NumberOptions: Codable, Hashable, Sendable {
         var min: Double?
         var max: Double?
         var step: Double?
     }
 
-    struct ColorOptions: Codable { var supportsOpacity: Bool? }
+    struct ColorOptions: Codable, Hashable, Sendable { var supportsOpacity: Bool? }
 
-    struct TextOptions: Codable {
-        enum Capitalization: String, Codable { case none, words, sentences, characters }
+    struct TextOptions: Codable, Hashable, Sendable {
+        enum Capitalization: String, Codable, Hashable, Sendable {
+            case none, words, sentences, characters
+        }
 
         var placeholder: String?
         var capitalization: Capitalization?
@@ -62,18 +119,18 @@ struct ConfigLocalization: Codable {
         var returnKeyType: Int?
     }
 
-    struct ListOptions: Codable {
+    struct ListOptions: Codable, Hashable, Sendable {
         var placeholder: String?
         var lineLimit: Int?
     }
 
-    struct GroupOptions: Codable {
+    struct GroupOptions: Codable, Hashable, Sendable {
         var footer: String?
         var items: [Config]
     }
 
-    struct PageOptions: Codable {
-        enum Icon: Codable {
+    struct PageOptions: Codable, Hashable, Sendable {
+        enum Icon: Codable, Hashable, Sendable {
             case system(name: String, color: String)
             case remote(url: URL)
         }
@@ -82,7 +139,7 @@ struct ConfigLocalization: Codable {
         var items: [Config]
     }
 
-    struct Visibility: Codable {
+    struct Visibility: Codable, Hashable, Sendable {
         var requiresTrue: String?
         var requiresFalse: String?
 
@@ -111,16 +168,11 @@ struct ConfigLocalization: Codable {
     /// Display overrides keyed by language tag.
     var localizations: [String: ConfigLocalization]?
 
-    @CodingKey("defaultValue") private var codedDefaultValue: AnyCodable?
-
-    var defaultValue: Any {
-        get { codedDefaultValue?.value ?? NSNull() }
-        set { codedDefaultValue = AnyCodable(newValue) }
-    }
+    var defaultValue: Value?
 
     init(
         type: `Type`, key: String, name: String = "", description: String? = nil,
-        defaultValue: Any = NSNull(), choices: ChoiceOptions? = nil, number: NumberOptions? = nil,
+        defaultValue: Value? = nil, choices: ChoiceOptions? = nil, number: NumberOptions? = nil,
         color: ColorOptions? = nil, text: TextOptions? = nil, list: ListOptions? = nil,
         group: GroupOptions? = nil, page: PageOptions? = nil, visibility: Visibility? = nil,
         localizations: [String: ConfigLocalization]? = nil
@@ -129,7 +181,7 @@ struct ConfigLocalization: Codable {
         self.key = key
         self.name = name
         self.description = description
-        codedDefaultValue = AnyCodable(defaultValue)
+        self.defaultValue = defaultValue
         self.choices = choices
         self.number = number
         self.color = color
@@ -149,7 +201,7 @@ struct ConfigLocalization: Codable {
             ("choices", choices != nil), ("number", number != nil), ("color", color != nil),
             ("text", text != nil), ("list", list != nil), ("group", group != nil),
             ("page", page != nil), ("visibility", visibility != nil),
-            ("localizations", localizations != nil)
+            ("localizations", localizations != nil), ("defaultValue", defaultValue != nil)
         ]
         for (field, decoded) in fields where !decoded {
             let key = AnyCodingKey(field)
@@ -213,19 +265,20 @@ struct ConfigLocalization: Codable {
             }
         }
 
-        let value = defaultValue
-        guard !(value is NSNull) else { return }
+        guard let value = defaultValue else { return }
         let valid: Bool
-        switch type { case .select: valid = (value as? String).map { values.contains($0) } ?? false
-            case .multiSelect:
-                valid =
-                    (value as? [String])
-                    .map { Set($0).count == $0.count && Set($0).isSubset(of: values) } ?? false
-            case .editableList:
-                valid =
-                    (value as? [String]).map { $0.count <= (list?.lineLimit ?? Int.max) } ?? false
-            case .group, .page: valid = false
-            default: valid = true
+        switch (type, value) { case (.text, .string), (.password, .string), (.color, .string):
+            valid = true
+            case (.number, .number(let number)), (.slider, .number(let number)):
+                valid = number.isFinite
+            case (.boolean, .boolean): valid = true
+            case (.select, .string(let selected)): valid = values.contains(selected)
+            case (.multiSelect, .strings(let selected)):
+                valid = Set(selected).count == selected.count && Set(selected).isSubset(of: values)
+            case (.editableList, .strings(let items)):
+                valid = items.count <= (list?.lineLimit ?? Int.max)
+            case (.group, _), (.page, _): valid = false
+            default: valid = false
         }
 
         guard valid else { throw invalid("Invalid default value.") }
@@ -266,6 +319,20 @@ struct ConfigLocalization: Codable {
             }
         }
 
+        config.name = config.name.pluginLocalized
+        config.description = config.description?.pluginLocalized
+        if let footer = config.group?.footer { config.group?.footer = footer.pluginLocalized }
+        if let placeholder = config.text?.placeholder {
+            config.text?.placeholder = placeholder.pluginLocalized
+        }
+        if let placeholder = config.list?.placeholder {
+            config.list?.placeholder = placeholder.pluginLocalized
+        }
+        if var choices = config.choices, let names = choices.names {
+            choices.names = names.mapValues(\.pluginLocalized)
+            config.choices = choices
+        }
+
         if let group { config.group?.items = group.items.localized(for: language) }
 
         if let page { config.page?.items = page.items.localized(for: language) }
@@ -286,23 +353,20 @@ extension Array where Element == Config {
     func localized(for language: String?) -> [Config] { map { $0.localized(for: language) } }
 }
 
-@Codable struct ConfigValue {
+struct ConfigValue: Codable, Hashable, Sendable {
     var key: String
+    var value: Config.Value
 
-    @CodingKey("value") private var codedValue: AnyCodable
-
-    var value: Any { codedValue.value }
-
-    init(key: String, value: Any) {
-        self.key = key
-        codedValue = AnyCodable(value)
-    }
+    var doubleValue: Double? { value.doubleValue }
+    var boolValue: Bool? { value.boolValue }
+    var stringValue: String? { value.stringValue }
+    var stringArrayValue: [String]? { value.stringArrayValue }
 }
 
 @MainActor protocol Configurable: AnyObject {
     var configs: [Config] { get }
 
-    func getConfig(_ key: String) -> Any
-    func setConfig(key: String, value: Any) throws
+    func getConfig(_ key: String) -> Config.Value?
+    func setConfig(key: String, value: Config.Value) throws
     func resetConfigs() throws
 }

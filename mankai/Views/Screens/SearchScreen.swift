@@ -66,7 +66,7 @@ struct SourceSearchMangasRowListView: View {
     func loadMangas() {
         loadTask?.cancel()
 
-        guard plugin.supportsSearch() else {
+        guard plugin.supports(.search) else {
             mangas = []
             errorMessage = nil
             return

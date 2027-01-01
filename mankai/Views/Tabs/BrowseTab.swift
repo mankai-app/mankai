@@ -167,7 +167,7 @@ private struct SourceListMangasRowListView: View {
     func loadMangas() {
         loadTask?.cancel()
 
-        guard plugin.supportsList() else {
+        guard plugin.supports(.list) else {
             mangas = []
             errorMessage = nil
             return

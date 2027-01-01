@@ -60,18 +60,6 @@ struct SourceInfoScreen: View {
                         LabeledContent("repository") { metadataLink(repository) }
                     }
 
-                    let genres = plugin.availableGenres
-                    if genres.isEmpty {
-                        LabeledContent("availableGenres") { Text("noGenresAvailable").italic() }
-                    } else {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("availableGenres")
-                            WrappingHStack(genres, id: \.self, lineSpacing: 8) { genre in
-                                genre.label.genreTagStyle()
-                            }
-                        }
-                    }
-
                     if supportedCapabilities.isEmpty {
                         LabeledContent("capabilities") { Text("none").italic() }
                     } else {

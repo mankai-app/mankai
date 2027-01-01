@@ -38,7 +38,7 @@ class ReadWriteFsPlugin: ReadFsPlugin, Editable {
         format: String, width: Int, height: Int
     ) {
         await Task.detached(priority: .utility) {
-            let format = NSData(data: imageData).imageFormat.rawValue
+            let format = imageData.imageFormat.rawValue
 
             if let uiImage = UIImage(data: imageData) {
                 return (format, Int(uiImage.size.width), Int(uiImage.size.height))

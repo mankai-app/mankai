@@ -76,18 +76,6 @@ struct NavigationTitleSubtitleModifier<LegacyContent: View>: ViewModifier {
     }
 }
 
-private struct NavigationSubtitleIfAvailableModifier: ViewModifier {
-    let subtitle: Text?
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), let subtitle {
-            content.navigationSubtitle(subtitle)
-        } else {
-            content
-        }
-    }
-}
-
 extension View {
     func adaptiveGlassBackground<BackgroundShape: Shape>(in shape: BackgroundShape) -> some View {
         modifier(AdaptiveGlassBackgroundModifier(shape: shape))
@@ -95,10 +83,6 @@ extension View {
 
     func adaptiveGlassButtonStyle(prominent: Bool = false) -> some View {
         modifier(AdaptiveGlassButtonStyleModifier(prominent: prominent))
-    }
-
-    func navigationSubtitleIfAvailable(_ subtitle: Text?) -> some View {
-        modifier(NavigationSubtitleIfAvailableModifier(subtitle: subtitle))
     }
 
     func navigationTitleWithSubtitle(title: Text, subtitle: Text?) -> some View {

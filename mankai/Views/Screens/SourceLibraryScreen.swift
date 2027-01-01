@@ -8,21 +8,14 @@
 import SwiftUI
 
 struct SourceLibraryScreen: View {
-    private struct ListKey: Hashable {
-        let genre: SourceGenre
-        let status: SourceStatusFilter?
-        let sortBy: SourceSort
-    }
-
     let plugin: Plugin
 
-    @State private var selectedGenre: SourceGenre
-    @State private var selectedStatus: SourceStatusFilter?
-    @State private var selectedSort: SourceSort = .default
+    @State private var filterValues: [FilterValue]
+    @State private var isFilterModalPresented = false
 
     @State private var isLoading: Bool = false
     @State private var listLoadID = UUID()
-    @State private var mangasList: [ListKey: [UInt: [Manga]]] = [:]
+    @State private var mangasList: [[FilterValue]: [UInt: [Manga]]] = [:]
     @State private var errorMessage: String?
 
     @State private var searchQuery: String = ""
@@ -32,36 +25,23 @@ struct SourceLibraryScreen: View {
     @State private var readerRoute: ReaderRoute?
     @State private var isUpdateMangaModalPresented = false
 
-    private var supportsStatusFilter: Bool {
-        plugin.supports(.list) && plugin.supports(.listByStatus)
-    }
+    private var filters: [Filter] { plugin.listFilters }
 
-    private var hasActiveFilters: Bool {
-        selectedGenre != .default || selectedStatus != nil || selectedSort != .default
-    }
+    private var hasActiveFilters: Bool { filters.hasActiveFilters(filterValues) }
 
-    private var genreOptions: [SourceGenre] { plugin.listGenreOptions }
-
-    private var sortOptions: [SourceSort] { plugin.listSortOptions }
-
-    private var listKey: ListKey {
-        ListKey(genre: selectedGenre, status: selectedStatus, sortBy: selectedSort)
-    }
-
-    init(plugin: Plugin, selectedGenre: SourceGenre = .default) {
+    init(plugin: Plugin) {
         self.plugin = plugin
-        let normalizedGenre = plugin.supportsList(genre: selectedGenre) ? selectedGenre : .default
-        _selectedGenre = State(initialValue: normalizedGenre)
+        _filterValues = State(initialValue: plugin.listFilters.defaultValues)
     }
 
     private var allMangas: [Manga] {
-        guard let mangas = mangasList[listKey] else { return [] }
+        guard let mangas = mangasList[filterValues] else { return [] }
 
         let sortedKeys = mangas.keys.sorted()
         return sortedKeys.flatMap { mangas[$0] ?? [] }
     }
 
-    private var hasLoadedCurrentFilter: Bool { mangasList[listKey] != nil }
+    private var hasLoadedCurrentFilter: Bool { mangasList[filterValues] != nil }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -78,7 +58,7 @@ struct SourceLibraryScreen: View {
                     Color.clear.frame(height: 1).onAppear { loadList() }
                 }
             }
-            .onChange(of: listKey, initial: false) { _, _ in
+            .onChange(of: filterValues, initial: false) { _, _ in
                 proxy.scrollTo("mangasList", anchor: .top)
             }
         }
@@ -104,14 +84,15 @@ struct SourceLibraryScreen: View {
         }
         .onDisappear { searchTask?.cancel() }
         .navigationDestination(isPresented: $navigateToSearch) {
-            SourceSearchScreen(
-                plugin: plugin, query: searchQuery, genre: selectedGenre, status: selectedStatus,
-                sortBy: selectedSort)
+            SourceSearchScreen(plugin: plugin, query: searchQuery)
         }
         .sheet(isPresented: $isUpdateMangaModalPresented) {
             if let editablePlugin = plugin as? any Editable {
                 UpdateMangaModal(plugin: editablePlugin)
             }
+        }
+        .sheet(isPresented: $isFilterModalPresented) {
+            SourceFilterModal(filters: filters, values: filterValues) { applyFilters($0) }
         }
         .toolbar {
             if plugin is any Editable {
@@ -122,11 +103,11 @@ struct SourceLibraryScreen: View {
                 }
             }
 
-            if hasActiveFilters || genreOptions.count > 1 || supportsStatusFilter
-                || sortOptions.count > 1
-            {
+            if !filters.isEmpty || hasActiveFilters {
                 ToolbarItem(placement: .topBarTrailing) {
-                    FilterButton(hasActiveFilters: hasActiveFilters, menu: filterMenuContent)
+                    FilterButton(hasActiveFilters: hasActiveFilters) {
+                        isFilterModalPresented = true
+                    }
                 }
             }
         }
@@ -134,9 +115,6 @@ struct SourceLibraryScreen: View {
             title: Text(plugin.name ?? plugin.id), subtitle: Text("library")
         )
         .onAppear { loadList() }.onReceive(plugin.objectWillChange) { reloadList() }
-        .onChange(of: plugin.supportsList(genre: selectedGenre, sortBy: selectedSort)) {
-            _, supported in if !supported { reloadList() }
-        }
     }
 
     private func reloadList() {
@@ -144,20 +122,14 @@ struct SourceLibraryScreen: View {
         mangasList = [:]
         isLoading = false
         errorMessage = nil
-        if !plugin.supportsList(genre: selectedGenre) { selectedGenre = .default }
-        if !plugin.supportsList(sortBy: selectedSort) { selectedSort = .default }
+        filterValues = filters.normalized(filterValues)
         loadList()
     }
 
     private func loadList() {
-        if isLoading
-            || !plugin.supportsList(
-                genre: selectedGenre, status: selectedStatus, sortBy: selectedSort)
-        {
-            return
-        }
+        if isLoading || !plugin.supports(.list) { return }
 
-        let key = listKey
+        let key = filterValues
 
         let maxPage = mangasList[key]?.keys.max() ?? 0
 
@@ -172,8 +144,7 @@ struct SourceLibraryScreen: View {
         isLoading = true
         Task {
             do {
-                let result = try await plugin.getList(
-                    page: page, genre: key.genre, status: key.status, sortBy: key.sortBy)
+                let result = try await plugin.getList(page: page, filters: key)
                 guard loadID == listLoadID else { return }
 
                 if mangasList[key] == nil { mangasList[key] = [:] }
@@ -189,36 +160,14 @@ struct SourceLibraryScreen: View {
         }
     }
 
-    private var filterMenuContent: some View {
-        SourceFilterMenuContent(
-            genreOptions: genreOptions, supportsStatusFilter: supportsStatusFilter,
-            sortOptions: sortOptions,
-            genre: Binding(
-                get: { selectedGenre },
-                set: { setFilters(genre: $0, status: selectedStatus, sortBy: selectedSort) }),
-            status: Binding(
-                get: { selectedStatus },
-                set: { setFilters(genre: selectedGenre, status: $0, sortBy: selectedSort) }),
-            sortBy: Binding(
-                get: { selectedSort },
-                set: { setFilters(genre: selectedGenre, status: selectedStatus, sortBy: $0) }),
-            onReset: { setFilters(genre: .default, status: nil, sortBy: .default) })
-    }
+    private func applyFilters(_ values: [FilterValue]) {
+        let normalized = filters.normalized(values)
 
-    private func setFilters(genre: SourceGenre, status: SourceStatusFilter?, sortBy: SourceSort) {
-        let normalizedGenre = plugin.supportsList(genre: genre) ? genre : .default
-        let normalizedStatus = plugin.supportsList(status: status) ? status : nil
-        let normalizedSort = plugin.supportsList(sortBy: sortBy) ? sortBy : .default
-
-        if selectedGenre != normalizedGenre || selectedStatus != normalizedStatus
-            || selectedSort != normalizedSort
-        {
+        if filterValues != normalized {
             listLoadID = UUID()
             isLoading = false
             errorMessage = nil
-            selectedGenre = normalizedGenre
-            selectedStatus = normalizedStatus
-            selectedSort = normalizedSort
+            filterValues = normalized
         }
 
         loadList()

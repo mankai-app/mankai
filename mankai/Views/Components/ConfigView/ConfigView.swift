@@ -113,20 +113,18 @@ private struct ConfigLayout<ConfigurableObject: Configurable & ObservableObject>
         return visibility.isVisible { key in
             guard let setting = configs.first(where: { $0.key == key && $0.type == .boolean })
             else { return nil }
-            return configurable.getConfig(key) as? Bool ?? setting.defaultValue as? Bool ?? false
+            return configurable.getConfig(key)?.boolValue ?? setting.defaultValue?.boolValue
+                ?? false
         }
     }
 }
 
 extension Config {
-    var nameLabel: Text { Text(LocalizedStringKey(name)) }
+    var nameLabel: Text { Text(name) }
 
     var children: [Config] { group?.items ?? page?.items ?? [] }
 
-    func choiceLabel(_ value: String) -> Text {
-        if let label = choices?.names?[value] { return Text(verbatim: label) }
-        return Text(LocalizedStringKey(value))
-    }
+    func choiceLabel(_ value: String) -> Text { Text(choiceName(value)) }
 
     func choiceName(_ value: String) -> String { choices?.names?[value] ?? value }
 }

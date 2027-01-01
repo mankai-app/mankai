@@ -19,7 +19,7 @@ struct ChapterGroup: Codable {
     func localized(for language: String?) -> ChapterGroup {
         var group = self
         if let title = localizations?.localization(for: language)?.title { group.title = title }
-        group.title = group.title.localizedChapterLabel
+        group.title = group.title.pluginLocalized.localizedChapterLabel
         group.chapters = chapters.map { $0.localized(for: language) }
         return group
     }
@@ -97,6 +97,11 @@ typealias ChapterGroups = [ChapterGroup]
             manga.remarks = overrides.remarks ?? remarks
             manga.meta = overrides.meta ?? meta
         }
+        manga.title = manga.title?.pluginLocalized
+        manga.description = manga.description?.pluginLocalized
+        manga.authors = manga.authors.map(\.pluginLocalized)
+        manga.genres = manga.genres.map(\.pluginLocalized)
+        manga.remarks = manga.remarks?.pluginLocalized
         manga.latestChapter = manga.latestChapter?.localized(for: language)
         manga.chapters = chapters.map { $0.localized(for: language) }
         return manga
@@ -114,8 +119,9 @@ typealias ChapterGroups = [ChapterGroup]
         authors = []
         genres = []
         chapters = [
-            ChapterGroup(title: "series", chapters: []), ChapterGroup(title: "extra", chapters: []),
-            ChapterGroup(title: "volume", chapters: [])
+            ChapterGroup(title: String(localized: "series"), chapters: []),
+            ChapterGroup(title: String(localized: "extra"), chapters: []),
+            ChapterGroup(title: String(localized: "volume"), chapters: [])
         ]
         status = .onGoing
     }

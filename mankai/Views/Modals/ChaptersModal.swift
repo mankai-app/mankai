@@ -119,7 +119,7 @@ struct ChaptersModal: View {
                     }
                 }
                 .navigationTitleWithSubtitle(
-                    title: Text(LocalizedStringKey(chapterGroup?.title ?? "")),
+                    title: Text(chapterGroup?.title ?? ""),
                     subtitle: Text(
                         String.localizedStringWithFormat(
                             String(localized: "chapterCountFormat"), chapters.count))

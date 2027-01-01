@@ -10,12 +10,10 @@ import SwiftUI
 struct SourceSearchScreen: View {
     let plugin: Plugin
     let query: String
-    let isAuthorSearch: Bool
     let pluginService = PluginService.shared
 
-    @State private var selectedGenre: SourceGenre
-    @State private var selectedStatus: SourceStatusFilter?
-    @State private var selectedSort: SourceSort
+    @State private var filterValues: [FilterValue]
+    @State private var isFilterModalPresented = false
 
     @State var isLoading: Bool = false
     @State var mangas: [UInt: [Manga]] = [:]
@@ -23,36 +21,19 @@ struct SourceSearchScreen: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var readerRoute: ReaderRoute?
 
-    private var supportsStatusFilter: Bool {
-        plugin.supports(.search) && plugin.supports(.searchByStatus)
-    }
+    private var filters: [Filter] { plugin.searchFilters }
 
-    private var hasActiveFilters: Bool {
-        selectedGenre != .default || selectedStatus != nil || selectedSort != .default
-    }
-
-    private var genreOptions: [SourceGenre] { plugin.searchGenreOptions }
-
-    private var sortOptions: [SourceSort] { plugin.searchSortOptions }
+    private var hasActiveFilters: Bool { filters.hasActiveFilters(filterValues) }
 
     private var allMangas: [Manga] {
         let sortedKeys = mangas.keys.sorted()
         return sortedKeys.flatMap { mangas[$0] ?? [] }
     }
 
-    init(
-        plugin: Plugin, query: String, isAuthorSearch: Bool = false, genre: SourceGenre = .default,
-        status: SourceStatusFilter? = nil, sortBy: SourceSort = .default
-    ) {
+    init(plugin: Plugin, query: String) {
         self.plugin = plugin
         self.query = query
-        self.isAuthorSearch = isAuthorSearch
-        let normalizedGenre = plugin.supportsSearch(genre: genre) ? genre : .default
-        let normalizedStatus = plugin.supportsSearch(status: status) ? status : nil
-        let normalizedSort = plugin.supportsSearch(sortBy: sortBy) ? sortBy : .default
-        _selectedGenre = State(initialValue: normalizedGenre)
-        _selectedStatus = State(initialValue: normalizedStatus)
-        _selectedSort = State(initialValue: normalizedSort)
+        _filterValues = State(initialValue: plugin.searchFilters.defaultValues)
     }
 
     var body: some View {
@@ -69,7 +50,7 @@ struct SourceSearchScreen: View {
                     Color.clear.frame(height: 1).onAppear { search() }
                 }
             }
-            .onChange(of: selectedSort, initial: false) { _, _ in
+            .onChange(of: filterValues, initial: false) { _, _ in
                 proxy.scrollTo("mangasList", anchor: .top)
             }
         }
@@ -82,54 +63,31 @@ struct SourceSearchScreen: View {
                 chapterGroupIndex: route.chapterGroupIndex, chapter: route.chapter,
                 initialPage: route.initialPage)
         }
+        .sheet(isPresented: $isFilterModalPresented) {
+            SourceFilterModal(filters: filters, values: filterValues) { applyFilters($0) }
+        }
         .toolbar {
-            if hasActiveFilters || genreOptions.count > 1 || supportsStatusFilter
-                || sortOptions.count > 1
-            {
+            if !filters.isEmpty || hasActiveFilters {
                 ToolbarItem(placement: .topBarTrailing) {
-                    FilterButton(hasActiveFilters: hasActiveFilters, menu: filterMenuContent)
+                    FilterButton(hasActiveFilters: hasActiveFilters) {
+                        isFilterModalPresented = true
+                    }
                 }
             }
         }
         .onAppear { search() }.onReceive(pluginService.objectWillChange) { search() }
-        .onChange(of: plugin.supportsSearch(genre: selectedGenre, sortBy: selectedSort)) {
-            _, supported in if !supported { search() }
-        }
         .onDisappear {
             searchTask?.cancel()
             isLoading = false
         }
     }
 
-    private var filterMenuContent: some View {
-        SourceFilterMenuContent(
-            genreOptions: genreOptions, supportsStatusFilter: supportsStatusFilter,
-            sortOptions: sortOptions,
-            genre: Binding(
-                get: { selectedGenre },
-                set: { setFilters(genre: $0, status: selectedStatus, sortBy: selectedSort) }),
-            status: Binding(
-                get: { selectedStatus },
-                set: { setFilters(genre: selectedGenre, status: $0, sortBy: selectedSort) }),
-            sortBy: Binding(
-                get: { selectedSort },
-                set: { setFilters(genre: selectedGenre, status: selectedStatus, sortBy: $0) }),
-            onReset: { setFilters(genre: .default, status: nil, sortBy: .default) })
-    }
-
-    private func setFilters(genre: SourceGenre, status: SourceStatusFilter?, sortBy: SourceSort) {
-        let normalizedGenre = plugin.supportsSearch(genre: genre) ? genre : .default
-        let normalizedStatus = plugin.supportsSearch(status: status) ? status : nil
-        let normalizedSort = plugin.supportsSearch(sortBy: sortBy) ? sortBy : .default
-        guard
-            selectedGenre != normalizedGenre || selectedStatus != normalizedStatus
-                || selectedSort != normalizedSort
-        else { return }
+    private func applyFilters(_ values: [FilterValue]) {
+        let normalized = filters.normalized(values)
+        guard filterValues != normalized else { return }
 
         searchTask?.cancel()
-        selectedGenre = normalizedGenre
-        selectedStatus = normalizedStatus
-        selectedSort = normalizedSort
+        filterValues = normalized
         mangas = [:]
         isLoading = false
         errorMessage = nil
@@ -137,20 +95,13 @@ struct SourceSearchScreen: View {
     }
 
     private func search() {
-        if selectedGenre != .default || selectedSort != .default,
-            !plugin.supportsSearch(genre: selectedGenre, sortBy: selectedSort)
-        {
-            setFilters(genre: selectedGenre, status: selectedStatus, sortBy: selectedSort)
+        let normalized = filters.normalized(filterValues)
+        if filterValues != normalized {
+            applyFilters(normalized)
             return
         }
 
-        if isLoading
-            || !plugin.supportsSearch(
-                isAuthor: isAuthorSearch, genre: selectedGenre, status: selectedStatus,
-                sortBy: selectedSort)
-        {
-            return
-        }
+        if isLoading || !plugin.supports(.search) { return }
 
         let maxPage = mangas.keys.max() ?? 0
 
@@ -158,33 +109,23 @@ struct SourceSearchScreen: View {
         if mangas[maxPage]?.count == 0 { return }
 
         let page = maxPage + 1
-        let requestGenre = selectedGenre
-        let requestStatus = selectedStatus
-        let requestSort = selectedSort
+        let requestFilters = filterValues
 
         errorMessage = nil
         isLoading = true
         searchTask = Task {
             defer { if !Task.isCancelled { isLoading = false } }
             do {
-                let result = try await plugin.search(
-                    query, page: page, genre: requestGenre, status: requestStatus,
-                    isAuthor: isAuthorSearch, sortBy: requestSort)
+                let result = try await plugin.search(query, page: page, filters: requestFilters)
 
-                guard !Task.isCancelled, requestGenre == selectedGenre,
-                    requestStatus == selectedStatus, requestSort == selectedSort,
-                    plugin.supportsSearch(
-                        isAuthor: isAuthorSearch, genre: selectedGenre, status: selectedStatus,
-                        sortBy: selectedSort)
+                guard !Task.isCancelled, requestFilters == filterValues, plugin.supports(.search)
                 else { return }
 
                 mangas[page] = result
             } catch is CancellationError {
                 // Ignore requests cancelled by a filter change or view dismissal.
             } catch {
-                guard !Task.isCancelled, requestGenre == selectedGenre,
-                    requestStatus == selectedStatus, requestSort == selectedSort
-                else { return }
+                guard !Task.isCancelled, requestFilters == filterValues else { return }
 
                 errorMessage = error.localizedDescription
             }

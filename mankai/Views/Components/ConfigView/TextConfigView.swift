@@ -51,13 +51,14 @@ struct TextConfigView<ConfigurableObject: Configurable & ObservableObject>: View
 
     private func updateTextValue() {
         let newValue =
-            configurable.getConfig(config.key) as? String ?? config.defaultValue as? String ?? ""
+            configurable.getConfig(config.key)?.stringValue ?? config.defaultValue?.stringValue
+            ?? ""
         if textValue != newValue { textValue = newValue }
     }
 
     private func setTextValue(_ value: String) {
         textValue = value
-        do { try configurable.setConfig(key: config.key, value: value) } catch {
+        do { try configurable.setConfig(key: config.key, value: .string(value)) } catch {
             updateTextValue()
             errorMessage = error.localizedDescription
             showErrorAlert = true

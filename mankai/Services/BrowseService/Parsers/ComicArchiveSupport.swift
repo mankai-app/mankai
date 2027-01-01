@@ -79,7 +79,7 @@ enum ComicArchiveSupport {
         }
 
         let chapter = Chapter(id: "0", title: chapterTitle)
-        manga.chapters = [ChapterGroup(title: "volume", chapters: [chapter])]
+        manga.chapters = [ChapterGroup(title: String(localized: "volume"), chapters: [chapter])]
         manga.latestChapter = chapter
         manga.meta = try ParserChapterMetadata(chapterId: chapter.id, pages: imagePaths).encoded()
         manga.cover = coverPath

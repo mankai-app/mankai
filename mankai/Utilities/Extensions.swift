@@ -78,11 +78,7 @@ extension Data {
             default: return .unknown
         }
     }
-
-    func detectImageMimeType() -> String { imageFormat.mimeType }
 }
-
-extension NSData { var imageFormat: ImageFormat { (self as Data).imageFormat } }
 
 extension Optional where Wrapped == String {
     var trimmed: String? {

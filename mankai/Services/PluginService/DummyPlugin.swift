@@ -30,14 +30,12 @@ final class DummyPlugin: Plugin {
         throw MankaiErrorCode.pluginDummyCannotBeUsed.makeError()
     }
 
-    override func search(
-        _: String, page _: UInt, genre _: SourceGenre, status _: SourceStatusFilter?,
-        isAuthor _: Bool, sortBy _: SourceSort
-    ) async throws -> [Manga] { throw MankaiErrorCode.pluginDummyCannotBeUsed.makeError() }
+    override func search(_: String, page _: UInt, filters _: [FilterValue]) async throws -> [Manga]
+    { throw MankaiErrorCode.pluginDummyCannotBeUsed.makeError() }
 
-    override func getList(
-        page _: UInt, genre _: SourceGenre, status _: SourceStatusFilter?, sortBy _: SourceSort
-    ) async throws -> [Manga] { throw MankaiErrorCode.pluginDummyCannotBeUsed.makeError() }
+    override func getList(page _: UInt, filters _: [FilterValue]) async throws -> [Manga] {
+        throw MankaiErrorCode.pluginDummyCannotBeUsed.makeError()
+    }
 
     override func getMangas(_: [String]) async throws -> [Manga] {
         throw MankaiErrorCode.pluginDummyCannotBeUsed.makeError()

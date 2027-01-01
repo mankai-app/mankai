@@ -34,16 +34,16 @@ final class ScanCleanupImageProcessor: ImageProcessor, @unchecked Sendable {
     @MainActor var configs: [Config] {
         [
             try! Config(
-                type: .slider, key: "blackPoint", name: "scanCleanupBlackPoint",
+                type: .slider, key: "blackPoint", name: String(localized: "scanCleanupBlackPoint"),
                 description: String(localized: "scanCleanupBlackPointDescription"),
-                defaultValue: Self.defaultBlackPoint,
+                defaultValue: .number(Self.defaultBlackPoint),
                 number: .init(
                     min: Self.blackPointRange.lowerBound, max: Self.blackPointRange.upperBound,
                     step: 0.01)),
             try! Config(
-                type: .slider, key: "whitePoint", name: "scanCleanupWhitePoint",
+                type: .slider, key: "whitePoint", name: String(localized: "scanCleanupWhitePoint"),
                 description: String(localized: "scanCleanupWhitePointDescription"),
-                defaultValue: Self.defaultWhitePoint,
+                defaultValue: .number(Self.defaultWhitePoint),
                 number: .init(
                     min: Self.whitePointRange.lowerBound, max: Self.whitePointRange.upperBound,
                     step: 0.01))
@@ -56,13 +56,14 @@ final class ScanCleanupImageProcessor: ImageProcessor, @unchecked Sendable {
         self.whitePoint = whitePoint
     }
 
-    @MainActor func getConfig(_ key: String) -> Any {
-        switch key { case "blackPoint": blackPoint case "whitePoint": whitePoint default: NSNull()
+    @MainActor func getConfig(_ key: String) -> Config.Value? {
+        switch key { case "blackPoint": .number(blackPoint) case "whitePoint": .number(whitePoint)
+            default: nil
         }
     }
 
-    @MainActor func setConfig(key: String, value: Any) throws {
-        guard let value = value as? Double else {
+    @MainActor func setConfig(key: String, value: Config.Value) throws {
+        guard let value = value.doubleValue else {
             throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError()
         }
 

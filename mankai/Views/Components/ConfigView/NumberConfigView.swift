@@ -44,16 +44,8 @@ struct NumberConfigView<ConfigurableObject: Configurable & ObservableObject>: Vi
     }
 
     private func updateNumberValue() {
-        var newValue: Double = 0
-        if let value = configurable.getConfig(config.key) as? Double {
-            newValue = value
-        } else if let value = configurable.getConfig(config.key) as? Int {
-            newValue = Double(value)
-        } else if let value = config.defaultValue as? Double {
-            newValue = value
-        } else if let value = config.defaultValue as? Int {
-            newValue = Double(value)
-        }
+        let newValue =
+            configurable.getConfig(config.key)?.doubleValue ?? config.defaultValue?.doubleValue ?? 0
 
         if numberValue != newValue { numberValue = newValue }
     }
@@ -76,7 +68,7 @@ struct NumberConfigView<ConfigurableObject: Configurable & ObservableObject>: Vi
         guard adjustedValue.isFinite else { return }
         if !isFocused { numberValue = adjustedValue }
 
-        do { try configurable.setConfig(key: config.key, value: adjustedValue) } catch {
+        do { try configurable.setConfig(key: config.key, value: .number(adjustedValue)) } catch {
             updateNumberValue()
             errorMessage = error.localizedDescription
             showErrorAlert = true

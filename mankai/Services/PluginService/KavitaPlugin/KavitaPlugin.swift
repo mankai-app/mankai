@@ -27,10 +27,27 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
 
     override var capabilities: [PluginCapability] {
         [
-            .onlineCheck, .suggestions, .list, .listByStatus, .search, .searchByStatus,
-            .mangaDetails, .batchMangas, .chapter, .image, .urlEncoding, .sync
+            .onlineCheck, .suggestions, .list, .search, .mangaDetails, .batchMangas, .chapter,
+            .image, .urlEncoding, .sync
         ]
     }
+
+    private var statusFilters: [Filter] {
+        [
+            try! Filter(
+                type: .select, key: "status", name: String(localized: "status"),
+                choices: .init(
+                    values: ["onGoing", "completed"],
+                    names: [
+                        "onGoing": Status.onGoing.localizedName,
+                        "completed": Status.completed.localizedName
+                    ]))
+        ]
+    }
+
+    override var listFilters: [Filter] { statusFilters }
+
+    override var searchFilters: [Filter] { statusFilters }
 
     override var id: String { model.id }
 
@@ -61,20 +78,24 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
     // MARK: - Configuration
 
     var configs: [Config] {
-        [try! Config(type: .text, key: "name", name: "name", defaultValue: "")]
+        [
+            try! Config(
+                type: .text, key: "name", name: String(localized: "name"), defaultValue: .string("")
+            )
+        ]
     }
 
-    var configValues: [ConfigValue] { [ConfigValue(key: "name", value: model.name)] }
+    var configValues: [ConfigValue] { [ConfigValue(key: "name", value: .string(model.name))] }
 
-    func getConfig(_ key: String) -> Any { configValues.first { $0.key == key }?.value ?? NSNull() }
+    func getConfig(_ key: String) -> Config.Value? { configValues.first { $0.key == key }?.value }
 
-    func setConfig(key: String, value: Any) throws {
-        guard key == "name", let value = value as? String, model.name != value else { return }
+    func setConfig(key: String, value: Config.Value) throws {
+        guard key == "name", let value = value.stringValue, model.name != value else { return }
         model.name = value
         objectWillChange.send()
     }
 
-    func resetConfigs() throws { try setConfig(key: "name", value: "") }
+    func resetConfigs() throws { try setConfig(key: "name", value: .string("")) }
 
     // MARK: - Authentication
 
@@ -111,10 +132,10 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
 
     private var authenticationURLValues: [ConfigValue] {
         [
-            ConfigValue(key: "username", value: model.username),
-            ConfigValue(key: "password", value: model.password),
-            ConfigValue(key: "apiKey", value: model.apiKey),
-            ConfigValue(key: "authMode", value: model.authMode)
+            ConfigValue(key: "username", value: .string(model.username)),
+            ConfigValue(key: "password", value: .string(model.password)),
+            ConfigValue(key: "apiKey", value: .string(model.apiKey)),
+            ConfigValue(key: "authMode", value: .string(model.authMode))
         ]
     }
 
@@ -230,21 +251,20 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         return series.map(title).filter { seen.insert($0).inserted }
     }
 
-    override func getList(
-        page: UInt, genre _: SourceGenre, status: SourceStatusFilter?, sortBy _: SourceSort
-    ) async throws -> [Manga] {
+    override func getList(page: UInt, filters: [FilterValue]) async throws -> [Manga] {
+        let statusValue = filters["status"]?.stringValue
         let series = try await session.seriesList(
-            page: page, query: nil, statuses: statuses(for: status))
-        return try series.map { try manga($0, status: status?.mangaStatus) }
+            page: page, query: nil, statuses: statuses(for: statusValue))
+        return try series.map { try manga($0, status: mangaStatus(for: statusValue)) }
     }
 
-    override func search(
-        _ query: String, page: UInt, genre _: SourceGenre, status: SourceStatusFilter?,
-        isAuthor _: Bool, sortBy _: SourceSort
-    ) async throws -> [Manga] {
+    override func search(_ query: String, page: UInt, filters: [FilterValue]) async throws
+        -> [Manga]
+    {
+        let statusValue = filters["status"]?.stringValue
         let series = try await session.seriesList(
-            page: page, query: query, statuses: statuses(for: status))
-        return try series.map { try manga($0, status: status?.mangaStatus) }
+            page: page, query: query, statuses: statuses(for: statusValue))
+        return try series.map { try manga($0, status: mangaStatus(for: statusValue)) }
     }
 
     override func getMangas(_ ids: [String]) async throws -> [Manga] {
@@ -409,14 +429,19 @@ final class KavitaPlugin: Plugin, Configurable, PluginCredentialConfigurable {
         if !specials.isEmpty {
             groups.append(
                 ChapterGroup(
-                    id: "specials", title: "extra", chapters: orderedChapters(specials).map(chapter)
-                ))
+                    id: "specials", title: String(localized: "extra"),
+                    chapters: orderedChapters(specials).map(chapter)))
         }
         return groups
     }
 
-    private func statuses(for status: SourceStatusFilter?) -> [Int] {
-        switch status { case nil: [] case .onGoing: [0, 1] case .completed: [2, 3, 4]
+    private func statuses(for status: String?) -> [Int] {
+        switch status { case "onGoing": [0, 1] case "completed": [2, 3, 4] default: []
+        }
+    }
+
+    private func mangaStatus(for status: String?) -> Status? {
+        switch status { case "onGoing": .onGoing case "completed": .completed default: nil
         }
     }
 

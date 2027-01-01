@@ -52,7 +52,7 @@ struct Chapter: Codable, Equatable {
     func localized(for language: String?) -> Chapter {
         var chapter = self
         if let title = localizations?.localization(for: language)?.title { chapter.title = title }
-        chapter.title = chapter.title?.localizedChapterLabel
+        chapter.title = chapter.title?.pluginLocalized.localizedChapterLabel
         return chapter
     }
 }
@@ -124,6 +124,8 @@ struct MangaUpdateResponse: Codable, Identifiable, Equatable {
             manga.authors = overrides.authors ?? authors
             manga.meta = overrides.meta ?? meta
         }
+        manga.title = manga.title?.pluginLocalized
+        manga.authors = manga.authors?.map(\.pluginLocalized)
         manga.latestChapter = manga.latestChapter?.localized(for: language)
         return manga
     }

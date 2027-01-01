@@ -306,7 +306,7 @@ struct MangaDetailsScreen: View {
                         HStack(spacing: 4) {
                             HStack(spacing: 4) {
                                 ForEach(authors, id: \.self) { author in
-                                    if plugin.supportsSearch(isAuthor: true) {
+                                    if plugin.supports(.search) {
                                         Button(action: {
                                             searchQuery = author
                                             showSourceSearchScreen = true
@@ -317,7 +317,7 @@ struct MangaDetailsScreen: View {
                                 }
                             }
 
-                            if plugin.supportsSearch(isAuthor: true) {
+                            if plugin.supports(.search) {
                                 Image(systemName: "chevron.right")
                                     .foregroundColor(.primary.opacity(0.7))
                             }
@@ -454,8 +454,7 @@ struct MangaDetailsScreen: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 4) {
                                     WrappingHStack(lineSpacing: 4) {
-                                        Text(LocalizedStringKey(group.title))
-                                            .foregroundColor(.primary)
+                                        Text(group.title).foregroundColor(.primary)
 
                                         if let language = group.language {
                                             Text(
@@ -554,7 +553,7 @@ struct MangaDetailsScreen: View {
                     } header: {
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(LocalizedStringKey(selectedChapterGroup.title))
+                                Text(selectedChapterGroup.title)
                                 Text(
                                     String.localizedStringWithFormat(
                                         String(localized: "chapterCountFormat"), chapters.count)
@@ -720,7 +719,7 @@ struct MangaDetailsScreen: View {
         }
         .navigationDestination(isPresented: $showSourceSearchScreen) {
             if let searchQuery = searchQuery {
-                SourceSearchScreen(plugin: plugin, query: searchQuery, isAuthorSearch: true)
+                SourceSearchScreen(plugin: plugin, query: searchQuery)
             }
         }
         .toolbar {

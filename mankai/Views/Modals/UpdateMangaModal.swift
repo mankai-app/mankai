@@ -419,7 +419,7 @@ struct UpdateMangaModal: View {
                         ForEach(Array(manga.chapters.enumerated()), id: \.offset) {
                             chapterGroupIndex, chapterGroup in
                             HStack {
-                                Text(LocalizedStringKey(chapterGroup.title.localizedChapterLabel))
+                                Text(chapterGroup.title.localizedChapterLabel)
                                 Spacer()
 
                                 Button {

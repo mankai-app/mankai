@@ -32,9 +32,9 @@ final class CoreMLImageProcessor: ImageProcessor, @unchecked Sendable {
         guard modelType == .upscale else { return [] }
         return [
             try! Config(
-                type: .select, key: "threshold", name: "upscaleSensitivity",
+                type: .select, key: "threshold", name: String(localized: "upscaleSensitivity"),
                 description: String(localized: "upscaleSensitivityDescription"),
-                defaultValue: Sensitivity.balanced.localizedName,
+                defaultValue: .string(Sensitivity.balanced.localizedName),
                 choices: .init(values: Sensitivity.allCases.map(\.localizedName)))
         ]
     }
@@ -73,13 +73,13 @@ final class CoreMLImageProcessor: ImageProcessor, @unchecked Sendable {
         return Self(metadata: metadata)
     }
 
-    @MainActor func getConfig(_ key: String) -> Any {
-        guard modelType == .upscale, key == "threshold" else { return NSNull() }
-        return Sensitivity(threshold).localizedName
+    @MainActor func getConfig(_ key: String) -> Config.Value? {
+        guard modelType == .upscale, key == "threshold" else { return nil }
+        return .string(Sensitivity(threshold).localizedName)
     }
 
-    @MainActor func setConfig(key: String, value: Any) throws {
-        guard modelType == .upscale, key == "threshold", let value = value as? String,
+    @MainActor func setConfig(key: String, value: Config.Value) throws {
+        guard modelType == .upscale, key == "threshold", let value = value.stringValue,
             let sensitivity = Sensitivity.allCases.first(where: { $0.localizedName == value })
         else { throw MankaiErrorCode.imageProcessingInvalidConfiguration.makeError() }
 

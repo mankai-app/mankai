@@ -42,9 +42,8 @@ extension HttpPluginModel {
         let repository: String?
         let icon: String?
         let homePage: String?
-        @DecodingDefault([]) let availableGenres: [Genre]
-        @DecodingDefault([]) let availableCustomGenres: [String]
-        @DecodingDefault([]) let availableCustomSorts: [String]
+        @DecodingDefault([]) let listFilters: [Filter]
+        @DecodingDefault([]) let searchFilters: [Filter]
         let authentication: AuthSettings?
         @DecodingDefault(false) let editorEnabled: Bool
         let cooldown: Cooldown?

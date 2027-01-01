@@ -18,8 +18,8 @@ struct ColorConfigView<ConfigurableObject: Configurable & ObservableObject>: Vie
     private var supportsOpacity: Bool { config.color?.supportsOpacity ?? false }
 
     private var selectedColor: Color {
-        let storedColor = (configurable.getConfig(config.key) as? String).flatMap { Color(hex: $0) }
-        let defaultColor = (config.defaultValue as? String).flatMap { Color(hex: $0) }
+        let storedColor = configurable.getConfig(config.key)?.stringValue.flatMap { Color(hex: $0) }
+        let defaultColor = config.defaultValue?.stringValue.flatMap { Color(hex: $0) }
         return storedColor ?? defaultColor ?? .white
     }
 
@@ -32,7 +32,9 @@ struct ColorConfigView<ConfigurableObject: Configurable & ObservableObject>: Vie
                         guard let hex = newValue.hex(includingAlpha: supportsOpacity) else {
                             return
                         }
-                        do { try configurable.setConfig(key: config.key, value: hex) } catch {
+                        do {
+                            try configurable.setConfig(key: config.key, value: .string(hex))
+                        } catch {
                             errorMessage = error.localizedDescription
                             showErrorAlert = true
                         }

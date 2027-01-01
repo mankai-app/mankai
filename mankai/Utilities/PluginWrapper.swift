@@ -87,9 +87,9 @@ class PluginWrapper: Plugin {
 
     override var homePage: String? { plugin.homePage }
 
-    override var availableGenres: [SourceGenre] { plugin.availableGenres }
+    override var listFilters: [Filter] { plugin.listFilters }
 
-    override var availableSorts: [SourceSort] { plugin.availableSorts }
+    override var searchFilters: [Filter] { plugin.searchFilters }
 
     var configs: [Config] { configurablePlugin.configs }
 
@@ -107,9 +107,9 @@ class PluginWrapper: Plugin {
 
     // MARK: - Configs Delegation
 
-    func getConfig(_ key: String) -> Any { configurablePlugin.getConfig(key) }
+    func getConfig(_ key: String) -> Config.Value? { configurablePlugin.getConfig(key) }
 
-    func setConfig(key: String, value: Any) throws {
+    func setConfig(key: String, value: Config.Value) throws {
         defer { objectWillChange.send() }
         try configurablePlugin.setConfig(key: key, value: value)
     }
@@ -158,38 +158,19 @@ class PluginWrapper: Plugin {
         }
     }
 
-    override func search(
-        _ query: String, page: UInt, genre: SourceGenre, status: SourceStatusFilter?,
-        isAuthor: Bool, sortBy: SourceSort
-    ) async throws -> [Manga] {
-        try await cached(
-            .search,
-            parameters: [
-                query, String(page), genre.value ?? "", status.map { String($0.rawValue) } ?? "",
-                String(isAuthor), genre.customValue.map { "custom:" + $0 } ?? "",
-                sortBy.value ?? "", sortBy.customValue ?? ""
-            ]
-        ) {
+    override func search(_ query: String, page: UInt, filters: [FilterValue]) async throws
+        -> [Manga]
+    {
+        try await cached(.search, parameters: [query, String(page), filters.cacheKey]) {
             try await self.requestCooldown?.wait(before: "search")
-            return try await self.plugin.search(
-                query, page: page, genre: genre, status: status, isAuthor: isAuthor, sortBy: sortBy)
+            return try await self.plugin.search(query, page: page, filters: filters)
         }
     }
 
-    override func getList(
-        page: UInt, genre: SourceGenre, status: SourceStatusFilter?, sortBy: SourceSort
-    ) async throws -> [Manga] {
-        try await cached(
-            .getList,
-            parameters: [
-                String(page), genre.value ?? "", status.map { String($0.rawValue) } ?? "",
-                genre.customValue.map { "custom:" + $0 } ?? "", sortBy.value ?? "",
-                sortBy.customValue ?? ""
-            ]
-        ) {
+    override func getList(page: UInt, filters: [FilterValue]) async throws -> [Manga] {
+        try await cached(.getList, parameters: [String(page), filters.cacheKey]) {
             try await self.requestCooldown?.wait(before: "getList")
-            return try await self.plugin.getList(
-                page: page, genre: genre, status: status, sortBy: sortBy)
+            return try await self.plugin.getList(page: page, filters: filters)
         }
     }
 
@@ -373,3 +354,10 @@ private class EditablePluginWrapper: PluginWrapper, Editable {
 }
 
 private final class ConfigurableEditablePluginWrapper: EditablePluginWrapper, Configurable {}
+
+extension Array where Element == FilterValue {
+    fileprivate var cacheKey: String {
+        let sorted = sorted { $0.key < $1.key }
+        return (try? sorted.encodedJSONString()) ?? ""
+    }
+}

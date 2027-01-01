@@ -47,52 +47,13 @@ enum PluginCapability: String, Codable, CaseIterable {
 
     // MARK: - List
 
-    /// Lists manga with `getList(page:genre:status:sortBy:)`.
+    /// Lists manga with `getList(page:filters:)`.
     case list
-
-    /// Filters the list by a built-in genre.
-    case listByGenre
-
-    /// Filters the list by a source-defined genre.
-    case listByCustomGenre
-
-    /// Filters the list by publication status.
-    case listByStatus
-
-    /// Sorts the list by most recent update.
-    case listByUpdateTime
-
-    /// Sorts the list by popularity.
-    case listByPopularity
-
-    /// Sorts the list by a source-defined order.
-    case listByCustomSort
 
     // MARK: - Search
 
-    /// Searches manga with `search(_:page:genre:status:isAuthor:sortBy:)`.
+    /// Searches manga with `search(_:page:filters:)`.
     case search
-
-    /// Filters search results by a built-in genre.
-    case searchByGenre
-
-    /// Filters search results by a source-defined genre.
-    case searchByCustomGenre
-
-    /// Filters search results by publication status.
-    case searchByStatus
-
-    /// Searches by author when `isAuthor` is true.
-    case searchByAuthor
-
-    /// Sorts search results by most recent update.
-    case searchByUpdateTime
-
-    /// Sorts search results by popularity.
-    case searchByPopularity
-
-    /// Sorts search results by a source-defined order.
-    case searchByCustomSort
 
     // MARK: - Manga and Reading
 
@@ -126,95 +87,6 @@ enum PluginCapability: String, Codable, CaseIterable {
     static let defaultCapabilities: [PluginCapability] = [
         .onlineCheck, .suggestions, .list, .search, .mangaDetails, .batchMangas, .chapter, .image
     ]
-}
-
-enum SourceStatusFilter: CaseIterable, Hashable, Sendable {
-    case onGoing
-    case completed
-
-    var mangaStatus: Status {
-        switch self { case .onGoing: .onGoing case .completed: .completed
-        }
-    }
-
-    var rawValue: Int { mangaStatus.rawValue }
-}
-
-enum SourceGenre: Hashable, Sendable {
-    case `default`
-    case standard(Genre)
-    case custom(String)
-
-    static let builtIn: [SourceGenre] = Genre.allCases.map(SourceGenre.standard)
-
-    static func options(builtIn: [Genre], custom: [String]) -> [SourceGenre] {
-        var seen = Set<SourceGenre>()
-        return (builtIn.map(SourceGenre.standard) + custom.map(SourceGenre.custom))
-            .filter { seen.insert($0).inserted }
-    }
-
-    var value: String? {
-        switch self { case .default: nil case .standard(let genre): genre.rawValue case .custom:
-            "custom"
-        }
-    }
-
-    var customValue: String? {
-        if case .custom(let name) = self { return name }
-        return nil
-    }
-
-    var listCapability: PluginCapability {
-        switch self { case .default: .list case .standard: .listByGenre case .custom:
-            .listByCustomGenre
-        }
-    }
-
-    var searchCapability: PluginCapability {
-        switch self { case .default: .search case .standard: .searchByGenre case .custom:
-            .searchByCustomGenre
-        }
-    }
-}
-
-enum SourceSort: Hashable, Sendable {
-    case `default`
-    case updateTime
-    case popularity
-    case custom(String)
-
-    static let builtIn: [SourceSort] = [.updateTime, .popularity]
-
-    static func options(custom: [String]) -> [SourceSort] {
-        var seen = Set<SourceSort>()
-        return (builtIn + custom.map(SourceSort.custom)).filter { seen.insert($0).inserted }
-    }
-
-    var value: String? {
-        switch self { case .default: nil case .updateTime: "updateTime" case .popularity:
-            "popularity"
-            case .custom: "custom"
-        }
-    }
-
-    var customValue: String? {
-        if case .custom(let name) = self { return name }
-        return nil
-    }
-
-    var listCapability: PluginCapability {
-        switch self { case .default: .list case .updateTime: .listByUpdateTime case .popularity:
-            .listByPopularity
-            case .custom: .listByCustomSort
-        }
-    }
-
-    var searchCapability: PluginCapability {
-        switch self { case .default: .search case .updateTime: .searchByUpdateTime case .popularity:
-            .searchByPopularity
-            case .custom: .searchByCustomSort
-        }
-    }
 }
 
 /// Behaviors supplied by a plugin type, separate from its instance capabilities.
@@ -304,11 +176,11 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
 
     var homePage: String? { nil }
 
-    /// Genres advertised by this source. Manga details can provide additional filter values.
-    var availableGenres: [SourceGenre] { [] }
+    /// Filters advertised for `getList(page:filters:)`.
+    var listFilters: [Filter] { [] }
 
-    /// Built-in and custom sorts before filtering by operation capability.
-    var availableSorts: [SourceSort] { SourceSort.builtIn }
+    /// Filters advertised for `search(_:page:filters:)`.
+    var searchFilters: [Filter] { [] }
 
     var cooldown: Cooldown? { nil }
 
@@ -357,38 +229,28 @@ enum PluginTypeCapability: String, Codable, CaseIterable {
     /// - Throws: An error if the request fails.
     func getSuggestions(_: String) async throws -> [String] { fatalError("Not Implemented") }
 
-    /// Searches for manga using the requested filters and sort order.
+    /// Searches for manga using the requested filters.
     /// Required by `PluginCapability.search`.
-    /// The source applies supported filters and falls back to its default order for other sorts.
     /// - Parameters:
     ///   - query: The search query string.
     ///   - page: The page number for pagination.
-    ///   - genre: The source genre filter, or `.default` for all genres.
-    ///   - status: An optional publication status filter.
-    ///   - isAuthor: Whether to search the author field instead of the title field.
-    ///   - sortBy: The source-supported sort order.
+    ///   - filters: Filter values matching `searchFilters`.
     /// - Returns: A list of `Manga` objects matching the query.
     /// - Throws: An error if the search fails.
-    func search(
-        _: String, page _: UInt, genre _: SourceGenre = .default,
-        status _: SourceStatusFilter? = nil, isAuthor _: Bool = false,
-        sortBy _: SourceSort = .default
-    ) async throws -> [Manga] { fatalError("Not Implemented") }
+    func search(_: String, page _: UInt, filters _: [FilterValue] = []) async throws -> [Manga] {
+        fatalError("Not Implemented")
+    }
 
-    /// Retrieves a list of manga using the requested filters and sort order.
+    /// Retrieves a list of manga using the requested filters.
     /// Required by `PluginCapability.list`.
-    /// The source applies supported filters and falls back to its default order for other sorts.
     /// - Parameters:
     ///   - page: The page number for pagination.
-    ///   - genre: The source genre filter, or `.default` for all genres.
-    ///   - status: An optional publication status filter.
-    ///   - sortBy: The source-supported sort order.
+    ///   - filters: Filter values matching `listFilters`.
     /// - Returns: A list of `Manga` objects.
     /// - Throws: An error if the request fails.
-    func getList(
-        page _: UInt, genre _: SourceGenre = .default, status _: SourceStatusFilter? = nil,
-        sortBy _: SourceSort = .default
-    ) async throws -> [Manga] { fatalError("Not Implemented") }
+    func getList(page _: UInt, filters _: [FilterValue] = []) async throws -> [Manga] {
+        fatalError("Not Implemented")
+    }
 
     /// Retrieves details for multiple mangas by their IDs.
     /// Required by `PluginCapability.batchMangas` and used by the default `getMangaUpdates(_:)`.
@@ -509,64 +371,13 @@ extension Plugin {
         let keys = Set(values.map(\.key))
         var items = (components.queryItems ?? []).filter { !keys.contains($0.name) }
         items += values.sorted { $0.key < $1.key }
-            .compactMap { value in
-                guard !(value.value is NSNull) else { return nil }
-                return URLQueryItem(name: value.key, value: String(describing: value.value))
-            }
+            .map { URLQueryItem(name: $0.key, value: $0.value.queryString) }
         components.queryItems = items.isEmpty ? nil : items
         return components.string
     }
 
     /// Returns whether the plugin advertises support for a capability.
     func supports(_ capability: PluginCapability) -> Bool { capabilities.contains(capability) }
-
-    var listGenreOptions: [SourceGenre] {
-        guard supports(.list) else { return [] }
-        return [.default] + availableGenres.filter { supports($0.listCapability) }
-    }
-
-    var searchGenreOptions: [SourceGenre] {
-        guard supports(.search) else { return [] }
-        return [.default] + availableGenres.filter { supports($0.searchCapability) }
-    }
-
-    var listSortOptions: [SourceSort] {
-        guard supports(.list) else { return [] }
-        return [.default] + availableSorts.filter { supports($0.listCapability) }
-    }
-
-    var searchSortOptions: [SourceSort] {
-        guard supports(.search) else { return [] }
-        return [.default] + availableSorts.filter { supports($0.searchCapability) }
-    }
-
-    private func supportsSort(_ sort: SourceSort, for capability: PluginCapability) -> Bool {
-        supports(capability) && (sort == .default || availableSorts.contains(sort))
-    }
-
-    /// Returns whether the plugin supports listing with every requested option.
-    func supportsList(
-        genre: SourceGenre = .default, status: SourceStatusFilter? = nil,
-        sortBy: SourceSort = .default
-    ) -> Bool {
-        guard supports(.list), supports(genre.listCapability) else { return false }
-        if status != nil, !supports(.listByStatus) { return false }
-
-        return supportsSort(sortBy, for: sortBy.listCapability)
-    }
-
-    /// Returns whether the plugin supports searching with every requested option.
-    func supportsSearch(
-        isAuthor: Bool = false, genre: SourceGenre = .default, status: SourceStatusFilter? = nil,
-        sortBy: SourceSort = .default
-    ) -> Bool {
-        guard supports(.search), supports(genre.searchCapability) else { return false }
-
-        if isAuthor, !supports(.searchByAuthor) { return false }
-        if status != nil, !supports(.searchByStatus) { return false }
-
-        return supportsSort(sortBy, for: sortBy.searchCapability)
-    }
 
     /// Whether this plugin can check saved manga for updates.
     /// Requires `mangaUpdates` or `batchMangas`, batch support uses the default update implementation.
@@ -593,6 +404,16 @@ extension Plugin {
             return manga
         } else {
             throw MankaiErrorCode.pluginMangaNotFound.makeError()
+        }
+    }
+}
+
+extension Config.Value {
+    fileprivate var queryString: String {
+        switch self { case .number(let value): String(value) case .boolean(let value): String(value)
+            case .string(let value): value
+            case .strings(let value):
+                (try? String(decoding: JSONEncoder().encode(value), as: UTF8.self)) ?? "[]"
         }
     }
 }

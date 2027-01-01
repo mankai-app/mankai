@@ -41,7 +41,9 @@ struct SliderConfigView<ConfigurableObject: Configurable & ObservableObject>: Vi
             Slider(value: $sliderValue, in: range, step: step).onAppear { updateSliderValue() }
                 .onReceive(configurable.objectWillChange) { _ in updateSliderValue() }
                 .onChange(of: sliderValue, initial: false) { _, newValue in
-                    do { try configurable.setConfig(key: config.key, value: newValue) } catch {
+                    do {
+                        try configurable.setConfig(key: config.key, value: .number(newValue))
+                    } catch {
                         errorMessage = error.localizedDescription
                         showErrorAlert = true
                     }
@@ -59,18 +61,9 @@ struct SliderConfigView<ConfigurableObject: Configurable & ObservableObject>: Vi
     }
 
     private func updateSliderValue() {
-        var newValue: Double
-        if let value = configurable.getConfig(config.key) as? Double {
-            newValue = value
-        } else if let value = configurable.getConfig(config.key) as? Int {
-            newValue = Double(value)
-        } else if let value = config.defaultValue as? Double {
-            newValue = value
-        } else if let value = config.defaultValue as? Int {
-            newValue = Double(value)
-        } else {
-            newValue = range.lowerBound
-        }
+        var newValue =
+            configurable.getConfig(config.key)?.doubleValue ?? config.defaultValue?.doubleValue
+            ?? range.lowerBound
 
         newValue = min(max(newValue, range.lowerBound), range.upperBound)
         if sliderValue != newValue { sliderValue = newValue }

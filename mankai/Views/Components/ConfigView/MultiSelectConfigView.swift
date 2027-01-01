@@ -18,8 +18,8 @@ struct MultiSelectConfigView<ConfigurableObject: Configurable & ObservableObject
 
     private var selection: Set<String> {
         Set(
-            configurable.getConfig(config.key) as? [String] ?? config.defaultValue as? [String]
-                ?? [])
+            configurable.getConfig(config.key)?.stringArrayValue ?? config.defaultValue?
+                .stringArrayValue ?? [])
     }
 
     var body: some View {
@@ -62,7 +62,7 @@ struct MultiSelectConfigView<ConfigurableObject: Configurable & ObservableObject
         if selected { updated.insert(value) } else { updated.remove(value) }
         do {
             try configurable.setConfig(
-                key: config.key, value: choiceValues.filter { updated.contains($0) })
+                key: config.key, value: .strings(choiceValues.filter { updated.contains($0) }))
         } catch { errorMessage = error.localizedDescription }
     }
 }

@@ -15,11 +15,19 @@ struct PluginLocalization: Codable {
     var repository: String?
     var icon: String?
     var homePage: String?
-    var availableCustomGenres: [String]?
-    var availableCustomSorts: [String]?
 }
 
 extension String {
+    static let pluginLocalizationPrefix = "l10n:"
+
+    /// Resolves a `l10n:<key>` string through the app's localization table, returns `self` unchanged otherwise.
+    var pluginLocalized: String {
+        guard hasPrefix(Self.pluginLocalizationPrefix) else { return self }
+        let key = String(dropFirst(Self.pluginLocalizationPrefix.count))
+        guard !key.isEmpty else { return self }
+        return String(localized: String.LocalizationValue(key))
+    }
+
     private static let chapterLabelPatterns: [(regex: NSRegularExpression, isVolume: Bool)] = {
         let number = #"([0-9０-９]+(?:[.．][0-9０-９]+)?|[〇零一二三四五六七八九十百千万萬亿億兆两兩]+)"#
         let patterns = [
