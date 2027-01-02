@@ -1,8 +1,8 @@
 > [!IMPORTANT]
 > Mankai does not provide, host, or distribute any media content. Users are responsible for obtaining media through legal means and complying with their local laws. Any third-party sources used with the app are unaffiliated with Mankai, and we have no control over them.
 
-> [!WARNING]
-> Mankai is pre-1.0.0, and breaking changes may be introduced before the 1.0.0 release. See the [roadmap](#road-to-100) for planned milestones.
+> [!CAUTION]
+> Mankai is pre-1.0.0, and breaking changes may be introduced before the 1.0.0 release. No data migration or legacy support will be provided before 1.0.0. If an update fails, please reinstall the app. See the [roadmap](#road-to-100) for planned milestones.
 
 <div align="center">
 
@@ -53,6 +53,9 @@ Built with SwiftUI and UIKit, Mankai brings local books, network libraries, and 
 - [x] **Source import links and QR codes** - Review and add one or more sources from links, QR codes, QR images, or pasted links.
 - [x] **Export** - Export and share downloaded chapters as an MMA archive or as separate PDF or CBZ files for each chapter.
 - [x] **Page curl animations** - Choose realistic page-turning animations in the paged reader for a more immersive reading experience.
+- [ ] **Reading time tracking** - Track time spent reading across your library.
+- [ ] **Welcome and setup screen** - Guide new users through initial onboarding and setup on first launch.
+- [ ] **Source repositories** - Add remote repositories that list sources you can browse and install directly in the app.
 
 ### Sync Engines
 
@@ -108,8 +111,9 @@ To let Mankai's HTTP plugin interact with your server, implement the [Mankai Com
 | [JavaScript plugins](https://mankai.app/api/javascript-plugins/) | A JavaScript source plugin with browsing, search, chapters, and images.   |
 | [Mankai Compatible API](https://mankai.app/api/http-api/)        | A server implementing compatible HTTP endpoints for Mankai's HTTP plugin. |
 | [Editor API](https://mankai.app/api/editor-api/)                 | Editing support for a Mankai Compatible source.                           |
-| [Image processor API](https://mankai.app/api/image-processors/)  | A configurable service that processes reader images.                      |
+| [Image processor API](https://mankai.app/api/image-processors/)  | A remote HTTP image processing service or custom Core ML model.           |
 | [MMA format](https://mankai.app/api/mma-format/)                 | A ZIP archive containing book metadata, chapter groups, and page images.  |
+| [Localizations](https://mankai.app/api/localizations/)           | Multiple languages in a source or MMA archive.                            |
 
 ## Models and Benchmarks
 
