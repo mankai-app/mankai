@@ -74,7 +74,10 @@ import XCTest
         static let settingsSources = "settings.sources"
         static let settingsSync = "settings.sync"
         static let settingsHistory = "settings.history"
+        static let settingsReadingTime = "settings.readingTime"
         static let settingsIncognitoMode = "settings.incognitoMode"
+
+        static let readingTimeChart = "readingTime.chart"
 
         static let syncEnginePicker = "sync.enginePicker"
         static let syncServerUrlField = "sync.serverUrlField"
@@ -179,8 +182,8 @@ import XCTest
         // 9. Capture 21-settings from Settings root
         try capture21Settings()
 
-        // 10. Finish with 11-reader, 12-reader-options, and 22-history
-        try capture11Reader12OptionsAnd22History()
+        // 10. Finish with 11-reader, 12-reader-options, 22-history, and 23-reading-time
+        try capture11Reader12Options22HistoryAnd23ReadingTime()
     }
 
     // MARK: - Scene Groups
@@ -533,7 +536,7 @@ import XCTest
         try captureLightAndDarkPair(scene: "21-settings")
     }
 
-    private func capture11Reader12OptionsAnd22History() throws {
+    private func capture11Reader12Options22HistoryAnd23ReadingTime() throws {
         selectTab(ID.tabHome, fallbackLabel: "Home")
         navigateBackToRoot()
 
@@ -603,6 +606,19 @@ import XCTest
             "Target manga should appear in Reading History")
         settle(2.0)
         try captureLightAndDarkPair(scene: "22-history")
+
+        // 23-reading-time
+        navigateBackToRoot()
+        let readingTimeRow = app.descendants(matching: .any)[ID.settingsReadingTime]
+        scrollUntilVisible(readingTimeRow)
+        readingTimeRow.tap()
+
+        let readingTimeChart = app.descendants(matching: .any)[ID.readingTimeChart].firstMatch
+        XCTAssertTrue(
+            readingTimeChart.waitForExistence(timeout: 15), "Reading time chart should appear")
+        _ = waitFor(timeout: 10) { !self.app.activityIndicators.firstMatch.exists }
+        settle(2.0)
+        try captureLightAndDarkPair(scene: "23-reading-time")
     }
 
     // MARK: - Capture Helpers

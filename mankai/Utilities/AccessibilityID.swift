@@ -76,8 +76,11 @@ enum AccessibilityID {
         static let sources = "settings.sources"
         static let sync = "settings.sync"
         static let history = "settings.history"
+        static let readingTime = "settings.readingTime"
         static let incognitoMode = "settings.incognitoMode"
     }
+
+    enum ReadingTime { static let chart = "readingTime.chart" }
 
     enum Sync {
         static let enginePicker = "sync.enginePicker"

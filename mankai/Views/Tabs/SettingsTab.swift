@@ -85,6 +85,7 @@ struct SettingsTab: View {
                         Label("readingTime", systemImage: "hourglass")
                             .labelStyle(ColorfulIconLabelStyle(color: .orange))
                     }
+                    .accessibilityIdentifier(AccessibilityID.Settings.readingTime)
 
                     Toggle(isOn: $incognitoMode) {
                         Label("incognitoMode", systemImage: "eye.slash.fill")

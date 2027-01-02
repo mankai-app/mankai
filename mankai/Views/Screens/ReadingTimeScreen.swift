@@ -344,6 +344,7 @@ struct ReadingTimeScreen: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never)).id(selectedPeriod).frame(height: 200)
+                .accessibilityIdentifier(AccessibilityID.ReadingTime.chart)
             }
             .padding(.vertical, 4)
 
