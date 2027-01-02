@@ -25,6 +25,7 @@ enum MankaiErrorDomain: String {
     case download = "app.mankai.download"
     case export = "app.mankai.export"
     case history = "app.mankai.history"
+    case readingTime = "app.mankai.reading.time"
     case library = "app.mankai.library"
     case plugin = "app.mankai.plugin"
     case pluginDummy = "app.mankai.plugin.dummy"
@@ -57,6 +58,7 @@ enum MankaiErrorDomain: String {
             case .download: return 500
             case .export: return 510
             case .history: return 600
+            case .readingTime: return 610
             case .library: return 700
             case .plugin: return 800
             case .pluginDummy: return 801
@@ -173,12 +175,17 @@ enum MankaiErrorCode: CaseIterable, Hashable {
     case downloadDisabled
     case downloadEmptyChapter
     case downloadInvalidImage
+
     case exportNoChaptersSelected
     case exportChaptersNotDownloaded
     case exportInvalidSelection
     case exportFailedToCreatePdf
     case exportFailedToCreateCbz
+
     case historyFailedToUpdateHistoryRecord
+
+    case readingTimeDatabaseNotAvailable
+
     case libraryFailedToUpdateSavedManga
     case libraryFailedToDeleteSavedManga
     case libraryFailedToUpdateCollection
@@ -390,6 +397,8 @@ enum MankaiErrorCode: CaseIterable, Hashable {
             domain: .export, code: 5, messageKey: "exportFailedToCreateCbz"),
         .historyFailedToUpdateHistoryRecord: .init(
             domain: .history, code: 1, messageKey: "failedToUpdateHistoryRecord"),
+        .readingTimeDatabaseNotAvailable: .init(
+            domain: .readingTime, code: 1, messageKey: "databaseNotAvailable"),
         .libraryFailedToUpdateSavedManga: .init(
             domain: .library, code: 1, messageKey: "failedToUpdateSavedManga"),
         .libraryFailedToDeleteSavedManga: .init(

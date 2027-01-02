@@ -295,11 +295,14 @@ import GRDB
                 .fetchAll(db).compactMap { SyncMutation(savedManga: $0) }.filter(\.isValid)
             current += try ProgressModel.filter(syncablePluginIds.contains(Column("pluginId")))
                 .fetchAll(db).map { SyncMutation(progress: $0) }.filter(\.isValid)
+            current += try ReadingTimeModel.filter(syncablePluginIds.contains(Column("pluginId")))
+                .fetchAll(db).map { SyncMutation(readingTime: $0) }.filter(\.isValid)
 
             return try current.compactMap { mutation in
                 // A pending local edit already has the state and ID we must retry.
                 if let queued = try SyncQueueModel.request(for: mutation).fetchOne(db) {
-                    return queued.mutation.action == .upsert ? queued.mutation : nil
+                    return queued.mutation.action == .upsert || queued.mutation.action == .add
+                        ? queued.mutation : nil
                 }
 
                 try SyncQueueModel(mutation).save(db)
@@ -312,14 +315,42 @@ import GRDB
     }
 
     /// Delete only the operations sent in this request, newer local edits have different IDs.
-    func acknowledge(_ mutations: [SyncMutation]) async throws {
+    func acknowledge(_ mutations: [SyncMutation], appliedOperationIds: Set<String> = [])
+        async throws
+    {
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.syncHttpInvalidResponse.makeError()
         }
+
         let ids = mutations.compactMap(\.operationId)
-        let deleted = try await appDb.write { db in
-            try SyncQueueModel.filter(ids.contains(Column("operationId"))).deleteAll(db)
+        let deleted = try await appDb.write { db -> Int in
+            let deleted = try SyncQueueModel.filter(ids.contains(Column("operationId")))
+                .deleteAll(db)
+            let pendingClear = try SyncQueueModel.readingTimeClear.fetchOne(db)
+
+            for mutation in mutations {
+                guard mutation.action == .add, let operationId = mutation.operationId,
+                    appliedOperationIds.contains(operationId),
+                    case .readingTime(let key?, let sentPayload?) = mutation.entry
+                else { continue }
+                if let pendingClear, pendingClear.datetime >= mutation.datetime { continue }
+                guard var queued = try SyncQueueModel.request(for: mutation).fetchOne(db),
+                    queued.mutation.action == .add,
+                    case .readingTime(_, let queuedPayload?) = queued.mutation.entry
+                else { continue }
+
+                let remaining = queuedPayload.duration - sentPayload.duration
+                if remaining > 0 {
+                    queued.mutation.entry = .readingTime(
+                        key: key, payload: .init(duration: remaining))
+                    try queued.save(db)
+                } else {
+                    try queued.delete(db)
+                }
+            }
+            return deleted
         }
+
         Logger.syncService.debug(
             "Acknowledged \(ids.count) sent operations, removed \(deleted) queue entries")
     }
@@ -350,6 +381,7 @@ import GRDB
             )
             return false
         }
+
         if mutation.type == .progress, mutation.action != .clear,
             let clear = try SyncQueueModel.progressClear.fetchOne(db),
             mutation.datetime <= clear.datetime
@@ -357,6 +389,15 @@ import GRDB
             Logger.syncService.debug("Skipping incoming progress covered by a pending clear")
             return false
         }
+
+        if mutation.type == .readingTime, mutation.action != .clear,
+            let clear = try SyncQueueModel.readingTimeClear.fetchOne(db),
+            mutation.datetime <= clear.datetime
+        {
+            Logger.syncService.debug("Skipping incoming readingTime covered by a pending clear")
+            return false
+        }
+
         return true
     }
 
@@ -375,6 +416,21 @@ import GRDB
         }
     }
 
+    nonisolated static func discardReadingTimeMutations(through datetime: Int64, in db: Database)
+        throws
+    {
+        let deleted =
+            try SyncQueueModel.filter(
+                Column("type") == "readingTime" && Column("pluginId") != ""
+                    && Column("datetime") <= datetime
+            )
+            .deleteAll(db)
+        if deleted > 0 {
+            Logger.syncService.debug(
+                "Removed \(deleted) pending readingTime operations covered by clear")
+        }
+    }
+
     /// Keep a local row and its pending operation in one transaction.
     @discardableResult nonisolated static func enqueue(_ mutation: SyncMutation, in db: Database)
         throws -> SyncMutation
@@ -383,15 +439,33 @@ import GRDB
         guard mutation.isValid else { throw MankaiErrorCode.syncHttpInvalidResponse.makeError() }
 
         if let queued = try SyncQueueModel.request(for: mutation).fetchOne(db) {
-            if mutation.datetime <= queued.datetime, mutation.action == queued.mutation.action,
-                mutation.entry == queued.mutation.entry
+            if mutation.action == .add,
+                case .readingTime(let key?, let newPayload?) = mutation.entry
             {
-                Logger.syncService.debug(
-                    "Reusing pending \(mutation.type.rawValue) \(mutation.action.rawValue) operation"
-                )
-                return queued.mutation
+                if queued.mutation.action == .add || queued.mutation.action == .upsert,
+                    case .readingTime(_, let queuedPayload?) = queued.mutation.entry
+                {
+                    let merged = Int(
+                        min(
+                            SyncMutation.maxSafeInteger,
+                            Int64(queuedPayload.duration) + Int64(newPayload.duration)))
+                    mutation.action = queued.mutation.action
+                    mutation.entry = .readingTime(key: key, payload: .init(duration: merged))
+                } else if queued.mutation.action == .delete {
+                    mutation.action = .upsert
+                }
+                mutation.datetime = max(mutation.datetime, queued.datetime + 1)
+            } else {
+                if mutation.datetime <= queued.datetime, mutation.action == queued.mutation.action,
+                    mutation.entry == queued.mutation.entry
+                {
+                    Logger.syncService.debug(
+                        "Reusing pending \(mutation.type.rawValue) \(mutation.action.rawValue) operation"
+                    )
+                    return queued.mutation
+                }
+                mutation.datetime = max(mutation.datetime, queued.datetime + 1)
             }
-            mutation.datetime = max(mutation.datetime, queued.datetime + 1)
         }
 
         // Acknowledged operations leave the queue, so also check the current row's timestamp.
@@ -424,6 +498,16 @@ import GRDB
                         mutation.datetime, SyncMutation.milliseconds(current.datetime) + 1)
                 }
                 if let clear = try SyncQueueModel.progressClear.fetchOne(db) {
+                    mutation.datetime = max(mutation.datetime, clear.datetime + 1)
+                }
+            case .readingTime(let key?, _):
+                if let current = try ReadingTimeModel.fetchOne(
+                    db, key: ["mangaId": key.mangaId, "pluginId": key.pluginId, "hour": key.hour])
+                {
+                    mutation.datetime = max(
+                        mutation.datetime, SyncMutation.milliseconds(current.datetime) + 1)
+                }
+                if let clear = try SyncQueueModel.readingTimeClear.fetchOne(db) {
                     mutation.datetime = max(mutation.datetime, clear.datetime + 1)
                 }
             default: break
@@ -485,6 +569,25 @@ import GRDB
         return progress
     }
 
+    nonisolated static func enqueue(_ readingTime: ReadingTimeModel, in db: Database) throws
+        -> ReadingTimeModel
+    {
+        var readingTime = readingTime
+        readingTime.datetime = try enqueue(SyncMutation(readingTime: readingTime), in: db).date
+        return readingTime
+    }
+
+    nonisolated static func enqueueReadingTimeAdd(
+        mangaId: String, pluginId: String, hour: Int, duration: Int, date: Date = Date(),
+        in db: Database
+    ) throws -> Date {
+        let mutation = SyncMutation(
+            entry: .readingTime(
+                key: .init(pluginId: pluginId, mangaId: mangaId, hour: hour),
+                payload: .init(duration: duration)), action: .add, date: date)
+        return try enqueue(mutation, in: db).date
+    }
+
     @discardableResult nonisolated static func enqueuePlugin(
         id: String, url: String?, type: String, browsable: Bool = false, date: Date = Date(),
         in db: Database
@@ -511,6 +614,18 @@ import GRDB
             mutation.datetime = max(mutation.datetime, SyncMutation.milliseconds(progress.datetime))
         }
         for queued in try SyncQueueModel.filter(Column("type") == "progress").fetchAll(db) {
+            mutation.datetime = max(mutation.datetime, queued.datetime)
+        }
+        return try enqueue(mutation, in: db)
+    }
+
+    nonisolated static func enqueueReadingTimeClear(in db: Database) throws -> SyncMutation {
+        var mutation = SyncMutation(entry: .readingTime(key: nil, payload: nil), action: .clear)
+        for readingTime in try ReadingTimeModel.fetchAll(db) {
+            mutation.datetime = max(
+                mutation.datetime, SyncMutation.milliseconds(readingTime.datetime))
+        }
+        for queued in try SyncQueueModel.filter(Column("type") == "readingTime").fetchAll(db) {
             mutation.datetime = max(mutation.datetime, queued.datetime)
         }
         return try enqueue(mutation, in: db)

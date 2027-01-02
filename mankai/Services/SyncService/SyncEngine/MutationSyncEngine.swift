@@ -113,14 +113,20 @@ class MutationSyncEngine: SyncEngine {
             let ignoredCount = page.results.filter { $0.status == .ignored }.count
             let invalidCount = page.results.filter { $0.status == .invalid }.count
             let incoming = page.incoming
+
             Logger.syncEngine.debug(
                 "Sync results: \(appliedCount) applied, \(ignoredCount) ignored, \(invalidCount) invalid"
             )
             Logger.syncEngine.debug(
                 "Applying \(incoming.count) incoming changes (hasMore: \(page.hasMore))")
+
             try await apply(incoming)
             try Task.checkCancellation()
-            try await SyncService.shared.acknowledge(mutations)
+
+            let appliedOperationIds = Set(
+                page.results.filter { $0.status == .applied }.compactMap(\.operationId))
+            try await SyncService.shared.acknowledge(
+                mutations, appliedOperationIds: appliedOperationIds)
             try Task.checkCancellation()
 
             // Services have committed every change. A failed page replays from the old cursor.
@@ -146,6 +152,7 @@ class MutationSyncEngine: SyncEngine {
         var collections: [CollectionModel] = []
         var libraryItems: [SavedMangaModel] = []
         var progressEntries: [ProgressModel] = []
+        var readingTimeEntries: [ReadingTimeModel] = []
 
         for change in changes {
             try Task.checkCancellation()
@@ -154,10 +161,11 @@ class MutationSyncEngine: SyncEngine {
             if change.action != .upsert {
                 try await applyUpdates(
                     collections: collections, libraryItems: libraryItems,
-                    progressEntries: progressEntries)
+                    progressEntries: progressEntries, readingTimeEntries: readingTimeEntries)
                 collections.removeAll()
                 libraryItems.removeAll()
                 progressEntries.removeAll()
+                readingTimeEntries.removeAll()
             }
 
             switch change.entry { case .plugin(let key, let payload):
@@ -232,16 +240,35 @@ class MutationSyncEngine: SyncEngine {
                                     recordedDatetime: SyncMutation.date(payload.recordedDatetime)))
                         }
                     }
+
+                case .readingTime(let key, let payload):
+                    if change.action == .clear {
+                        Logger.syncEngine.debug("Applying readingTime clear")
+                        try await ReadingTimeService.shared.clearLocal(through: change.date)
+                    } else if let key {
+                        if change.action == .delete {
+                            Logger.syncEngine.debug("Applying readingTime deletion")
+                            _ = try await ReadingTimeService.shared.deleteLocal(
+                                mangaId: key.mangaId, pluginId: key.pluginId, hour: key.hour,
+                                datetime: change.date)
+                        } else if let payload {
+                            readingTimeEntries.append(
+                                ReadingTimeModel(
+                                    mangaId: key.mangaId, pluginId: key.pluginId, hour: key.hour,
+                                    duration: payload.duration, datetime: change.date))
+                        }
+                    }
             }
         }
 
         try await applyUpdates(
-            collections: collections, libraryItems: libraryItems, progressEntries: progressEntries)
+            collections: collections, libraryItems: libraryItems, progressEntries: progressEntries,
+            readingTimeEntries: readingTimeEntries)
     }
 
     private func applyUpdates(
         collections: [CollectionModel], libraryItems: [SavedMangaModel],
-        progressEntries: [ProgressModel]
+        progressEntries: [ProgressModel], readingTimeEntries: [ReadingTimeModel]
     ) async throws {
         if !collections.isEmpty {
             try Task.checkCancellation()
@@ -266,6 +293,15 @@ class MutationSyncEngine: SyncEngine {
             let updated = try await ProgressService.shared.batchUpdateLocal(
                 progressEntries: progressEntries)
             Logger.syncEngine.debug("Progress update batch finished (changed: \(updated))")
+        }
+
+        if !readingTimeEntries.isEmpty {
+            try Task.checkCancellation()
+            Logger.syncEngine.debug(
+                "Applying readingTime update batch: \(readingTimeEntries.count) items")
+            let updated = try await ReadingTimeService.shared.batchUpdateLocal(
+                readingTimeEntries: readingTimeEntries)
+            Logger.syncEngine.debug("ReadingTime update batch finished (changed: \(updated))")
         }
     }
 }

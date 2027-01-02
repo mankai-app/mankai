@@ -38,6 +38,10 @@ struct SyncQueueModel {
         filter(Column("type") == "progress" && Column("pluginId") == "")
     }
 
+    static var readingTimeClear: QueryInterfaceRequest<Self> {
+        filter(Column("type") == "readingTime" && Column("pluginId") == "")
+    }
+
     static func createTable(_ db: Database) throws {
         try db.create(table: databaseTableName, ifNotExists: true) {
             $0.primaryKey(["type", "pluginId", "itemId"])

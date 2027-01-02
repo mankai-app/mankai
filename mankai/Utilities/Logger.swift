@@ -13,6 +13,7 @@ enum LogCategory: String {
     // Services
     case dbService = "DbService"
     case progressService = "ProgressService"
+    case readingTimeService = "ReadingTimeService"
     case mangaSnapshotService = "MangaSnapshotService"
     case collectionService = "CollectionService"
     case updateService = "UpdateService"
@@ -185,6 +186,7 @@ extension Logger {
     // Services
     static let dbService = Logger(category: .dbService)
     static let progressService = Logger(category: .progressService)
+    static let readingTimeService = Logger(category: .readingTimeService)
     static let mangaSnapshotService = Logger(category: .mangaSnapshotService)
     static let collectionService = Logger(category: .collectionService)
     static let updateService = Logger(category: .updateService)

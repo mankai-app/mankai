@@ -153,3 +153,9 @@ extension ProgressModel {
         return min(max(percentage, 0), 1)
     }
 }
+
+extension ReadingTimeModel {
+    static func hour(for date: Date = Date()) -> Int {
+        max(0, Int(floor(date.timeIntervalSince1970 / 3600)))
+    }
+}

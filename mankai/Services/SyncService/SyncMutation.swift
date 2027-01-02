@@ -9,8 +9,12 @@ import Foundation
 import ReerCodable
 
 @Codable struct SyncMutation: Equatable {
-    enum Kind: String, Codable { case plugin, browsableplugin, collection, savedManga, progress }
-    enum Action: String, Codable { case upsert, delete, clear }
+    static let maxSafeInteger: Int64 = 9_007_199_254_740_991
+
+    enum Kind: String, Codable {
+        case plugin, browsableplugin, collection, savedManga, progress, readingTime
+    }
+    enum Action: String, Codable { case upsert, add, delete, clear }
 
     struct PluginKey: Codable, Equatable { var pluginId: String }
 
@@ -19,6 +23,12 @@ import ReerCodable
     struct MangaKey: Codable, Hashable {
         var pluginId: String
         var mangaId: String
+    }
+
+    struct ReadingTimeKey: Codable, Hashable {
+        var pluginId: String
+        var mangaId: String
+        var hour: Int
     }
 
     struct PluginPayload: Codable, Equatable {
@@ -64,6 +74,8 @@ import ReerCodable
         var recordedDatetime: Int64
     }
 
+    struct ReadingTimePayload: Codable, Equatable { var duration: Int }
+
     @Decodable enum Entry: Equatable {
         @CodingCase(match: .string("plugin", at: "type")) case plugin(
             key: PluginKey, payload: PluginPayload?)
@@ -79,6 +91,9 @@ import ReerCodable
 
         @CodingCase(match: .string("progress", at: "type")) case progress(
             key: MangaKey?, payload: ProgressPayload?)
+
+        @CodingCase(match: .string("readingTime", at: "type")) case readingTime(
+            key: ReadingTimeKey?, payload: ReadingTimePayload?)
     }
 
     var operationId: String?
@@ -108,6 +123,10 @@ import ReerCodable
                     try encoder.set(payload, forKey: "payload")
                 case .progress(let key, let payload):
                     try encoder.set("progress", forKey: "type")
+                    try encoder.set(key, forKey: "key")
+                    try encoder.set(payload, forKey: "payload")
+                case .readingTime(let key, let payload):
+                    try encoder.set("readingTime", forKey: "type")
                     try encoder.set(key, forKey: "key")
                     try encoder.set(payload, forKey: "payload")
             }
@@ -165,6 +184,15 @@ import ReerCodable
             date: progress.datetime)
     }
 
+    init(readingTime: ReadingTimeModel, action: Action = .upsert) {
+        self.init(
+            entry: .readingTime(
+                key: .init(
+                    pluginId: readingTime.pluginId, mangaId: readingTime.mangaId,
+                    hour: readingTime.hour), payload: .init(duration: readingTime.duration)),
+            action: action, date: readingTime.datetime)
+    }
+
     static func milliseconds(_ date: Date) -> Int64 {
         // Rounding keeps a downloaded millisecond unchanged after conversion through Date.
         Int64((date.timeIntervalSince1970 * 1000).rounded())
@@ -181,6 +209,7 @@ import ReerCodable
             case .collection: return .collection
             case .savedManga: return .savedManga
             case .progress: return .progress
+            case .readingTime: return .readingTime
         }
     }
 
@@ -189,6 +218,7 @@ import ReerCodable
             case .collection: return nil
             case .savedManga(let key, _): return key.pluginId
             case .progress(let key, _): return key?.pluginId
+            case .readingTime(let key, _): return key?.pluginId
         }
     }
 
@@ -197,18 +227,20 @@ import ReerCodable
             return key.id
             case .savedManga(let key, _): return key.mangaId
             case .progress(let key, _): return key?.mangaId
+            case .readingTime(let key, _): return key.map { "\($0.hour):\($0.mangaId)" }
         }
     }
 
     func wins(over datetime: Int64, action: Action = .upsert) -> Bool {
         self.datetime > datetime
-            || (self.datetime == datetime && self.action == .delete && action == .upsert)
+            || (self.datetime == datetime && (self.action == .delete || action == .add)
+                && action != .delete)
     }
 
     func wins(over other: SyncMutation) -> Bool { wins(over: other.datetime, action: other.action) }
 
     var isValid: Bool {
-        guard (0...9_007_199_254_740_991).contains(datetime) else { return false }
+        guard (0...Self.maxSafeInteger).contains(datetime) else { return false }
         switch entry { case .plugin(let key, let payload):
             guard !key.pluginId.isEmpty else { return false }
             return action == .delete
@@ -230,7 +262,7 @@ import ReerCodable
                 return (payload.name?.utf16.count ?? 0) <= 1024
                     && (payload.icon?.utf16.count ?? 0) <= 16384
                     && (payload.color?.utf16.count ?? 0) <= 64
-                    && (0...9_007_199_254_740_991).contains(Int64(payload.order))
+                    && (0...Self.maxSafeInteger).contains(Int64(payload.order))
 
             case .savedManga(let key, let payload):
                 guard !key.pluginId.isEmpty, !key.mangaId.isEmpty else { return false }
@@ -238,7 +270,7 @@ import ReerCodable
                 guard action == .upsert, let payload else { return false }
                 let validCollectionId =
                     payload.collectionId.map { !$0.isEmpty && $0.utf16.count <= 512 } ?? true
-                return (0...9_007_199_254_740_991).contains(payload.updatesDatetime)
+                return (0...Self.maxSafeInteger).contains(payload.updatesDatetime)
                     && !payload.latestChapter.id.isEmpty
                     && (payload.latestChapter.title?.utf16.count ?? 0) <= 1024 && validCollectionId
 
@@ -246,11 +278,21 @@ import ReerCodable
                 if action == .clear { return key == nil && payload == nil }
                 guard let key, !key.pluginId.isEmpty, !key.mangaId.isEmpty else { return false }
                 if action == .delete { return payload == nil }
-                guard let payload else { return false }
+                guard action == .upsert, let payload else { return false }
                 return !payload.chapterId.isEmpty && payload.chapterIndex >= 0
                     && payload.chapterCount >= 0 && payload.page >= 0 && payload.pageCount >= 0
-                    && (0...9_007_199_254_740_991).contains(payload.recordedDatetime)
+                    && (0...Self.maxSafeInteger).contains(payload.recordedDatetime)
                     && (payload.chapterTitle?.utf16.count ?? 0) <= 1024
+
+            case .readingTime(let key, let payload):
+                if action == .clear { return key == nil && payload == nil }
+                guard let key, !key.pluginId.isEmpty, key.pluginId.utf16.count <= 512,
+                    !key.mangaId.isEmpty, key.mangaId.utf16.count <= 512,
+                    (0...Self.maxSafeInteger).contains(Int64(key.hour))
+                else { return false }
+                if action == .delete { return payload == nil }
+                guard action == .upsert || action == .add, let payload else { return false }
+                return (0...Self.maxSafeInteger).contains(Int64(payload.duration))
         }
     }
 }

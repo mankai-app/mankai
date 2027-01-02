@@ -226,6 +226,7 @@ private struct ReaderWindowInsets: UIViewRepresentable {
 
 struct ReaderScreen: View {
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.setTabBarHidden) private var setTabBarHidden
 
     let plugin: Plugin
@@ -307,6 +308,8 @@ struct ReaderScreen: View {
     @State private var saveScheduled = false
     @State private var saveRequestGeneration = 0
     @State private var lastSavedPosition: ReaderSavedPosition?
+    @State private var isReaderVisible = false
+    @State private var readingSessionStart: Date?
 
     init(
         plugin: Plugin, manga: DetailedManga, downloadManga: DetailedManga?,
@@ -523,6 +526,10 @@ struct ReaderScreen: View {
             viewportHeight: Int(viewportSize.height.rounded()))
     }
 
+    private var isTrackingReadingTime: Bool {
+        isReaderVisible && scenePhase == .active && !incognitoMode && loadPhase == .ready
+    }
+
     var body: some View {
         ZStack {
             renderer
@@ -594,6 +601,7 @@ struct ReaderScreen: View {
         .task(id: chapterLoadKey) { await loadChapter(for: chapterLoadKey) }
         .task(id: adjacencyKey) { await updateAdjacencyScores(for: adjacencyKey) }
         .task(id: saveRequestGeneration) { await performScheduledSave() }
+        .task(id: isTrackingReadingTime) { await trackReadingTime() }
         .onChange(of: fullscreenDisplay) { _, _ in
             if readerType == .continuous { scheduleCurrentPageNavigationCommand() }
         }
@@ -612,8 +620,12 @@ struct ReaderScreen: View {
                 scheduleSave()
             }
         }
-        .onAppear { setTabBarHidden(true, tabBarRequestID) }
+        .onAppear {
+            setTabBarHidden(true, tabBarRequestID)
+            isReaderVisible = true
+        }
         .onDisappear {
+            isReaderVisible = false
             setTabBarHidden(false, tabBarRequestID)
             isChromeVisible = true
             finishReading()
@@ -1196,16 +1208,83 @@ struct ReaderScreen: View {
         } catch { Logger.ui.error("Failed to save reader position", error: error) }
     }
 
+    @MainActor private func trackReadingTime() async {
+        guard isTrackingReadingTime else {
+            flushReadingTime()
+            return
+        }
+
+        readingSessionStart = Date()
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            guard isTrackingReadingTime else { return }
+            await flushReadingTimeNow(restart: true)
+        }
+    }
+
+    private func flushReadingTime() {
+        guard let start = readingSessionStart else { return }
+
+        readingSessionStart = nil
+        let end = Date()
+        let mangaId = manga.id
+        let pluginId = plugin.id
+        Task {
+            await Self.recordReadingTime(mangaId: mangaId, pluginId: pluginId, from: start, to: end)
+        }
+    }
+
+    @MainActor private func flushReadingTimeNow(restart: Bool) async {
+        guard let start = readingSessionStart else { return }
+        let end = Date()
+        readingSessionStart = restart ? end : nil
+        await Self.recordReadingTime(mangaId: manga.id, pluginId: plugin.id, from: start, to: end)
+    }
+
+    @MainActor private static func recordReadingTime(
+        mangaId: String, pluginId: String, from start: Date, to end: Date
+    ) async {
+        guard end.timeIntervalSince(start) >= 1 else { return }
+
+        var cursor = start
+        while cursor < end {
+            let hour = ReadingTimeModel.hour(for: cursor)
+            let nextHour = Date(timeIntervalSince1970: Double((hour + 1) * 3600))
+            let segmentEnd = min(end, nextHour)
+            let seconds = Int(segmentEnd.timeIntervalSince(cursor).rounded())
+            if seconds > 0 {
+                do {
+                    _ = try await ReadingTimeService.shared.add(
+                        mangaId: mangaId, pluginId: pluginId, duration: seconds, at: cursor)
+                } catch { Logger.ui.error("Failed to record reading time", error: error) }
+            }
+            cursor = segmentEnd
+        }
+    }
+
     private func finishReading() {
         saveScheduled = false
         saveRequestGeneration += 1
+        let readingStart = readingSessionStart
+        readingSessionStart = nil
+
         guard !incognitoMode else { return }
-        guard let chapter = currentChapter else { return }
+
+        let end = Date()
+        let mangaId = manga.id
+        let pluginId = plugin.id
+        let chapter = currentChapter
         let page = currentPage
         let totalPages = pageIDs.count
 
         Task {
-            await persist(chapter: chapter, page: page, totalPages: totalPages)
+            if let readingStart {
+                await Self.recordReadingTime(
+                    mangaId: mangaId, pluginId: pluginId, from: readingStart, to: end)
+            }
+
+            if let chapter { await persist(chapter: chapter, page: page, totalPages: totalPages) }
+
             try? await SyncService.shared.sync()
         }
     }
