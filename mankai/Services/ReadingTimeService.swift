@@ -27,31 +27,14 @@ import GRDB
             ?? SettingsDefaults.incognitoMode
     }
 
-    func get(mangaId: String, pluginId: String, hour: Int) -> ReadingTimeModel? {
+    func earliestHour() -> Int? {
         do {
             return try DbService.shared.appDb?
-                .read { db in
-                    try ReadingTimeModel.fetchOne(
-                        db, key: ["mangaId": mangaId, "pluginId": pluginId, "hour": hour])
-                }
+                .read { db in try ReadingTimeModel.order(Column("hour").asc).fetchOne(db)?.hour }
         } catch {
-            Logger.readingTimeService.error("Failed to get reading time", error: error)
+            Logger.readingTimeService.error(
+                "Failed to get earliest reading time hour", error: error)
             return nil
-        }
-    }
-
-    func get(mangaId: String, pluginId: String) -> [ReadingTimeModel] {
-        do {
-            return try DbService.shared.appDb?
-                .read { db in
-                    try ReadingTimeModel.filter(
-                        Column("mangaId") == mangaId && Column("pluginId") == pluginId
-                    )
-                    .order(Column("hour").desc).fetchAll(db)
-                } ?? []
-        } catch {
-            Logger.readingTimeService.error("Failed to get reading time for manga", error: error)
-            return []
         }
     }
 
@@ -105,56 +88,30 @@ import GRDB
         return true
     }
 
-    /// Saves and queues a local reading time edit.
-    func save(readingTime: ReadingTimeModel) async throws -> Bool {
-        guard !Self.isIncognitoMode else { return false }
-        return try await batchUpdate(readingTimeEntries: [readingTime], queueSync: true)
-    }
-
-    /// Saves and queues local reading time updates without incognito checks.
-    func batchSave(readingTimeEntries: [ReadingTimeModel]) async throws -> Bool {
-        try await batchUpdate(readingTimeEntries: readingTimeEntries, queueSync: true)
-    }
-
     /// Updates local data only when newer, without queueing sync.
     func batchUpdateLocal(readingTimeEntries: [ReadingTimeModel]) async throws -> Bool {
-        try await batchUpdate(readingTimeEntries: readingTimeEntries, queueSync: false)
-    }
-
-    private func batchUpdate(readingTimeEntries: [ReadingTimeModel], queueSync: Bool) async throws
-        -> Bool
-    {
         guard let appDb = DbService.shared.appDb else {
             throw MankaiErrorCode.readingTimeDatabaseNotAvailable.makeError()
         }
-        let syncablePluginIds = queueSync ? SyncService.syncablePluginIds : []
-        let nonSyncablePluginIds = queueSync ? [] : SyncService.nonSyncablePluginIds
+        let nonSyncablePluginIds = SyncService.nonSyncablePluginIds
         let updated = try await appDb.write { db in
             var updated: [ReadingTimeModel] = []
-            for var entry in readingTimeEntries {
-                if !queueSync {
-                    let mutation = SyncMutation(readingTime: entry)
-                    guard !nonSyncablePluginIds.contains(entry.pluginId),
-                        try SyncService.shouldApply(mutation, in: db)
-                    else { continue }
-                    let hasPendingAdd =
-                        try SyncQueueModel.request(for: mutation).fetchOne(db)?.mutation.action
-                        == .add
-                    if let current = try ReadingTimeModel.fetchOne(
-                        db,
-                        key: [
-                            "mangaId": entry.mangaId, "pluginId": entry.pluginId, "hour": entry.hour
-                        ])
-                    {
-                        let currentMs = SyncMutation.milliseconds(current.datetime)
-                        let wins =
-                            mutation.wins(over: currentMs, action: hasPendingAdd ? .add : .upsert)
-                            || (mutation.datetime == currentMs && entry.duration > current.duration)
-                        if !wins { continue }
-                    }
-                }
-                if queueSync, syncablePluginIds.contains(entry.pluginId) {
-                    entry = try SyncService.enqueue(entry, in: db)
+            for entry in readingTimeEntries {
+                let mutation = SyncMutation(readingTime: entry)
+                guard !nonSyncablePluginIds.contains(entry.pluginId),
+                    try SyncService.shouldApply(mutation, in: db)
+                else { continue }
+                let hasPendingAdd =
+                    try SyncQueueModel.request(for: mutation).fetchOne(db)?.mutation.action == .add
+                if let current = try ReadingTimeModel.fetchOne(
+                    db,
+                    key: ["mangaId": entry.mangaId, "pluginId": entry.pluginId, "hour": entry.hour])
+                {
+                    let currentMs = SyncMutation.milliseconds(current.datetime)
+                    let wins =
+                        mutation.wins(over: currentMs, action: hasPendingAdd ? .add : .upsert)
+                        || (mutation.datetime == currentMs && entry.duration > current.duration)
+                    if !wins { continue }
                 }
                 try entry.upsert(db)
                 updated.append(entry)
@@ -163,7 +120,6 @@ import GRDB
         }
 
         if !updated.isEmpty { publish(.upserted(updated)) }
-        if queueSync { SyncService.shared.scheduleSync() }
         return !updated.isEmpty
     }
 

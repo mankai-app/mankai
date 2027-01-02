@@ -81,9 +81,14 @@ struct SettingsTab: View {
                     }
                     .accessibilityIdentifier(AccessibilityID.Settings.history)
 
+                    NavigationLink(destination: ReadingTimeScreen()) {
+                        Label("readingTime", systemImage: "hourglass")
+                            .labelStyle(ColorfulIconLabelStyle(color: .orange))
+                    }
+
                     Toggle(isOn: $incognitoMode) {
                         Label("incognitoMode", systemImage: "eye.slash.fill")
-                            .labelStyle(ColorfulIconLabelStyle(color: .teal))
+                            .labelStyle(ColorfulIconLabelStyle(color: .gray))
                     }
                     .accessibilityIdentifier(AccessibilityID.Settings.incognitoMode)
                 } header: {
