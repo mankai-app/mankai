@@ -53,9 +53,10 @@ Built with SwiftUI and UIKit, Mankai brings local books, network libraries, and 
 - [x] **Source import links and QR codes** - Review and add one or more sources from links, QR codes, QR images, or pasted links.
 - [x] **Export** - Export and share downloaded chapters as an MMA archive or as separate PDF or CBZ files for each chapter.
 - [x] **Page curl animations** - Choose realistic page-turning animations in the paged reader for a more immersive reading experience.
-- [ ] **Reading time tracking** - Track time spent reading across your library.
+- [x] **Reading time tracking** - Track time spent reading across your library.
 - [ ] **Welcome and setup screen** - Guide new users through initial onboarding and setup on first launch.
 - [ ] **Source repositories** - Add remote repositories that list sources you can browse and install directly in the app.
+- [ ] **Widgets** - Add home screen widgets for quick access to your library and reading progress.
 
 ### Sync Engines
 
